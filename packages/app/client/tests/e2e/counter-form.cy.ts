@@ -63,7 +63,7 @@ describe('Counter sheet', () => {
         cy.get('[data-testid="increment-editor-edit-value"]').should('have.text', '1').click();
         cy.get('[data-testid="counter-increment-value"]').clear().type('0');
         cy.get('[data-testid="counter-increment-save"]').click();
-        cy.get('[data-testid="counter-increment-error"]').should('be.visible');
+        cy.get('[data-testid="counter-increment-error"]').should('be.visible').and('have.css', 'text-align', 'center');
         cy.get('[data-testid="counter-increment-value"]').clear().type('0.1');
         cy.get('[data-testid="counter-increment-save"]').click();
         cy.get('[data-testid$="-count"]').should('have.text', '0');
@@ -134,7 +134,16 @@ describe('Counter sheet', () => {
         cy.get('[data-testid="counter-increment-save"]').click();
 
         cy.get('[data-testid$="-count"]').click();
-        cy.get('[data-testid="counter-count-value"]').should('have.value', '0').clear().type('-12,5');
+        cy.get('[data-testid="counter-count-value"]')
+            .should('have.attr', 'inputmode', 'decimal')
+            .and('have.value', '0')
+            .clear()
+            .type('12,5');
+        cy.get('[data-testid="counter-count-toggle-sign"]').click();
+        cy.get('[data-testid="counter-count-value"]').should('have.value', '-12,5');
+        cy.get('[data-testid="counter-count-toggle-sign"]').click();
+        cy.get('[data-testid="counter-count-value"]').should('have.value', '12,5');
+        cy.get('[data-testid="counter-count-toggle-sign"]').click();
         cy.get('[data-testid="count-editor-increase"]').click();
         cy.get('[data-testid="count-editor-count"]').should('have.text', '-12').click();
         cy.get('[data-testid="counter-count-value"]').clear().type('-12.75');
@@ -200,7 +209,7 @@ describe('Counter sheet', () => {
             cy.get('[data-testid="counter-count-value"]').clear().should('have.value', '');
             if (draft) cy.get('[data-testid="counter-count-value"]').type(draft);
             cy.get('[data-testid="counter-count-save"]').click();
-            cy.get('[data-testid="counter-count-error"]').should('be.visible');
+            cy.get('[data-testid="counter-count-error"]').should('be.visible').and('have.css', 'text-align', 'center');
             cy.get('[data-testid="counter-count-value"]').should('have.value', draft);
         }
         cy.get('[data-testid="counter-count-value"]').clear().type('42');

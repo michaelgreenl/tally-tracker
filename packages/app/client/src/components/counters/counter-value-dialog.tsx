@@ -65,6 +65,19 @@ export function CounterValueDialog({
         else setError(result.message);
     }
 
+    const signButton = !isIncrement && (
+        <ToolbarButton
+            label={draft.trim().startsWith('-') ? 'Make positive' : 'Make negative'}
+            disabled={saving}
+            onPress={() => {
+                const text = draft.trim();
+                setDraft(text.startsWith('-') ? text.slice(1) : `-${text}`);
+                setError('');
+            }}
+            testID='counter-count-toggle-sign'
+        />
+    );
+
     return (
         <Dialog
             visible
@@ -116,8 +129,8 @@ export function CounterValueDialog({
                         accessibilityLabel={isIncrement ? 'Increment value' : 'Counter value'}
                         autoFocus
                         selectTextOnFocus
-                        inputMode={isIncrement ? 'decimal' : undefined}
-                        keyboardType={isIncrement ? 'decimal-pad' : 'numbers-and-punctuation'}
+                        inputMode={isIncrement || Platform.OS === 'web' ? 'decimal' : undefined}
+                        keyboardType={isIncrement ? 'decimal-pad' : 'numeric'}
                         returnKeyType='done'
                         inputAccessoryViewID={Platform.OS === 'ios' ? keyboardToolbarID : undefined}
                         value={draft}
@@ -132,9 +145,11 @@ export function CounterValueDialog({
                     />
                 )}
             </CounterStepper>
+            {Platform.OS === 'web' && editing && signButton && <View style={styles.signControl}>{signButton}</View>}
             {Platform.OS === 'ios' && (
                 <InputAccessoryView nativeID={keyboardToolbarID}>
                     <View style={styles.keyboardToolbar}>
+                        {signButton}
                         <ToolbarButton label='Done' onPress={finishEditing} testID={`counter-${field}-keyboard-done`} />
                     </View>
                 </InputAccessoryView>
@@ -154,7 +169,14 @@ export function CounterValueDialog({
 }
 
 const styles = StyleSheet.create({
-    keyboardToolbar: { alignItems: 'flex-end', paddingHorizontal: 16, paddingVertical: 12 },
+    signControl: { alignItems: 'center' },
+    keyboardToolbar: {
+        flexDirection: 'row',
+        justifyContent: 'flex-end',
+        gap: 12,
+        paddingHorizontal: 16,
+        paddingVertical: 12,
+    },
     input: {
         minHeight: 52,
         padding: 4,
@@ -163,5 +185,5 @@ const styles = StyleSheet.create({
         borderColor: colors.link,
         backgroundColor: colors.input,
     },
-    error: { color: colors.danger, fontSize: 14 },
+    error: { color: colors.danger, fontSize: 14, textAlign: 'center' },
 });
