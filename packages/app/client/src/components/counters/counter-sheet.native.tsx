@@ -12,14 +12,16 @@ export function CounterSheet({
     onDismiss,
     children,
     footer,
+    height,
     testID = 'home-counter-form',
 }: CounterSheetProps) {
-    const { fontScale } = useWindowDimensions();
+    const { fontScale, height: windowHeight } = useWindowDimensions();
+    const fitted = Math.min((100 * height * fontScale) / windowHeight, 90);
 
     return (
         <BottomSheet
             index={visible ? 0 : -1}
-            snapPoints={[`${Math.min(50 * fontScale, 85)}%`, '90%']}
+            snapPoints={fitted < 90 ? [`${fitted}%`, '90%'] : ['90%']}
             enablePanDownToClose={!loading}
             onDismiss={onDismiss}
             backgroundStyle={{ backgroundColor: colors.surface }}

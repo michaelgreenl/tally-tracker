@@ -10,6 +10,8 @@ export type CounterSheetProps = PropsWithChildren<{
     loading: boolean;
     onDismiss: () => void;
     footer: ReactElement;
+    // The height in points that shows all content at the default text size. Native sheets open at it.
+    height: number;
     testID?: string;
 }>;
 

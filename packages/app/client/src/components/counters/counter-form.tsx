@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { COUNTER_TITLE_MAX_LENGTH, counterGoalSchema } from '@tally/core/client';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -28,6 +28,7 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
     const [goal, setGoal] = useState(String(counter?.goal ?? ''));
     const [errorMessage, setErrorMessage] = useState('');
     const [loading, setLoading] = useState(false);
+    const scrollRef = useRef<ScrollView>(null);
 
     const [wasVisible, setWasVisible] = useState(visible);
 
@@ -40,6 +41,11 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
             setErrorMessage('');
         }
     }
+
+    useEffect(() => {
+        // The error shows below the fields. Scroll so that it is visible.
+        if (errorMessage) scrollRef.current?.scrollToEnd();
+    }, [errorMessage]);
 
     function dismiss() {
         if (!loading) onCancel();
@@ -84,6 +90,8 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
             visible={visible}
             loading={loading}
             onDismiss={dismiss}
+            // The height that shows all fields. Change it when the form gains or loses a field.
+            height={485}
             footer={
                 <View style={[styles.actions, { paddingBottom: Math.max(16, insets.bottom) }]}>
                     <Pressable
@@ -120,6 +128,7 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
                 </Text>
 
                 <ScrollView
+                    ref={scrollRef}
                     contentContainerStyle={styles.form}
                     keyboardShouldPersistTaps='handled'
                     keyboardDismissMode={Platform.select({ ios: 'interactive', android: 'on-drag', default: 'none' })}
