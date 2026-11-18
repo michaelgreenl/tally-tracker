@@ -1,6 +1,6 @@
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { COUNTER_TITLE_MAX_LENGTH, counterGoalSchema } from '@tally/core/client';
-import { InputAccessoryView, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors } from '../../theme/colors';
@@ -10,7 +10,6 @@ import { useCounters } from '../../contexts/counter-context';
 import { FormField } from '../shared/auth-form';
 import { CounterSheet } from './counter-sheet';
 import { MessageText } from '../shared/message-text';
-import { ToolbarButton } from '../shared/toolbar-button';
 
 import type { ClientCounter, HexColor } from '@tally/core/client';
 
@@ -27,7 +26,6 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
     const [title, setTitle] = useState(counter?.title || '');
     const [metric, setMetric] = useState(counter?.metric || '');
     const [goal, setGoal] = useState(String(counter?.goal ?? ''));
-    const keyboardToolbarID = useId();
     const [errorMessage, setErrorMessage] = useState('');
     const [loading, setLoading] = useState(false);
 
@@ -159,8 +157,9 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
                         placeholder='Number to reach'
                         inputMode='decimal'
                         keyboardType='decimal-pad'
-                        inputAccessoryViewID={Platform.OS === 'ios' ? keyboardToolbarID : undefined}
-                        onSubmitEditing={() => void submit()}
+                        // iOS shows its own Done bar above this keypad. Done hides the keypad and does not save.
+                        returnKeyType='done'
+                        onSubmitEditing={Platform.OS === 'ios' ? undefined : () => void submit()}
                         testID='counter-goal'
                     />
 
@@ -176,14 +175,6 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
                     )}
                 </ScrollView>
             </View>
-            {Platform.OS === 'ios' && (
-                // The decimal keypad has no return key.
-                <InputAccessoryView nativeID={keyboardToolbarID}>
-                    <View style={styles.keyboardToolbar}>
-                        <ToolbarButton label='Done' onPress={Keyboard.dismiss} testID='counter-form-keyboard-done' />
-                    </View>
-                </InputAccessoryView>
-            )}
         </CounterSheet>
     );
 }
@@ -214,12 +205,6 @@ const styles = StyleSheet.create({
     errorText: {
         color: colors.danger,
         fontSize: 14,
-    },
-    keyboardToolbar: {
-        flexDirection: 'row',
-        justifyContent: 'flex-end',
-        paddingHorizontal: 16,
-        paddingVertical: 12,
     },
     actions: {
         flexDirection: 'row',
