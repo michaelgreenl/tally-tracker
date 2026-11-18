@@ -1,0 +1,1 @@
+ALTER TABLE "counters" ADD COLUMN "goal" DECIMAL(15,6);

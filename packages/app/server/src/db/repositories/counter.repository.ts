@@ -6,12 +6,13 @@ import type { ShareStatusType, CounterTypeType as CounterType, CounterMember } f
 
 type DbClient = typeof prisma | Prisma.TransactionClient;
 
-const serializeCounter = <T extends { count: Prisma.Decimal; increment: Prisma.Decimal }>(
+const serializeCounter = <T extends { count: Prisma.Decimal; increment: Prisma.Decimal; goal: Prisma.Decimal | null }>(
     counter: T,
-): Omit<T, 'count' | 'increment'> & { count: number; increment: number } => ({
+): Omit<T, 'count' | 'increment' | 'goal'> & { count: number; increment: number; goal: number | null } => ({
     ...counter,
     count: Number(counter.count),
     increment: Number(counter.increment),
+    goal: counter.goal === null ? null : Number(counter.goal),
 });
 
 export const post = async (
@@ -23,6 +24,7 @@ export const post = async (
         color,
         metric,
         increment,
+        goal,
     }: {
         id?: string; // Client-generated UUID for optimistic/offline creation
         userId: string;
@@ -31,6 +33,7 @@ export const post = async (
         color?: string;
         metric?: string | null;
         increment?: number;
+        goal?: number | null;
     },
     db: DbClient = prisma,
 ) => {
@@ -44,6 +47,7 @@ export const post = async (
                 color,
                 metric,
                 increment,
+                goal,
             },
         })
         .then(serializeCounter);

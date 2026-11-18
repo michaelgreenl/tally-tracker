@@ -29,13 +29,13 @@ export const post = async (
 ) => {
     const result = await runIdempotentMutation<CounterResponse>(req, async (tx) => {
         const userId = req.user?.id;
-        const { id, title, count, color, metric, increment } = req.body;
+        const { id, title, count, color, metric, increment, goal } = req.body;
 
         if (!userId) {
             return { status: BAD_REQUEST, body: { success: false, message: 'Invalid userId' } };
         }
 
-        const counter = await counterRepository.post({ id, userId, title, count, color, metric, increment }, tx);
+        const counter = await counterRepository.post({ id, userId, title, count, color, metric, increment, goal }, tx);
 
         if (!counter) {
             return { status: NOT_FOUND, body: { success: false, message: 'Counter not found' } };
@@ -163,14 +163,14 @@ export const put = async (
     const result = await runIdempotentMutation<CounterResponse>(req, async (tx) => {
         const userId = req.user?.id;
         const counterId = req.params.counterId as string;
-        const { title, color, metric, increment } = req.body;
+        const { title, color, metric, increment, goal } = req.body;
 
         if (!userId) {
             return { status: BAD_REQUEST, body: { success: false, message: 'Invalid userId' } };
         }
 
         const counter = await counterRepository.put(
-            { counterId, userId, data: { title, color, metric, increment } },
+            { counterId, userId, data: { title, color, metric, increment, goal } },
             tx,
         );
 

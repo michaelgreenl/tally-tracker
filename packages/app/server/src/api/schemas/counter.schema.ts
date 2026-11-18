@@ -6,6 +6,7 @@ import {
     counterValueSchema,
     counterIncrementSchema,
     counterMetricSchema,
+    counterGoalSchema,
 } from '@tally/core';
 
 const createCounterBaseSchema = z.strictObject({
@@ -15,6 +16,7 @@ const createCounterBaseSchema = z.strictObject({
     color: HexColorSchema.optional(),
     metric: counterMetricSchema.optional(),
     increment: counterIncrementSchema.optional(),
+    goal: counterGoalSchema.optional(),
 });
 
 export const createCounterSchema = z.object({
@@ -48,6 +50,7 @@ export const updateCounterSchema = z.object({
         color: HexColorSchema.optional().or(z.literal(null)),
         metric: counterMetricSchema.optional(),
         increment: counterIncrementSchema.optional(),
+        goal: counterGoalSchema.optional(),
     }),
 });
 
