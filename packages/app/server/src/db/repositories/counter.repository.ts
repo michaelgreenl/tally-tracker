@@ -2,18 +2,50 @@ import prisma from '../prisma.js';
 import { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 
-import type { ShareStatusType, CounterTypeType as CounterType, CounterMember } from '@tally/core';
+import { addCounterAmount, countsInPeriod, periodStartAt, rollCounter, withResetRule } from '@tally/core';
+
+import type {
+    ShareStatusType,
+    CounterTypeType as CounterType,
+    CounterMember,
+    ResetIntervalType,
+    UpdateCounterRequest,
+} from '@tally/core';
 
 type DbClient = typeof prisma | Prisma.TransactionClient;
 
-const serializeCounter = <T extends { count: Prisma.Decimal; increment: Prisma.Decimal; goal: Prisma.Decimal | null }>(
-    counter: T,
-): Omit<T, 'count' | 'increment' | 'goal'> & { count: number; increment: number; goal: number | null } => ({
-    ...counter,
-    count: Number(counter.count),
-    increment: Number(counter.increment),
-    goal: counter.goal === null ? null : Number(counter.goal),
-});
+type CounterRow = {
+    count: Prisma.Decimal;
+    increment: Prisma.Decimal;
+    goal: Prisma.Decimal | null;
+    resetInterval: ResetIntervalType | null;
+    resetZone: string | null;
+    periodStart: Date | null;
+};
+
+type SerializedCounter<T> = Omit<T, 'count' | 'increment' | 'goal' | 'periodStart'> & {
+    count: number;
+    increment: number;
+    goal: number | null;
+    periodStart: string | null;
+};
+
+// A reset that is due shows in every response. The next count change saves it.
+const serializeCounter = <T extends CounterRow>(counter: T): SerializedCounter<T> =>
+    rollCounter<SerializedCounter<T>>(
+        {
+            ...counter,
+            count: Number(counter.count),
+            increment: Number(counter.increment),
+            goal: counter.goal === null ? null : Number(counter.goal),
+            periodStart: counter.periodStart?.toISOString() ?? null,
+        },
+        Date.now(),
+    );
+
+// A reset reads the count and writes it again. The lock makes a concurrent tap wait.
+const lockCounter = (counterId: string, db: DbClient) =>
+    db.$queryRaw`SELECT id FROM counters WHERE id = ${counterId} FOR NO KEY UPDATE`;
 
 export const post = async (
     {
@@ -25,6 +57,8 @@ export const post = async (
         metric,
         increment,
         goal,
+        resetInterval,
+        resetZone,
     }: {
         id?: string; // Client-generated UUID for optimistic/offline creation
         userId: string;
@@ -34,6 +68,8 @@ export const post = async (
         metric?: string | null;
         increment?: number;
         goal?: number | null;
+        resetInterval?: ResetIntervalType | null;
+        resetZone?: string | null;
     },
     db: DbClient = prisma,
 ) => {
@@ -48,6 +84,10 @@ export const post = async (
                 metric,
                 increment,
                 goal,
+                resetInterval,
+                resetZone,
+                periodStart:
+                    resetInterval && resetZone ? new Date(periodStartAt(resetInterval, resetZone, Date.now())) : null,
             },
         })
         .then(serializeCounter);
@@ -194,22 +234,28 @@ export const put = async (
     {
         counterId,
         userId,
-        data,
+        data: { resetInterval, resetZone, ...fields },
     }: {
         counterId: string;
         userId: string;
-        data: Prisma.CounterUpdateInput;
+        data: UpdateCounterRequest;
     },
     db: DbClient = prisma,
 ) => {
+    const changesRule = resetInterval !== undefined && resetZone !== undefined;
+    if (changesRule) await lockCounter(counterId, db);
     const counter = await getByIdOrShare({ counterId, userId }, db);
 
     if (!counter) return null;
 
+    const { count, periodStart } = changesRule
+        ? withResetRule(counter, resetInterval, resetZone, Date.now())
+        : { count: undefined, periodStart: undefined };
+
     return db.counter
         .update({
             where: { id: counterId },
-            data,
+            data: { ...fields, resetInterval, resetZone, count, periodStart },
         })
         .then(serializeCounter);
 };
@@ -228,25 +274,29 @@ export const increment = async (
     },
     db: DbClient = prisma,
 ) => {
+    await lockCounter(counterId, db);
     const counter = await getByIdOrShare({ counterId, userId }, db);
 
     if (!counter) return null;
 
-    if (amount !== 0) {
-        const now = new Date();
-        // A device clock can be ahead. Never record a change in the future.
-        await db.counterChange.create({ data: { counterId, userId, amount, at: at && at < now ? at : now } });
-    }
+    const now = new Date();
+    // A device clock can be ahead. Never record a change in the future.
+    const changedAt = at && at < now ? at : now;
+    if (amount !== 0) await db.counterChange.create({ data: { counterId, userId, amount, at: changedAt } });
 
-    // Atomic increment avoids race conditions on concurrent shared counter updates
     return db.counter
         .update({
             where: { id: counterId },
-            data: {
-                count: {
-                    increment: amount,
-                },
-            },
+            data: counter.resetInterval
+                ? {
+                      // The counter read above has any due reset applied. A late tap stays out of the new period.
+                      count: countsInPeriod(counter, changedAt.getTime())
+                          ? addCounterAmount(counter.count, amount)
+                          : counter.count,
+                      periodStart: counter.periodStart,
+                  }
+                : // Atomic increment avoids race conditions on concurrent shared counter updates
+                  { count: { increment: amount } },
         })
         .then(serializeCounter);
 };

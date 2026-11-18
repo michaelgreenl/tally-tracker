@@ -10,6 +10,9 @@ type CounterFixture = {
     metric: string | null;
     increment: number;
     goal: number | null;
+    resetInterval: 'DAILY' | 'WEEKLY' | 'MONTHLY' | null;
+    resetZone: string | null;
+    periodStart: string | null;
     color: string | null;
     type: CounterType;
     inviteCode: string | null;
@@ -36,6 +39,9 @@ export const buildCounter = (overrides: Partial<CounterFixture> = {}): CounterFi
     metric: null,
     increment: 1,
     goal: null,
+    resetInterval: null,
+    resetZone: null,
+    periodStart: null,
     color: null,
     type: 'PERSONAL' as CounterType,
     inviteCode: null,

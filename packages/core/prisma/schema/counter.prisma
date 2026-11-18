@@ -3,6 +3,12 @@ enum CounterType {
     SHARED
 }
 
+enum ResetInterval {
+    DAILY
+    WEEKLY
+    MONTHLY
+}
+
 model Counter {
     id         String      @id @default(uuid())
     title      String
@@ -13,6 +19,12 @@ model Counter {
     color      String?
     type       CounterType @default(PERSONAL)
     inviteCode String?     @unique @map("invite_code")
+
+    // The count returns to zero at the start of each day, week, or month in resetZone.
+    resetInterval ResetInterval? @map("reset_interval")
+    resetZone     String?        @map("reset_zone") @db.VarChar(64)
+    // The start of the period that count belongs to.
+    periodStart   DateTime?      @map("period_start")
 
     userId String @map("user_id") @db.Uuid
     owner  User   @relation("OwnedCounters", fields: [userId], references: [id], onDelete: Cascade)

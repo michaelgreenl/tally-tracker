@@ -7,17 +7,30 @@ import {
     counterIncrementSchema,
     counterMetricSchema,
     counterGoalSchema,
+    resetIntervalSchema,
+    resetZoneSchema,
 } from '@tally/core';
 
-const createCounterBaseSchema = z.strictObject({
-    id: z.string().uuid('Invalid UUID').optional(),
-    title: counterTitleSchema,
-    count: counterValueSchema.default(0).optional(),
-    color: HexColorSchema.optional(),
-    metric: counterMetricSchema.optional(),
-    increment: counterIncrementSchema.optional(),
-    goal: counterGoalSchema.optional(),
-});
+// The reset interval and its time zone are one setting. A request sends both, or neither.
+const hasWholeResetRule = ({ resetInterval, resetZone }: { resetInterval?: unknown; resetZone?: unknown }) =>
+    resetInterval === undefined
+        ? resetZone === undefined
+        : resetZone !== undefined && (resetInterval === null) === (resetZone === null);
+const resetRuleError = { path: ['resetZone'], message: 'Send the reset interval and its time zone together.' };
+
+const createCounterBaseSchema = z
+    .strictObject({
+        id: z.string().uuid('Invalid UUID').optional(),
+        title: counterTitleSchema,
+        count: counterValueSchema.default(0).optional(),
+        color: HexColorSchema.optional(),
+        metric: counterMetricSchema.optional(),
+        increment: counterIncrementSchema.optional(),
+        goal: counterGoalSchema.optional(),
+        resetInterval: resetIntervalSchema.optional(),
+        resetZone: resetZoneSchema.optional(),
+    })
+    .refine(hasWholeResetRule, resetRuleError);
 
 export const createCounterSchema = z.object({
     body: createCounterBaseSchema,
@@ -45,13 +58,17 @@ export const updateCounterSchema = z.object({
     params: z.object({
         counterId: z.string().uuid('Invalid Counter ID'),
     }),
-    body: z.strictObject({
-        title: counterTitleSchema.optional(),
-        color: HexColorSchema.optional().or(z.literal(null)),
-        metric: counterMetricSchema.optional(),
-        increment: counterIncrementSchema.optional(),
-        goal: counterGoalSchema.optional(),
-    }),
+    body: z
+        .strictObject({
+            title: counterTitleSchema.optional(),
+            color: HexColorSchema.optional().or(z.literal(null)),
+            metric: counterMetricSchema.optional(),
+            increment: counterIncrementSchema.optional(),
+            goal: counterGoalSchema.optional(),
+            resetInterval: resetIntervalSchema.optional(),
+            resetZone: resetZoneSchema.optional(),
+        })
+        .refine(hasWholeResetRule, resetRuleError),
 });
 
 export const incrementCounterSchema = z.object({

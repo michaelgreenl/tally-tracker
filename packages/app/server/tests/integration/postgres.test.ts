@@ -633,6 +633,46 @@ describe('PostgreSQL integration', () => {
         expect(fetched.body.data.counters[0].goal).toBeNull();
     });
 
+    it('keeps the count when a reset rule starts, resets it when the period ends, and counts each new tap', async () => {
+        const account = await sharingAccount('BASIC');
+        const created = await request(app)
+            .post('/counters')
+            .set('Authorization', account.authorization)
+            .send({ title: 'Water' })
+            .expect(201);
+        const counterId = created.body.data.counter.id;
+        const tap = (body: { amount: number; at?: string }) =>
+            request(app)
+                .put(`/counters/increment/${counterId}`)
+                .set('Authorization', account.authorization)
+                .send(body)
+                .expect(200);
+        const setRule = (resetInterval: string | null, resetZone: string | null) =>
+            request(app)
+                .put(`/counters/update/${counterId}`)
+                .set('Authorization', account.authorization)
+                .send({ resetInterval, resetZone })
+                .expect(200);
+        const read = async () =>
+            (await request(app).get('/counters').set('Authorization', account.authorization).expect(200)).body.data
+                .counters[0];
+
+        await tap({ amount: 3 });
+        expect((await setRule('DAILY', 'America/Chicago')).body.data.counter.count).toBe(3);
+
+        // Move the saved period into the past. This has the same effect as a day that ended.
+        const yesterday = new Date(Date.now() - 36 * 3_600_000);
+        await prisma.counter.update({ where: { id: counterId }, data: { periodStart: yesterday } });
+        expect((await read()).count).toBe(0);
+
+        // Two taps arrive together after the reset. A tap made before the reset syncs late.
+        await Promise.all([tap({ amount: 1 }), tap({ amount: 1 }), tap({ amount: 5, at: yesterday.toISOString() })]);
+        expect((await read()).count).toBe(2);
+        expect(await prisma.counterChange.count({ where: { counterId } })).toBe(4);
+
+        expect((await setRule(null, null)).body.data.counter).toMatchObject({ count: 2, periodStart: null });
+    });
+
     it('persists decimal settings and keeps concurrent shared taps exact and idempotent', async () => {
         const owner = await sharingAccount('PREMIUM');
         const member = await sharingAccount('BASIC');
