@@ -75,6 +75,8 @@ export interface UpdateCounterRequest {
 
 export interface IncrementCounterRequest {
     amount: number;
+    // The time of the tap on the device. An offline tap keeps this time when it syncs later.
+    at?: string;
 }
 
 export interface JoinCounterRequest {

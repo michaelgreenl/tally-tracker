@@ -279,6 +279,66 @@ describe('PostgreSQL integration', () => {
         expect((await prisma.counter.findUniqueOrThrow({ where: { id: counterId } })).count.toNumber()).toBe(1);
     });
 
+    it('records each count change once, at its tap time and never in the future', async () => {
+        const account = await sharingAccount('BASIC');
+        const created = await request(app)
+            .post('/counters')
+            .set('Authorization', account.authorization)
+            .send({ title: 'History' })
+            .expect(201);
+        const counterId = created.body.data.counter.id;
+        const tap = (body: { amount: number; at: string }, key = randomUUID()) =>
+            request(app)
+                .put(`/counters/increment/${counterId}`)
+                .set('Authorization', account.authorization)
+                .set('X-Idempotency-Key', key)
+                .send(body)
+                .expect(200);
+        const offlineTap = { amount: 2, at: '2026-01-05T08:30:00.000Z' };
+        const retryKey = randomUUID();
+        await tap(offlineTap, retryKey);
+        await tap(offlineTap, retryKey);
+        await tap({ amount: -0.5, at: '2999-01-01T00:00:00.000Z' });
+
+        const changes = await prisma.counterChange.findMany({ where: { counterId }, orderBy: { id: 'asc' } });
+        expect(changes.map((change) => [change.userId, change.amount.toNumber()])).toEqual([
+            [account.id, 2],
+            [account.id, -0.5],
+        ]);
+        expect(changes[0].at.toISOString()).toBe(offlineTap.at);
+        expect(changes[1].at.getTime()).toBeLessThanOrEqual(Date.now());
+    });
+
+    it('keeps a shared counter change after its member deletes their account', async () => {
+        const owner = await sharingAccount('PREMIUM');
+        const member = await sharingAccount('BASIC');
+        const created = await request(app)
+            .post('/counters')
+            .set('Authorization', owner.authorization)
+            .send({ title: 'Shared history' })
+            .expect(201);
+        const counterId = created.body.data.counter.id;
+        const shared = await request(app)
+            .post(`/counters/${counterId}/share`)
+            .set('Authorization', owner.authorization)
+            .expect(200);
+        await request(app)
+            .post('/counters/join')
+            .set('Authorization', member.authorization)
+            .send({ inviteCode: shared.body.data.counter.inviteCode })
+            .expect(201);
+        await request(app)
+            .put(`/counters/increment/${counterId}`)
+            .set('Authorization', member.authorization)
+            .send({ amount: 3 })
+            .expect(200);
+
+        await request(app).delete('/users').set('Authorization', member.authorization).expect(200);
+
+        const changes = await prisma.counterChange.findMany({ where: { counterId } });
+        expect(changes.map((change) => [change.userId, change.amount.toNumber()])).toEqual([[null, 3]]);
+    });
+
     it('does not expose a credential or tier update through an ordinary session', async () => {
         const account = await sharingAccount('BASIC');
         const select = { email: true, password: true, emailVerifiedAt: true, tier: true } as const;

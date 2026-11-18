@@ -207,7 +207,7 @@ export const increment = async (
     const result = await runIdempotentMutation<CounterResponse>(req, async (tx) => {
         const userId = req.user?.id;
         const counterId = req.params.counterId as string;
-        const { amount } = req.body;
+        const { amount, at } = req.body;
 
         if (!userId) {
             return {
@@ -219,7 +219,10 @@ export const increment = async (
             };
         }
 
-        const counter = await counterRepository.increment({ counterId, userId, amount }, tx);
+        const counter = await counterRepository.increment(
+            { counterId, userId, amount, at: at ? new Date(at) : undefined },
+            tx,
+        );
 
         if (!counter) {
             return { status: NOT_FOUND, body: { success: false, message: 'Counter not found' } };
