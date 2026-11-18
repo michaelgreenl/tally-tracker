@@ -20,10 +20,12 @@ export type ClientUser = Omit<
     emailVerified: boolean;
 };
 
-export type ClientCounter = Omit<Counter, 'createdAt' | 'updatedAt' | 'color' | 'count' | 'increment'> & {
+export type ClientCounter = Omit<Counter, 'createdAt' | 'updatedAt' | 'color' | 'count' | 'increment' | 'goal'> & {
     count: number;
     increment: number;
     color: HexColor | null;
+    // Counters saved on a device before this setting existed have no value.
+    goal?: number | null;
     shares?: CounterShare[];
 };
 

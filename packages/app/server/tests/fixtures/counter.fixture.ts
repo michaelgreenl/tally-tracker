@@ -9,6 +9,7 @@ type CounterFixture = {
     count: number;
     metric: string | null;
     increment: number;
+    goal: number | null;
     color: string | null;
     type: CounterType;
     inviteCode: string | null;
@@ -34,6 +35,7 @@ export const buildCounter = (overrides: Partial<CounterFixture> = {}): CounterFi
     count: 0,
     metric: null,
     increment: 1,
+    goal: null,
     color: null,
     type: 'PERSONAL' as CounterType,
     inviteCode: null,

@@ -98,6 +98,7 @@ export const CounterScalarFieldEnumSchema = z.enum([
     'count',
     'increment',
     'metric',
+    'goal',
     'color',
     'type',
     'inviteCode',
@@ -234,6 +235,9 @@ export const CounterSchema = z.object({
         message: "Field 'increment' must be a Decimal. Location: ['Models', 'Counter']",
     }),
     metric: z.string().nullable(),
+    goal: z
+        .instanceof(Prisma.Decimal, { message: "Field 'goal' must be a Decimal. Location: ['Models', 'Counter']" })
+        .nullable(),
     color: z.string().nullable(),
     inviteCode: z.string().nullable(),
     userId: z.string(),
@@ -422,6 +426,7 @@ export const CounterSelectSchema: z.ZodType<Prisma.CounterSelect> = z
         count: z.boolean().optional(),
         increment: z.boolean().optional(),
         metric: z.boolean().optional(),
+        goal: z.boolean().optional(),
         color: z.boolean().optional(),
         type: z.boolean().optional(),
         inviteCode: z.boolean().optional(),
@@ -722,6 +727,21 @@ export const CounterWhereInputSchema: z.ZodType<Prisma.CounterWhereInput> = z.st
         .union([z.lazy(() => StringNullableFilterSchema), z.string()])
         .optional()
         .nullable(),
+    goal: z
+        .union([
+            z.lazy(() => DecimalNullableFilterSchema),
+            z
+                .union([
+                    z.number(),
+                    z.string(),
+                    z.instanceof(Decimal),
+                    z.instanceof(Prisma.Decimal),
+                    DecimalJsLikeSchema,
+                ])
+                .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+        ])
+        .optional()
+        .nullable(),
     color: z
         .union([z.lazy(() => StringNullableFilterSchema), z.string()])
         .optional()
@@ -746,6 +766,7 @@ export const CounterOrderByWithRelationInputSchema: z.ZodType<Prisma.CounterOrde
     count: z.lazy(() => SortOrderSchema).optional(),
     increment: z.lazy(() => SortOrderSchema).optional(),
     metric: z.union([z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema)]).optional(),
+    goal: z.union([z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema)]).optional(),
     color: z.union([z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema)]).optional(),
     type: z.lazy(() => SortOrderSchema).optional(),
     inviteCode: z.union([z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema)]).optional(),
@@ -818,6 +839,21 @@ export const CounterWhereUniqueInputSchema: z.ZodType<Prisma.CounterWhereUniqueI
                 .union([z.lazy(() => StringNullableFilterSchema), z.string()])
                 .optional()
                 .nullable(),
+            goal: z
+                .union([
+                    z.lazy(() => DecimalNullableFilterSchema),
+                    z
+                        .union([
+                            z.number(),
+                            z.string(),
+                            z.instanceof(Decimal),
+                            z.instanceof(Prisma.Decimal),
+                            DecimalJsLikeSchema,
+                        ])
+                        .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+                ])
+                .optional()
+                .nullable(),
             color: z
                 .union([z.lazy(() => StringNullableFilterSchema), z.string()])
                 .optional()
@@ -842,6 +878,7 @@ export const CounterOrderByWithAggregationInputSchema: z.ZodType<Prisma.CounterO
         count: z.lazy(() => SortOrderSchema).optional(),
         increment: z.lazy(() => SortOrderSchema).optional(),
         metric: z.union([z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema)]).optional(),
+        goal: z.union([z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema)]).optional(),
         color: z.union([z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema)]).optional(),
         type: z.lazy(() => SortOrderSchema).optional(),
         inviteCode: z.union([z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema)]).optional(),
@@ -905,6 +942,21 @@ export const CounterScalarWhereWithAggregatesInputSchema: z.ZodType<Prisma.Count
             .optional(),
         metric: z
             .union([z.lazy(() => StringNullableWithAggregatesFilterSchema), z.string()])
+            .optional()
+            .nullable(),
+        goal: z
+            .union([
+                z.lazy(() => DecimalNullableWithAggregatesFilterSchema),
+                z
+                    .union([
+                        z.number(),
+                        z.string(),
+                        z.instanceof(Decimal),
+                        z.instanceof(Prisma.Decimal),
+                        DecimalJsLikeSchema,
+                    ])
+                    .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+            ])
             .optional()
             .nullable(),
         color: z
@@ -2209,6 +2261,11 @@ export const CounterCreateInputSchema: z.ZodType<Prisma.CounterCreateInput> = z.
         .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
         .optional(),
     metric: z.string().optional().nullable(),
+    goal: z
+        .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+        .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
+        .optional()
+        .nullable(),
     color: z.string().optional().nullable(),
     type: z.lazy(() => CounterTypeSchema).optional(),
     inviteCode: z.string().optional().nullable(),
@@ -2232,6 +2289,11 @@ export const CounterUncheckedCreateInputSchema: z.ZodType<Prisma.CounterUnchecke
         .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
         .optional(),
     metric: z.string().optional().nullable(),
+    goal: z
+        .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+        .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
+        .optional()
+        .nullable(),
     color: z.string().optional().nullable(),
     type: z.lazy(() => CounterTypeSchema).optional(),
     inviteCode: z.string().optional().nullable(),
@@ -2276,6 +2338,21 @@ export const CounterUpdateInputSchema: z.ZodType<Prisma.CounterUpdateInput> = z.
         .optional(),
     metric: z
         .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
+        .optional()
+        .nullable(),
+    goal: z
+        .union([
+            z
+                .union([
+                    z.number(),
+                    z.string(),
+                    z.instanceof(Decimal),
+                    z.instanceof(Prisma.Decimal),
+                    DecimalJsLikeSchema,
+                ])
+                .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+            z.lazy(() => NullableDecimalFieldUpdateOperationsInputSchema),
+        ])
         .optional()
         .nullable(),
     color: z
@@ -2332,6 +2409,21 @@ export const CounterUncheckedUpdateInputSchema: z.ZodType<Prisma.CounterUnchecke
         .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
         .optional()
         .nullable(),
+    goal: z
+        .union([
+            z
+                .union([
+                    z.number(),
+                    z.string(),
+                    z.instanceof(Decimal),
+                    z.instanceof(Prisma.Decimal),
+                    DecimalJsLikeSchema,
+                ])
+                .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+            z.lazy(() => NullableDecimalFieldUpdateOperationsInputSchema),
+        ])
+        .optional()
+        .nullable(),
     color: z
         .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
         .optional()
@@ -2363,6 +2455,11 @@ export const CounterCreateManyInputSchema: z.ZodType<Prisma.CounterCreateManyInp
         .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
         .optional(),
     metric: z.string().optional().nullable(),
+    goal: z
+        .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+        .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
+        .optional()
+        .nullable(),
     color: z.string().optional().nullable(),
     type: z.lazy(() => CounterTypeSchema).optional(),
     inviteCode: z.string().optional().nullable(),
@@ -2404,6 +2501,21 @@ export const CounterUpdateManyMutationInputSchema: z.ZodType<Prisma.CounterUpdat
         .optional(),
     metric: z
         .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
+        .optional()
+        .nullable(),
+    goal: z
+        .union([
+            z
+                .union([
+                    z.number(),
+                    z.string(),
+                    z.instanceof(Decimal),
+                    z.instanceof(Prisma.Decimal),
+                    DecimalJsLikeSchema,
+                ])
+                .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+            z.lazy(() => NullableDecimalFieldUpdateOperationsInputSchema),
+        ])
         .optional()
         .nullable(),
     color: z
@@ -2454,6 +2566,21 @@ export const CounterUncheckedUpdateManyInputSchema: z.ZodType<Prisma.CounterUnch
         .optional(),
     metric: z
         .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
+        .optional()
+        .nullable(),
+    goal: z
+        .union([
+            z
+                .union([
+                    z.number(),
+                    z.string(),
+                    z.instanceof(Decimal),
+                    z.instanceof(Prisma.Decimal),
+                    DecimalJsLikeSchema,
+                ])
+                .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+            z.lazy(() => NullableDecimalFieldUpdateOperationsInputSchema),
+        ])
         .optional()
         .nullable(),
     color: z
@@ -3530,6 +3657,71 @@ export const StringNullableFilterSchema: z.ZodType<Prisma.StringNullableFilter> 
         .nullable(),
 });
 
+export const DecimalNullableFilterSchema: z.ZodType<Prisma.DecimalNullableFilter> = z.strictObject({
+    equals: z
+        .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+        .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
+        .optional()
+        .nullable(),
+    in: z
+        .union([
+            z.number().array(),
+            z.string().array(),
+            z.instanceof(Decimal).array(),
+            z.instanceof(Prisma.Decimal).array(),
+            DecimalJsLikeSchema.array(),
+        ])
+        .refine((v) => Array.isArray(v) && (v as any[]).every((v) => isValidDecimalInput(v)), {
+            message: 'Must be a Decimal',
+        })
+        .optional()
+        .nullable(),
+    notIn: z
+        .union([
+            z.number().array(),
+            z.string().array(),
+            z.instanceof(Decimal).array(),
+            z.instanceof(Prisma.Decimal).array(),
+            DecimalJsLikeSchema.array(),
+        ])
+        .refine((v) => Array.isArray(v) && (v as any[]).every((v) => isValidDecimalInput(v)), {
+            message: 'Must be a Decimal',
+        })
+        .optional()
+        .nullable(),
+    lt: z
+        .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+        .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
+        .optional(),
+    lte: z
+        .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+        .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
+        .optional(),
+    gt: z
+        .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+        .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
+        .optional(),
+    gte: z
+        .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+        .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
+        .optional(),
+    not: z
+        .union([
+            z
+                .union([
+                    z.number(),
+                    z.string(),
+                    z.instanceof(Decimal),
+                    z.instanceof(Prisma.Decimal),
+                    DecimalJsLikeSchema,
+                ])
+                .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+            z.lazy(() => NestedDecimalNullableFilterSchema),
+        ])
+        .optional()
+        .nullable(),
+});
+
 export const EnumCounterTypeFilterSchema: z.ZodType<Prisma.EnumCounterTypeFilter> = z.strictObject({
     equals: z.lazy(() => CounterTypeSchema).optional(),
     in: z
@@ -3617,6 +3809,7 @@ export const CounterCountOrderByAggregateInputSchema: z.ZodType<Prisma.CounterCo
         count: z.lazy(() => SortOrderSchema).optional(),
         increment: z.lazy(() => SortOrderSchema).optional(),
         metric: z.lazy(() => SortOrderSchema).optional(),
+        goal: z.lazy(() => SortOrderSchema).optional(),
         color: z.lazy(() => SortOrderSchema).optional(),
         type: z.lazy(() => SortOrderSchema).optional(),
         inviteCode: z.lazy(() => SortOrderSchema).optional(),
@@ -3628,6 +3821,7 @@ export const CounterCountOrderByAggregateInputSchema: z.ZodType<Prisma.CounterCo
 export const CounterAvgOrderByAggregateInputSchema: z.ZodType<Prisma.CounterAvgOrderByAggregateInput> = z.strictObject({
     count: z.lazy(() => SortOrderSchema).optional(),
     increment: z.lazy(() => SortOrderSchema).optional(),
+    goal: z.lazy(() => SortOrderSchema).optional(),
 });
 
 export const CounterMaxOrderByAggregateInputSchema: z.ZodType<Prisma.CounterMaxOrderByAggregateInput> = z.strictObject({
@@ -3636,6 +3830,7 @@ export const CounterMaxOrderByAggregateInputSchema: z.ZodType<Prisma.CounterMaxO
     count: z.lazy(() => SortOrderSchema).optional(),
     increment: z.lazy(() => SortOrderSchema).optional(),
     metric: z.lazy(() => SortOrderSchema).optional(),
+    goal: z.lazy(() => SortOrderSchema).optional(),
     color: z.lazy(() => SortOrderSchema).optional(),
     type: z.lazy(() => SortOrderSchema).optional(),
     inviteCode: z.lazy(() => SortOrderSchema).optional(),
@@ -3650,6 +3845,7 @@ export const CounterMinOrderByAggregateInputSchema: z.ZodType<Prisma.CounterMinO
     count: z.lazy(() => SortOrderSchema).optional(),
     increment: z.lazy(() => SortOrderSchema).optional(),
     metric: z.lazy(() => SortOrderSchema).optional(),
+    goal: z.lazy(() => SortOrderSchema).optional(),
     color: z.lazy(() => SortOrderSchema).optional(),
     type: z.lazy(() => SortOrderSchema).optional(),
     inviteCode: z.lazy(() => SortOrderSchema).optional(),
@@ -3661,6 +3857,7 @@ export const CounterMinOrderByAggregateInputSchema: z.ZodType<Prisma.CounterMinO
 export const CounterSumOrderByAggregateInputSchema: z.ZodType<Prisma.CounterSumOrderByAggregateInput> = z.strictObject({
     count: z.lazy(() => SortOrderSchema).optional(),
     increment: z.lazy(() => SortOrderSchema).optional(),
+    goal: z.lazy(() => SortOrderSchema).optional(),
 });
 
 export const StringWithAggregatesFilterSchema: z.ZodType<Prisma.StringWithAggregatesFilter> = z.strictObject({
@@ -3767,6 +3964,77 @@ export const StringNullableWithAggregatesFilterSchema: z.ZodType<Prisma.StringNu
         _count: z.lazy(() => NestedIntNullableFilterSchema).optional(),
         _min: z.lazy(() => NestedStringNullableFilterSchema).optional(),
         _max: z.lazy(() => NestedStringNullableFilterSchema).optional(),
+    });
+
+export const DecimalNullableWithAggregatesFilterSchema: z.ZodType<Prisma.DecimalNullableWithAggregatesFilter> =
+    z.strictObject({
+        equals: z
+            .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+            .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
+            .optional()
+            .nullable(),
+        in: z
+            .union([
+                z.number().array(),
+                z.string().array(),
+                z.instanceof(Decimal).array(),
+                z.instanceof(Prisma.Decimal).array(),
+                DecimalJsLikeSchema.array(),
+            ])
+            .refine((v) => Array.isArray(v) && (v as any[]).every((v) => isValidDecimalInput(v)), {
+                message: 'Must be a Decimal',
+            })
+            .optional()
+            .nullable(),
+        notIn: z
+            .union([
+                z.number().array(),
+                z.string().array(),
+                z.instanceof(Decimal).array(),
+                z.instanceof(Prisma.Decimal).array(),
+                DecimalJsLikeSchema.array(),
+            ])
+            .refine((v) => Array.isArray(v) && (v as any[]).every((v) => isValidDecimalInput(v)), {
+                message: 'Must be a Decimal',
+            })
+            .optional()
+            .nullable(),
+        lt: z
+            .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+            .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
+            .optional(),
+        lte: z
+            .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+            .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
+            .optional(),
+        gt: z
+            .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+            .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
+            .optional(),
+        gte: z
+            .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+            .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
+            .optional(),
+        not: z
+            .union([
+                z
+                    .union([
+                        z.number(),
+                        z.string(),
+                        z.instanceof(Decimal),
+                        z.instanceof(Prisma.Decimal),
+                        DecimalJsLikeSchema,
+                    ])
+                    .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+                z.lazy(() => NestedDecimalNullableWithAggregatesFilterSchema),
+            ])
+            .optional()
+            .nullable(),
+        _count: z.lazy(() => NestedIntNullableFilterSchema).optional(),
+        _avg: z.lazy(() => NestedDecimalNullableFilterSchema).optional(),
+        _sum: z.lazy(() => NestedDecimalNullableFilterSchema).optional(),
+        _min: z.lazy(() => NestedDecimalNullableFilterSchema).optional(),
+        _max: z.lazy(() => NestedDecimalNullableFilterSchema).optional(),
     });
 
 export const EnumCounterTypeWithAggregatesFilterSchema: z.ZodType<Prisma.EnumCounterTypeWithAggregatesFilter> =
@@ -4744,6 +5012,31 @@ export const DecimalFieldUpdateOperationsInputSchema: z.ZodType<Prisma.DecimalFi
 export const NullableStringFieldUpdateOperationsInputSchema: z.ZodType<Prisma.NullableStringFieldUpdateOperationsInput> =
     z.strictObject({
         set: z.string().optional().nullable(),
+    });
+
+export const NullableDecimalFieldUpdateOperationsInputSchema: z.ZodType<Prisma.NullableDecimalFieldUpdateOperationsInput> =
+    z.strictObject({
+        set: z
+            .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+            .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
+            .optional()
+            .nullable(),
+        increment: z
+            .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+            .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
+            .optional(),
+        decrement: z
+            .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+            .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
+            .optional(),
+        multiply: z
+            .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+            .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
+            .optional(),
+        divide: z
+            .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+            .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
+            .optional(),
     });
 
 export const EnumCounterTypeFieldUpdateOperationsInputSchema: z.ZodType<Prisma.EnumCounterTypeFieldUpdateOperationsInput> =
@@ -6615,6 +6908,71 @@ export const NestedStringNullableFilterSchema: z.ZodType<Prisma.NestedStringNull
         .nullable(),
 });
 
+export const NestedDecimalNullableFilterSchema: z.ZodType<Prisma.NestedDecimalNullableFilter> = z.strictObject({
+    equals: z
+        .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+        .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
+        .optional()
+        .nullable(),
+    in: z
+        .union([
+            z.number().array(),
+            z.string().array(),
+            z.instanceof(Decimal).array(),
+            z.instanceof(Prisma.Decimal).array(),
+            DecimalJsLikeSchema.array(),
+        ])
+        .refine((v) => Array.isArray(v) && (v as any[]).every((v) => isValidDecimalInput(v)), {
+            message: 'Must be a Decimal',
+        })
+        .optional()
+        .nullable(),
+    notIn: z
+        .union([
+            z.number().array(),
+            z.string().array(),
+            z.instanceof(Decimal).array(),
+            z.instanceof(Prisma.Decimal).array(),
+            DecimalJsLikeSchema.array(),
+        ])
+        .refine((v) => Array.isArray(v) && (v as any[]).every((v) => isValidDecimalInput(v)), {
+            message: 'Must be a Decimal',
+        })
+        .optional()
+        .nullable(),
+    lt: z
+        .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+        .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
+        .optional(),
+    lte: z
+        .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+        .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
+        .optional(),
+    gt: z
+        .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+        .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
+        .optional(),
+    gte: z
+        .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+        .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
+        .optional(),
+    not: z
+        .union([
+            z
+                .union([
+                    z.number(),
+                    z.string(),
+                    z.instanceof(Decimal),
+                    z.instanceof(Prisma.Decimal),
+                    DecimalJsLikeSchema,
+                ])
+                .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+            z.lazy(() => NestedDecimalNullableFilterSchema),
+        ])
+        .optional()
+        .nullable(),
+});
+
 export const NestedEnumCounterTypeFilterSchema: z.ZodType<Prisma.NestedEnumCounterTypeFilter> = z.strictObject({
     equals: z.lazy(() => CounterTypeSchema).optional(),
     in: z
@@ -6780,6 +7138,77 @@ export const NestedIntNullableFilterSchema: z.ZodType<Prisma.NestedIntNullableFi
         .optional()
         .nullable(),
 });
+
+export const NestedDecimalNullableWithAggregatesFilterSchema: z.ZodType<Prisma.NestedDecimalNullableWithAggregatesFilter> =
+    z.strictObject({
+        equals: z
+            .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+            .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
+            .optional()
+            .nullable(),
+        in: z
+            .union([
+                z.number().array(),
+                z.string().array(),
+                z.instanceof(Decimal).array(),
+                z.instanceof(Prisma.Decimal).array(),
+                DecimalJsLikeSchema.array(),
+            ])
+            .refine((v) => Array.isArray(v) && (v as any[]).every((v) => isValidDecimalInput(v)), {
+                message: 'Must be a Decimal',
+            })
+            .optional()
+            .nullable(),
+        notIn: z
+            .union([
+                z.number().array(),
+                z.string().array(),
+                z.instanceof(Decimal).array(),
+                z.instanceof(Prisma.Decimal).array(),
+                DecimalJsLikeSchema.array(),
+            ])
+            .refine((v) => Array.isArray(v) && (v as any[]).every((v) => isValidDecimalInput(v)), {
+                message: 'Must be a Decimal',
+            })
+            .optional()
+            .nullable(),
+        lt: z
+            .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+            .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
+            .optional(),
+        lte: z
+            .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+            .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
+            .optional(),
+        gt: z
+            .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+            .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
+            .optional(),
+        gte: z
+            .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+            .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
+            .optional(),
+        not: z
+            .union([
+                z
+                    .union([
+                        z.number(),
+                        z.string(),
+                        z.instanceof(Decimal),
+                        z.instanceof(Prisma.Decimal),
+                        DecimalJsLikeSchema,
+                    ])
+                    .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+                z.lazy(() => NestedDecimalNullableWithAggregatesFilterSchema),
+            ])
+            .optional()
+            .nullable(),
+        _count: z.lazy(() => NestedIntNullableFilterSchema).optional(),
+        _avg: z.lazy(() => NestedDecimalNullableFilterSchema).optional(),
+        _sum: z.lazy(() => NestedDecimalNullableFilterSchema).optional(),
+        _min: z.lazy(() => NestedDecimalNullableFilterSchema).optional(),
+        _max: z.lazy(() => NestedDecimalNullableFilterSchema).optional(),
+    });
 
 export const NestedEnumCounterTypeWithAggregatesFilterSchema: z.ZodType<Prisma.NestedEnumCounterTypeWithAggregatesFilter> =
     z.strictObject({
@@ -7662,6 +8091,11 @@ export const CounterCreateWithoutChangesInputSchema: z.ZodType<Prisma.CounterCre
             .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
             .optional(),
         metric: z.string().optional().nullable(),
+        goal: z
+            .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+            .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
+            .optional()
+            .nullable(),
         color: z.string().optional().nullable(),
         type: z.lazy(() => CounterTypeSchema).optional(),
         inviteCode: z.string().optional().nullable(),
@@ -7685,6 +8119,11 @@ export const CounterUncheckedCreateWithoutChangesInputSchema: z.ZodType<Prisma.C
             .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
             .optional(),
         metric: z.string().optional().nullable(),
+        goal: z
+            .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+            .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
+            .optional()
+            .nullable(),
         color: z.string().optional().nullable(),
         type: z.lazy(() => CounterTypeSchema).optional(),
         inviteCode: z.string().optional().nullable(),
@@ -7823,6 +8262,21 @@ export const CounterUpdateWithoutChangesInputSchema: z.ZodType<Prisma.CounterUpd
             .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
             .optional()
             .nullable(),
+        goal: z
+            .union([
+                z
+                    .union([
+                        z.number(),
+                        z.string(),
+                        z.instanceof(Decimal),
+                        z.instanceof(Prisma.Decimal),
+                        DecimalJsLikeSchema,
+                    ])
+                    .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+                z.lazy(() => NullableDecimalFieldUpdateOperationsInputSchema),
+            ])
+            .optional()
+            .nullable(),
         color: z
             .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
             .optional()
@@ -7875,6 +8329,21 @@ export const CounterUncheckedUpdateWithoutChangesInputSchema: z.ZodType<Prisma.C
             .optional(),
         metric: z
             .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
+            .optional()
+            .nullable(),
+        goal: z
+            .union([
+                z
+                    .union([
+                        z.number(),
+                        z.string(),
+                        z.instanceof(Decimal),
+                        z.instanceof(Prisma.Decimal),
+                        DecimalJsLikeSchema,
+                    ])
+                    .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+                z.lazy(() => NullableDecimalFieldUpdateOperationsInputSchema),
+            ])
             .optional()
             .nullable(),
         color: z
@@ -8046,6 +8515,11 @@ export const CounterCreateWithoutActivityInputSchema: z.ZodType<Prisma.CounterCr
             .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
             .optional(),
         metric: z.string().optional().nullable(),
+        goal: z
+            .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+            .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
+            .optional()
+            .nullable(),
         color: z.string().optional().nullable(),
         type: z.lazy(() => CounterTypeSchema).optional(),
         inviteCode: z.string().optional().nullable(),
@@ -8069,6 +8543,11 @@ export const CounterUncheckedCreateWithoutActivityInputSchema: z.ZodType<Prisma.
             .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
             .optional(),
         metric: z.string().optional().nullable(),
+        goal: z
+            .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+            .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
+            .optional()
+            .nullable(),
         color: z.string().optional().nullable(),
         type: z.lazy(() => CounterTypeSchema).optional(),
         inviteCode: z.string().optional().nullable(),
@@ -8207,6 +8686,21 @@ export const CounterUpdateWithoutActivityInputSchema: z.ZodType<Prisma.CounterUp
             .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
             .optional()
             .nullable(),
+        goal: z
+            .union([
+                z
+                    .union([
+                        z.number(),
+                        z.string(),
+                        z.instanceof(Decimal),
+                        z.instanceof(Prisma.Decimal),
+                        DecimalJsLikeSchema,
+                    ])
+                    .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+                z.lazy(() => NullableDecimalFieldUpdateOperationsInputSchema),
+            ])
+            .optional()
+            .nullable(),
         color: z
             .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
             .optional()
@@ -8259,6 +8753,21 @@ export const CounterUncheckedUpdateWithoutActivityInputSchema: z.ZodType<Prisma.
             .optional(),
         metric: z
             .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
+            .optional()
+            .nullable(),
+        goal: z
+            .union([
+                z
+                    .union([
+                        z.number(),
+                        z.string(),
+                        z.instanceof(Decimal),
+                        z.instanceof(Prisma.Decimal),
+                        DecimalJsLikeSchema,
+                    ])
+                    .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+                z.lazy(() => NullableDecimalFieldUpdateOperationsInputSchema),
+            ])
             .optional()
             .nullable(),
         color: z
@@ -8429,6 +8938,11 @@ export const CounterCreateWithoutSharesInputSchema: z.ZodType<Prisma.CounterCrea
         .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
         .optional(),
     metric: z.string().optional().nullable(),
+    goal: z
+        .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+        .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
+        .optional()
+        .nullable(),
     color: z.string().optional().nullable(),
     type: z.lazy(() => CounterTypeSchema).optional(),
     inviteCode: z.string().optional().nullable(),
@@ -8452,6 +8966,11 @@ export const CounterUncheckedCreateWithoutSharesInputSchema: z.ZodType<Prisma.Co
             .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
             .optional(),
         metric: z.string().optional().nullable(),
+        goal: z
+            .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+            .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
+            .optional()
+            .nullable(),
         color: z.string().optional().nullable(),
         type: z.lazy(() => CounterTypeSchema).optional(),
         inviteCode: z.string().optional().nullable(),
@@ -8588,6 +9107,21 @@ export const CounterUpdateWithoutSharesInputSchema: z.ZodType<Prisma.CounterUpda
         .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
         .optional()
         .nullable(),
+    goal: z
+        .union([
+            z
+                .union([
+                    z.number(),
+                    z.string(),
+                    z.instanceof(Decimal),
+                    z.instanceof(Prisma.Decimal),
+                    DecimalJsLikeSchema,
+                ])
+                .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+            z.lazy(() => NullableDecimalFieldUpdateOperationsInputSchema),
+        ])
+        .optional()
+        .nullable(),
     color: z
         .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
         .optional()
@@ -8640,6 +9174,21 @@ export const CounterUncheckedUpdateWithoutSharesInputSchema: z.ZodType<Prisma.Co
             .optional(),
         metric: z
             .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
+            .optional()
+            .nullable(),
+        goal: z
+            .union([
+                z
+                    .union([
+                        z.number(),
+                        z.string(),
+                        z.instanceof(Decimal),
+                        z.instanceof(Prisma.Decimal),
+                        DecimalJsLikeSchema,
+                    ])
+                    .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+                z.lazy(() => NullableDecimalFieldUpdateOperationsInputSchema),
+            ])
             .optional()
             .nullable(),
         color: z
@@ -9205,6 +9754,11 @@ export const CounterCreateWithoutOwnerInputSchema: z.ZodType<Prisma.CounterCreat
         .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
         .optional(),
     metric: z.string().optional().nullable(),
+    goal: z
+        .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+        .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
+        .optional()
+        .nullable(),
     color: z.string().optional().nullable(),
     type: z.lazy(() => CounterTypeSchema).optional(),
     inviteCode: z.string().optional().nullable(),
@@ -9228,6 +9782,11 @@ export const CounterUncheckedCreateWithoutOwnerInputSchema: z.ZodType<Prisma.Cou
             .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
             .optional(),
         metric: z.string().optional().nullable(),
+        goal: z
+            .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+            .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
+            .optional()
+            .nullable(),
         color: z.string().optional().nullable(),
         type: z.lazy(() => CounterTypeSchema).optional(),
         inviteCode: z.string().optional().nullable(),
@@ -9517,6 +10076,21 @@ export const CounterScalarWhereInputSchema: z.ZodType<Prisma.CounterScalarWhereI
         .optional(),
     metric: z
         .union([z.lazy(() => StringNullableFilterSchema), z.string()])
+        .optional()
+        .nullable(),
+    goal: z
+        .union([
+            z.lazy(() => DecimalNullableFilterSchema),
+            z
+                .union([
+                    z.number(),
+                    z.string(),
+                    z.instanceof(Decimal),
+                    z.instanceof(Prisma.Decimal),
+                    DecimalJsLikeSchema,
+                ])
+                .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+        ])
         .optional()
         .nullable(),
     color: z
@@ -9946,6 +10520,11 @@ export const CounterCreateManyOwnerInputSchema: z.ZodType<Prisma.CounterCreateMa
         .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
         .optional(),
     metric: z.string().optional().nullable(),
+    goal: z
+        .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+        .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
+        .optional()
+        .nullable(),
     color: z.string().optional().nullable(),
     type: z.lazy(() => CounterTypeSchema).optional(),
     inviteCode: z.string().optional().nullable(),
@@ -10034,6 +10613,21 @@ export const CounterUpdateWithoutOwnerInputSchema: z.ZodType<Prisma.CounterUpdat
         .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
         .optional()
         .nullable(),
+    goal: z
+        .union([
+            z
+                .union([
+                    z.number(),
+                    z.string(),
+                    z.instanceof(Decimal),
+                    z.instanceof(Prisma.Decimal),
+                    DecimalJsLikeSchema,
+                ])
+                .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+            z.lazy(() => NullableDecimalFieldUpdateOperationsInputSchema),
+        ])
+        .optional()
+        .nullable(),
     color: z
         .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
         .optional()
@@ -10088,6 +10682,21 @@ export const CounterUncheckedUpdateWithoutOwnerInputSchema: z.ZodType<Prisma.Cou
             .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
             .optional()
             .nullable(),
+        goal: z
+            .union([
+                z
+                    .union([
+                        z.number(),
+                        z.string(),
+                        z.instanceof(Decimal),
+                        z.instanceof(Prisma.Decimal),
+                        DecimalJsLikeSchema,
+                    ])
+                    .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+                z.lazy(() => NullableDecimalFieldUpdateOperationsInputSchema),
+            ])
+            .optional()
+            .nullable(),
         color: z
             .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
             .optional()
@@ -10140,6 +10749,21 @@ export const CounterUncheckedUpdateManyWithoutOwnerInputSchema: z.ZodType<Prisma
             .optional(),
         metric: z
             .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
+            .optional()
+            .nullable(),
+        goal: z
+            .union([
+                z
+                    .union([
+                        z.number(),
+                        z.string(),
+                        z.instanceof(Decimal),
+                        z.instanceof(Prisma.Decimal),
+                        DecimalJsLikeSchema,
+                    ])
+                    .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+                z.lazy(() => NullableDecimalFieldUpdateOperationsInputSchema),
+            ])
             .optional()
             .nullable(),
         color: z

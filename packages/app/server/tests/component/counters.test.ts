@@ -260,6 +260,9 @@ describe('Counter Routes', () => {
             { increment: 1_000_000_000 },
             { increment: '0.5' },
             { metric: 'x'.repeat(81) },
+            { goal: 0 },
+            { goal: -4 },
+            { goal: '4' },
         ])('rejects invalid counter settings: %j', async (body) => {
             const response = await request(app).put(`/counters/update/${TEST_COUNTER_ID}`).send(body);
             expect(response.status).toBe(UNPROCESSABLE_ENTITY);

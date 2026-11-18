@@ -613,6 +613,26 @@ describe('PostgreSQL integration', () => {
         expect(await readMetric()).toEqual({ metric: 'ml' });
     });
 
+    it('saves a goal on create, changes it, and removes it', async () => {
+        const account = await sharingAccount('BASIC');
+        const created = await request(app)
+            .post('/counters')
+            .set('Authorization', account.authorization)
+            .send({ title: 'Water', goal: 4 })
+            .expect(201);
+        expect(created.body.data.counter.goal).toBe(4);
+        const setGoal = (goal: number | null) =>
+            request(app)
+                .put(`/counters/update/${created.body.data.counter.id}`)
+                .set('Authorization', account.authorization)
+                .send({ goal })
+                .expect(200);
+        expect((await setGoal(2.5)).body.data.counter.goal).toBe(2.5);
+        await setGoal(null);
+        const fetched = await request(app).get('/counters').set('Authorization', account.authorization).expect(200);
+        expect(fetched.body.data.counters[0].goal).toBeNull();
+    });
+
     it('persists decimal settings and keeps concurrent shared taps exact and idempotent', async () => {
         const owner = await sharingAccount('PREMIUM');
         const member = await sharingAccount('BASIC');

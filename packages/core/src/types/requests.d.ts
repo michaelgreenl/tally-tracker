@@ -64,6 +64,7 @@ export interface CreateCounterRequest {
     color?: HexColor;
     metric?: string | null;
     increment?: number;
+    goal?: number | null;
 }
 
 export interface UpdateCounterRequest {
@@ -71,6 +72,7 @@ export interface UpdateCounterRequest {
     color?: HexColor;
     metric?: string | null;
     increment?: number;
+    goal?: number | null;
 }
 
 export interface IncrementCounterRequest {

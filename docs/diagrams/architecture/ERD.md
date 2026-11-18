@@ -41,6 +41,7 @@ BASIC BASIC
     Decimal count 
     Decimal increment 
     String metric "nullable"
+    Decimal goal "nullable"
     String color "nullable"
     CounterType type 
     String invite_code "nullable"
