@@ -73,7 +73,9 @@ describe('Expo full-stack counter journey', () => {
             cy.get(`[data-testid="counter-${counterId}-increase"]`).click();
         });
         cy.wait('@incrementCounter').then(({ request, response }) => {
-            expect(request.body).to.deep.equal({ amount: 1 });
+            expect(request.body).to.have.keys('amount', 'at');
+            expect(request.body.amount).to.eq(1);
+            expect(Date.parse(request.body.at)).to.be.closeTo(Date.now(), 60_000);
             expect(request.headers['x-idempotency-key']).to.be.a('string').and.not.be.empty;
             expect(response?.statusCode).to.eq(OK);
         });

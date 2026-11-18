@@ -43,10 +43,10 @@ describe('CounterService.increment', () => {
     });
 
     it.each([
-        { type: 'PERSONAL' as const, command: 'INCREMENT', payload: { amount: 1 } },
-        { type: 'SHARED' as const, command: 'INCREMENT', payload: { amount: 1 } },
+        { type: 'PERSONAL' as const, command: 'INCREMENT', payload: { amount: 1, at: '2026-01-05T08:30:00.000Z' } },
+        { type: 'SHARED' as const, command: 'INCREMENT', payload: { amount: 1, at: '2026-01-05T08:30:00.000Z' } },
     ])('queues the $command contract for a $type counter', async ({ type, command, payload }) => {
-        await CounterService.increment(counter(type), 1);
+        await CounterService.increment(counter(type), 1, undefined, new Date(payload.at));
 
         expect(addCommand).toHaveBeenCalledWith({
             id: 'command-1',

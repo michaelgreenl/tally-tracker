@@ -14,6 +14,8 @@ struct WidgetTap: Codable {
   let owner: String
   let counterId: String
   let amount: Double
+  // Epoch milliseconds. A tap saved by an older build has no time.
+  var at: Double?
 }
 
 struct WidgetState: Codable {
@@ -110,7 +112,7 @@ struct WidgetStore {
     }
   }
 
-  func adjust(owner: String, counterId: String, increase: Bool) throws {
+  func adjust(owner: String, counterId: String, increase: Bool, at: Date = Date()) throws {
     try access(write: true) { state in
       // Old timelines and an old account's widgets cannot change the current account.
       guard state.owner == owner,
@@ -119,7 +121,9 @@ struct WidgetStore {
       let amount = state.counters[index].increment * (increase ? 1 : -1)
       state.counters[index].count = try Self.adding(state.counters[index].count, amount)
       state.taps.append(
-        WidgetTap(id: UUID().uuidString, owner: owner, counterId: counterId, amount: amount))
+        WidgetTap(
+          id: UUID().uuidString, owner: owner, counterId: counterId, amount: amount,
+          at: (at.timeIntervalSince1970 * 1000).rounded()))
     }
   }
 

@@ -7,7 +7,7 @@ import { WidgetSync } from '../../../infra/widgets/widget-sync';
 
 const device = vi.hoisted(() => ({
     values: new Map<string, string>(),
-    pending: [] as { id: string; owner: string; counterId: string; amount: number }[],
+    pending: [] as { id: string; owner: string; counterId: string; amount: number; at: number }[],
     failQueueWrite: false,
     failAcknowledgement: false,
 }));
@@ -46,7 +46,14 @@ const counter = {
     inviteCode: null,
     color: null,
 };
-const tap = (owner = 'alice', amount = 0.1) => ({ id: crypto.randomUUID(), owner, counterId: 'water', amount });
+const tappedAt = '2026-01-05T08:30:00.000Z';
+const tap = (owner = 'alice', amount = 0.1) => ({
+    id: crypto.randomUUID(),
+    owner,
+    counterId: 'water',
+    amount,
+    at: Date.parse(tappedAt),
+});
 
 beforeEach(async () => {
     device.values.clear();
@@ -66,7 +73,13 @@ it('recovers an interrupted handoff without applying the tap twice or losing its
     await WidgetSync.consume(scope);
     expect((await CounterStorage.getAll())[0].count).toBe(1.1);
     expect(await SyncQueue.get()).toEqual([
-        { id: command.id, queuedByUserId: 'alice', type: 'INCREMENT', entityId: 'water', payload: { amount: 0.1 } },
+        {
+            id: command.id,
+            queuedByUserId: 'alice',
+            type: 'INCREMENT',
+            entityId: 'water',
+            payload: { amount: 0.1, at: tappedAt },
+        },
     ]);
     expect(device.pending).toEqual([]);
 });

@@ -87,12 +87,13 @@ export const CounterService = {
         return command({ type: 'UPDATE', entityId: counterId, payload }, scope);
     },
 
-    increment(counter: ClientCounter, amount: number, scope = getSessionScope()) {
+    increment(counter: ClientCounter, amount: number, scope = getSessionScope(), at = new Date()) {
         return command(
             {
                 type: 'INCREMENT',
                 entityId: counter.id,
-                payload: { amount },
+                // The queue can hold a tap for days. The server records it at the tap time.
+                payload: { amount, at: at.toISOString() },
             },
             scope,
         );
