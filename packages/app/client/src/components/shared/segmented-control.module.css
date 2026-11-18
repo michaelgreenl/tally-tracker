@@ -1,0 +1,79 @@
+.group {
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    border: 2px solid var(--field-border);
+    border-radius: 10px;
+    background: var(--field-background);
+}
+
+.segment {
+    position: relative;
+    display: flex;
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+/* The input covers its segment, so the whole segment takes clicks. */
+.input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.text {
+    display: flex;
+    flex: 1;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    padding: 0 4px;
+    overflow: hidden;
+    border-radius: 6px;
+    color: var(--segment-text);
+    font:
+        600 15px/20px -apple-system,
+        BlinkMacSystemFont,
+        'Segoe UI',
+        Roboto,
+        Helvetica,
+        Arial,
+        sans-serif;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.input:checked + .text {
+    background: var(--segment-selected);
+    color: var(--segment-selected-text);
+}
+
+.input:focus-visible + .text {
+    outline: 2px solid var(--field-focus);
+    outline-offset: 2px;
+}
+
+.input:disabled {
+    cursor: default;
+}
+
+.input:disabled + .text {
+    opacity: 0.65;
+}
+
+@media (hover: hover) {
+    .input:not(:checked, :disabled):hover + .text {
+        background: var(--segment-hover);
+    }
+}
+
+@media (forced-colors: active) {
+    .input:checked + .text {
+        outline: 2px solid CanvasText;
+        outline-offset: -2px;
+    }
+}

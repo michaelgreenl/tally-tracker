@@ -123,6 +123,21 @@ afterEach(async () => {
     vi.unstubAllGlobals();
 });
 
+it('resets a daily count at midnight while the app stays open', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'], now: Date.parse('2026-11-18T23:59:59Z') });
+    try {
+        remote = [
+            { ...initial, count: 3, resetInterval: 'DAILY', resetZone: 'UTC', periodStart: '2026-11-18T00:00:00.000Z' },
+        ];
+        await act(async () => bridge.update());
+        expect(state.counters[0].count).toBe(3);
+        await act(async () => vi.advanceTimersByTimeAsync(2_000));
+        expect(state.counters[0]).toMatchObject({ count: 0, periodStart: '2026-11-19T00:00:00.000Z' });
+    } finally {
+        vi.useRealTimers();
+    }
+});
+
 it('checks an existing invite with the server instead of rejecting it from a cached Basic quota', async () => {
     const joined = { ...initial, userId: 'owner', type: 'SHARED' as const, inviteCode: 'existing-invite' };
     remote = [joined];

@@ -7,11 +7,26 @@ import { colors } from '../../theme/colors';
 import { fonts } from '../../theme/fonts';
 import { hapticFeedback } from '../../infra/feedback/haptics';
 import { useCounters } from '../../contexts/counter-context';
-import { FormField } from '../shared/auth-form';
+import { FormField, styles as formStyles } from '../shared/auth-form';
 import { CounterSheet } from './counter-sheet';
 import { MessageText } from '../shared/message-text';
+import { SegmentedControl } from '../shared/segmented-control';
 
-import type { ClientCounter, HexColor } from '@tally/core/client';
+import type { ClientCounter, HexColor, ResetIntervalType } from '@tally/core/client';
+
+type ResetChoice = ResetIntervalType | 'NEVER';
+const RESET_OPTIONS = [
+    { value: 'NEVER', label: 'Never' },
+    { value: 'DAILY', label: 'Daily' },
+    { value: 'WEEKLY', label: 'Weekly' },
+    { value: 'MONTHLY', label: 'Monthly' },
+] as const satisfies readonly { value: ResetChoice; label: string }[];
+const RESET_HELP: Record<ResetChoice, string | null> = {
+    NEVER: null,
+    DAILY: 'The count returns to 0 at midnight.',
+    WEEKLY: 'The count returns to 0 at midnight each Monday.',
+    MONTHLY: 'The count returns to 0 at midnight on the 1st.',
+};
 
 type CounterFormProps = {
     visible: boolean;
@@ -26,6 +41,7 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
     const [title, setTitle] = useState(counter?.title || '');
     const [metric, setMetric] = useState(counter?.metric || '');
     const [goal, setGoal] = useState(String(counter?.goal ?? ''));
+    const [reset, setReset] = useState<ResetChoice>(counter?.resetInterval ?? 'NEVER');
     const [errorMessage, setErrorMessage] = useState('');
     const [loading, setLoading] = useState(false);
     const scrollRef = useRef<ScrollView>(null);
@@ -38,6 +54,7 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
             setTitle(counter?.title || '');
             setMetric(counter?.metric || '');
             setGoal(String(counter?.goal ?? ''));
+            setReset(counter?.resetInterval ?? 'NEVER');
             setErrorMessage('');
         }
     }
@@ -64,6 +81,8 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
             return;
         }
 
+        const resetInterval = reset === 'NEVER' ? null : reset;
+
         hapticFeedback();
         setLoading(true);
         setErrorMessage('');
@@ -73,8 +92,12 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
                   metric,
                   // Send a setting only when it changed. A stale form must not undo another member's edit.
                   ...(goalValue !== (counter.goal ?? null) && { goal: goalValue }),
+                  ...(resetInterval !== (counter.resetInterval ?? null) && { resetInterval }),
               })
-            : await counterState.createCounter(title, '#000000' as HexColor, metric, { goal: goalValue });
+            : await counterState.createCounter(title, '#000000' as HexColor, metric, {
+                  goal: goalValue,
+                  resetInterval,
+              });
         setLoading(false);
 
         if (!result.success) {
@@ -91,7 +114,7 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
             loading={loading}
             onDismiss={dismiss}
             // The height that shows all fields. Change it when the form gains or loses a field.
-            height={485}
+            height={600}
             footer={
                 <View style={[styles.actions, { paddingBottom: Math.max(16, insets.bottom) }]}>
                     <Pressable
@@ -171,6 +194,23 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
                         onSubmitEditing={Platform.OS === 'ios' ? undefined : () => void submit()}
                         testID='counter-goal'
                     />
+
+                    <View style={formStyles.field}>
+                        <Text style={formStyles.label}>Reset</Text>
+                        <SegmentedControl
+                            label='Reset'
+                            value={reset}
+                            options={RESET_OPTIONS}
+                            onChange={setReset}
+                            disabled={loading}
+                            testID='counter-reset'
+                        />
+                        {RESET_HELP[reset] && (
+                            <Text style={formStyles.helpText} testID='counter-reset-help'>
+                                {RESET_HELP[reset]}
+                            </Text>
+                        )}
+                    </View>
 
                     {Boolean(errorMessage) && (
                         <View
