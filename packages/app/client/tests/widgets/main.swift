@@ -52,11 +52,13 @@ try store.publish(
   counters: [
     WidgetCounter(id: "water", title: "Water", count: 16, increment: 0.1, metric: "bottle")
   ], applied: applied)
-try store.adjust(owner: "alice", counterId: "water", increase: false)
+try store.adjust(
+  owner: "alice", counterId: "water", increase: false, at: Date(timeIntervalSince1970: 1_767_602_400))
 try store.acknowledge(applied)
 state = try WidgetStore(directory: directory).read()
 try require(
   state.counters[0].count == 15.9 && state.taps.count == 1, "A tap during acknowledgement was lost")
+try require(state.taps[0].at == 1_767_602_400_000, "A tap lost the time it was made")
 
 try store.hide()
 do {

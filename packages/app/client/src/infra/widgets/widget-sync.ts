@@ -15,6 +15,8 @@ const tapsSchema = z.array(
         owner: z.string().min(1),
         counterId: z.string().min(1),
         amount: counterValueSchema,
+        // Epoch milliseconds. Taps saved by an older widget build have no time.
+        at: z.number().optional(),
     }),
 );
 
@@ -76,7 +78,7 @@ export const WidgetSync = {
                 queuedByUserId: tap.owner,
                 type: 'INCREMENT',
                 entityId: tap.counterId,
-                payload: { amount: tap.amount },
+                payload: { amount: tap.amount, ...(tap.at ? { at: new Date(tap.at).toISOString() } : {}) },
             });
         }
         assertSession(scope);
