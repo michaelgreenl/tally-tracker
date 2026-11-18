@@ -77,6 +77,7 @@ export const CounterService = {
                     count: counter.count,
                     metric: counter.metric,
                     increment: counter.increment,
+                    ...(counter.goal != null && { goal: counter.goal }),
                 },
             },
             scope,
