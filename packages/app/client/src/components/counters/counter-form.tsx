@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import { COUNTER_TITLE_MAX_LENGTH } from '@tally/core/client';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useId, useState } from 'react';
+import { COUNTER_TITLE_MAX_LENGTH, counterGoalSchema } from '@tally/core/client';
+import { InputAccessoryView, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors } from '../../theme/colors';
@@ -10,6 +10,7 @@ import { useCounters } from '../../contexts/counter-context';
 import { FormField } from '../shared/auth-form';
 import { CounterSheet } from './counter-sheet';
 import { MessageText } from '../shared/message-text';
+import { ToolbarButton } from '../shared/toolbar-button';
 
 import type { ClientCounter, HexColor } from '@tally/core/client';
 
@@ -25,6 +26,8 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
     const insets = useSafeAreaInsets();
     const [title, setTitle] = useState(counter?.title || '');
     const [metric, setMetric] = useState(counter?.metric || '');
+    const [goal, setGoal] = useState(String(counter?.goal ?? ''));
+    const keyboardToolbarID = useId();
     const [errorMessage, setErrorMessage] = useState('');
     const [loading, setLoading] = useState(false);
 
@@ -35,6 +38,7 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
         if (visible) {
             setTitle(counter?.title || '');
             setMetric(counter?.metric || '');
+            setGoal(String(counter?.goal ?? ''));
             setErrorMessage('');
         }
     }
@@ -49,13 +53,24 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
             setErrorMessage('Name is required.');
             return;
         }
+        const goalText = goal.trim().replace(',', '.');
+        const goalValue = goalText ? Number(goalText) : null;
+        if (goalText && !(/^(?:\d+\.?\d*|\.\d+)$/.test(goalText) && counterGoalSchema.safeParse(goalValue).success)) {
+            setErrorMessage('Enter a positive goal. Use up to 6 decimals.');
+            return;
+        }
 
         hapticFeedback();
         setLoading(true);
         setErrorMessage('');
         const result = counter
-            ? await counterState.updateCounter(counter.id, { title, metric })
-            : await counterState.createCounter(title, '#000000' as HexColor, metric);
+            ? await counterState.updateCounter(counter.id, {
+                  title,
+                  metric,
+                  // Send a setting only when it changed. A stale form must not undo another member's edit.
+                  ...(goalValue !== (counter.goal ?? null) && { goal: goalValue }),
+              })
+            : await counterState.createCounter(title, '#000000' as HexColor, metric, { goal: goalValue });
         setLoading(false);
 
         if (!result.success) {
@@ -136,6 +151,19 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
                         testID='counter-metric'
                     />
 
+                    <FormField
+                        editable={!loading}
+                        label='Goal (optional)'
+                        value={goal}
+                        onChangeText={setGoal}
+                        placeholder='Number to reach'
+                        inputMode='decimal'
+                        keyboardType='decimal-pad'
+                        inputAccessoryViewID={Platform.OS === 'ios' ? keyboardToolbarID : undefined}
+                        onSubmitEditing={() => void submit()}
+                        testID='counter-goal'
+                    />
+
                     {Boolean(errorMessage) && (
                         <View
                             accessibilityLiveRegion='polite'
@@ -148,6 +176,14 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
                     )}
                 </ScrollView>
             </View>
+            {Platform.OS === 'ios' && (
+                // The decimal keypad has no return key.
+                <InputAccessoryView nativeID={keyboardToolbarID}>
+                    <View style={styles.keyboardToolbar}>
+                        <ToolbarButton label='Done' onPress={Keyboard.dismiss} testID='counter-form-keyboard-done' />
+                    </View>
+                </InputAccessoryView>
+            )}
         </CounterSheet>
     );
 }
@@ -178,6 +214,12 @@ const styles = StyleSheet.create({
     errorText: {
         color: colors.danger,
         fontSize: 14,
+    },
+    keyboardToolbar: {
+        flexDirection: 'row',
+        justifyContent: 'flex-end',
+        paddingHorizontal: 16,
+        paddingVertical: 12,
     },
     actions: {
         flexDirection: 'row',

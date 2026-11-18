@@ -19,6 +19,7 @@ import { REQUEST_FAILED_MESSAGE } from '../../infra/http/api';
 import { hapticFeedback } from '../../infra/feedback/haptics';
 import { useCounters } from '../../contexts/counter-context';
 import { useSession } from '../../contexts/session-context';
+import { counterProgress } from '../../utils/counter-progress';
 import { CounterMenu } from './counter-menu';
 import { CounterStepper } from './counter-stepper';
 
@@ -58,6 +59,9 @@ export function CounterCard({
     const { shareCounter, failedCounterIds, onlineUserIds } = useCounters();
     const [sharing, setSharing] = useState(false);
     const increment = counter.increment ?? 1;
+    const progress = counterProgress(counter);
+    // The left footer side takes the width of the increment button. Equal sides center the progress line.
+    const [sideWidth, setSideWidth] = useState(48);
     const alreadyShared = Boolean(counter.inviteCode && counter.shares?.some((share) => share.status === 'ACCEPTED'));
     const canShare = isPremium || alreadyShared;
     const otherMemberOnline = [
@@ -175,46 +179,91 @@ export function CounterCard({
                         />
 
                         <View style={styles.footer}>
-                            {counter.type === 'SHARED' && (
+                            <View style={[styles.footerSide, { flexBasis: sideWidth }]}>
+                                {counter.type === 'SHARED' && (
+                                    <Pressable
+                                        accessibilityRole='button'
+                                        accessibilityLabel={`Members of ${counter.title}${otherMemberOnline ? ', someone is online' : ''}`}
+                                        onPress={() => {
+                                            hapticFeedback();
+                                            onMembers(counter);
+                                        }}
+                                        style={({ pressed }) => [
+                                            styles.membersButton,
+                                            pressed && styles.incrementPressed,
+                                        ]}
+                                        testID={`counter-${counter.id}-members`}
+                                    >
+                                        <Svg
+                                            aria-hidden
+                                            width={20}
+                                            height={20}
+                                            viewBox='0 0 24 24'
+                                            fill='none'
+                                            stroke={otherMemberOnline ? colors.link : colors.muted}
+                                            testID={`counter-${counter.id}-presence`}
+                                            strokeWidth={1.8}
+                                            strokeLinecap='round'
+                                            strokeLinejoin='round'
+                                        >
+                                            <Circle cx={9} cy={8} r={3} />
+                                            <Path d='M3 20v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 4v2' />
+                                        </Svg>
+                                    </Pressable>
+                                )}
+                            </View>
+                            {progress && (
+                                <View style={styles.progress}>
+                                    {progress.reached && (
+                                        <Svg
+                                            aria-hidden
+                                            width={16}
+                                            height={16}
+                                            viewBox='0 0 24 24'
+                                            fill='none'
+                                            testID={`counter-${counter.id}-goal-reached`}
+                                        >
+                                            <Path
+                                                d='M5 12l4 4L19 6'
+                                                stroke={colors.success}
+                                                strokeWidth={2.5}
+                                                strokeLinecap='round'
+                                                strokeLinejoin='round'
+                                            />
+                                        </Svg>
+                                    )}
+                                    <Text
+                                        numberOfLines={2}
+                                        adjustsFontSizeToFit
+                                        minimumFontScale={0.7}
+                                        accessibilityLabel={
+                                            progress.reached ? `${progress.caption}, goal reached` : undefined
+                                        }
+                                        style={[styles.progressText, progress.reached && styles.progressReached]}
+                                        testID={`counter-${counter.id}-progress`}
+                                    >
+                                        {progress.caption}
+                                    </Text>
+                                </View>
+                            )}
+                            <View style={[styles.footerSide, styles.footerEnd]}>
                                 <Pressable
+                                    accessibilityLabel={`Change increment for ${counter.title}, currently ${increment}`}
                                     accessibilityRole='button'
-                                    accessibilityLabel={`Members of ${counter.title}${otherMemberOnline ? ', someone is online' : ''}`}
+                                    onLayout={(event) => setSideWidth(Math.ceil(event.nativeEvent.layout.width))}
                                     onPress={() => {
                                         hapticFeedback();
-                                        onMembers(counter);
+                                        onEditIncrement(counter);
                                     }}
-                                    style={({ pressed }) => [styles.membersButton, pressed && styles.incrementPressed]}
-                                    testID={`counter-${counter.id}-members`}
+                                    style={({ pressed }) => [
+                                        styles.incrementButton,
+                                        pressed && styles.incrementPressed,
+                                    ]}
+                                    testID={`counter-${counter.id}-increment`}
                                 >
-                                    <Svg
-                                        aria-hidden
-                                        width={20}
-                                        height={20}
-                                        viewBox='0 0 24 24'
-                                        fill='none'
-                                        stroke={otherMemberOnline ? colors.link : colors.muted}
-                                        testID={`counter-${counter.id}-presence`}
-                                        strokeWidth={1.8}
-                                        strokeLinecap='round'
-                                        strokeLinejoin='round'
-                                    >
-                                        <Circle cx={9} cy={8} r={3} />
-                                        <Path d='M3 20v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 4v2' />
-                                    </Svg>
+                                    <Text style={styles.incrementText}>± {increment}</Text>
                                 </Pressable>
-                            )}
-                            <Pressable
-                                accessibilityLabel={`Change increment for ${counter.title}, currently ${increment}`}
-                                accessibilityRole='button'
-                                onPress={() => {
-                                    hapticFeedback();
-                                    onEditIncrement(counter);
-                                }}
-                                style={({ pressed }) => [styles.incrementButton, pressed && styles.incrementPressed]}
-                                testID={`counter-${counter.id}-increment`}
-                            >
-                                <Text style={styles.incrementText}>± {increment}</Text>
-                            </Pressable>
+                            </View>
                         </View>
                         {failedCounterIds.has(counter.id) && (
                             <Pressable
@@ -293,7 +342,6 @@ const styles = StyleSheet.create({
         lineHeight: 20,
     },
     incrementButton: {
-        marginLeft: 'auto',
         minWidth: 48,
         minHeight: 48,
         alignItems: 'center',
@@ -320,10 +368,27 @@ const styles = StyleSheet.create({
     footer: {
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'space-between',
+        gap: 8,
         marginTop: -12,
         marginBottom: -12,
     },
+    footerSide: { flexGrow: 1, flexShrink: 0, alignItems: 'flex-start' },
+    footerEnd: { alignItems: 'flex-end' },
+    progress: {
+        flexShrink: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+    },
+    progressText: {
+        flexShrink: 1,
+        color: colors.muted,
+        fontSize: 14,
+        lineHeight: 20,
+        textAlign: 'center',
+        fontVariant: ['tabular-nums'],
+    },
+    progressReached: { color: colors.success },
     menuButton: {
         width: 44,
         height: 44,

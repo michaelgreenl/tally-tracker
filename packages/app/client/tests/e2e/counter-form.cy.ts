@@ -223,6 +223,34 @@ describe('Counter sheet', () => {
         cy.get('[data-testid$="-count"]').should('have.text', '0');
     });
 
+    it('saves a goal, marks it reached at the goal count, and removes it', () => {
+        cy.viewport(390, 844);
+        cy.get('[data-testid="add-counter-button"]').click();
+        cy.get('[data-testid="counter-title"]').type('Water');
+        cy.get('[data-testid="counter-goal"]').type('0');
+        cy.get('[data-testid="counter-form-submit"]').click();
+        cy.get('[data-testid="counter-form-error"]').should('be.visible');
+        cy.get('[data-testid="counter-goal"]').clear().type('1,5');
+        cy.get('[data-testid="counter-form-submit"]').click();
+        cy.get('[data-testid="home-counter-form"]').should('not.exist');
+
+        cy.get('[data-testid$="-increase"]').click();
+        cy.get('[data-testid$="-progress"]').should('exist');
+        cy.get('[data-testid$="-goal-reached"]').should('not.exist');
+        cy.get('[data-testid$="-increase"]').click();
+        cy.reload();
+        cy.get('[data-testid$="-goal-reached"]').should('exist');
+
+        cy.get('[data-testid$="-menu"]').click();
+        cy.get('[data-testid$="-edit"]').click();
+        cy.get('[data-testid="counter-goal"]').should('have.value', '1.5').clear();
+        cy.get('[data-testid="counter-form-submit"]').click();
+        cy.get('[data-testid="home-counter-form"]').should('not.exist');
+        cy.reload();
+        cy.get('[data-testid$="-count"]').should('have.text', '2');
+        cy.get('[data-testid$="-progress"]').should('not.exist');
+    });
+
     it('preserves a saved color when editing a counter', () => {
         const counter = {
             id: crypto.randomUUID(),

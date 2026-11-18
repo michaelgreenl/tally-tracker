@@ -5,6 +5,7 @@ import {
     counterValueSchema,
     counterIncrementSchema,
     counterMetricSchema,
+    counterGoalSchema,
 } from '@tally/core/client';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
@@ -37,6 +38,8 @@ import type { PropsWithChildren } from 'react';
 import type { SyncStatus } from '../infra/sync/sync-manager';
 
 type ActionResult = { success: true } | { success: false; message: string };
+type CounterSettings = Pick<UpdateCounterRequest, 'goal'>;
+const GOAL_MESSAGE = 'Enter a positive goal with up to 6 decimal places.';
 
 type CounterContextValue = {
     counters: ClientCounter[];
@@ -47,7 +50,12 @@ type CounterContextValue = {
     failedCounterIds: ReadonlySet<string>;
     eligibleCount: number;
     refreshCounters: () => void;
-    createCounter: (title: string, color: HexColor, metric?: string) => Promise<ActionResult>;
+    createCounter: (
+        title: string,
+        color: HexColor,
+        metric?: string,
+        settings?: CounterSettings,
+    ) => Promise<ActionResult>;
     shareCounter: (
         counterId: string,
     ) => Promise<{ success: true; inviteCode: string } | { success: false; message: string }>;
@@ -293,16 +301,23 @@ function AccountCounters({ children }: PropsWithChildren) {
         };
     }, [importWidgetChanges, replaceCounters, persistMutation, session.ready, session.user?.id, refreshKey, scope]);
 
-    async function createCounter(title: string, color: HexColor, metric = ''): Promise<ActionResult> {
+    async function createCounter(
+        title: string,
+        color: HexColor,
+        metric = '',
+        { goal = null }: CounterSettings = {},
+    ): Promise<ActionResult> {
         const parsedTitle = counterTitleSchema.safeParse(title);
         if (!parsedTitle.success) return fail(parsedTitle.error.issues[0].message);
         if (!counterMetricSchema.safeParse(metric).success) return fail('Metric must be 80 characters or less.');
+        if (!counterGoalSchema.safeParse(goal).success) return fail(GOAL_MESSAGE);
         const counter: ClientCounter = {
             id: Crypto.randomUUID(),
             title: parsedTitle.data,
             color,
             count: 0,
             metric: metric.trim() || null,
+            goal,
             increment: 1,
             userId: session.user?.id || 'guest',
             type: 'PERSONAL',
@@ -378,6 +393,7 @@ function AccountCounters({ children }: PropsWithChildren) {
         if (updates.metric !== undefined && !counterMetricSchema.safeParse(updates.metric).success) {
             return fail('Metric must be 80 characters or less.');
         }
+        if (updates.goal !== undefined && !counterGoalSchema.safeParse(updates.goal).success) return fail(GOAL_MESSAGE);
         const cleanUpdates = {
             ...updates,
             ...(title ? { title } : {}),
