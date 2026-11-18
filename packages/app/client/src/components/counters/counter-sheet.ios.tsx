@@ -18,6 +18,7 @@ export function CounterSheet({
     onDismiss,
     children,
     footer,
+    height,
     testID = 'home-counter-form',
 }: CounterSheetProps) {
     const { width, fontScale } = useWindowDimensions();
@@ -33,7 +34,7 @@ export function CounterSheet({
                 <VStack
                     spacing={0}
                     modifiers={[
-                        presentationDetents([{ fraction: Math.min(0.5 * fontScale, 0.85) }, { fraction: 0.9 }]),
+                        presentationDetents([{ height: height * fontScale }, { fraction: 0.9 }]),
                         presentationDragIndicator('visible'),
                         interactiveDismissDisabled(loading),
                         presentationBackground(colors.surface),
