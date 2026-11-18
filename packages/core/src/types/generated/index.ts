@@ -106,6 +106,8 @@ export const CounterScalarFieldEnumSchema = z.enum([
     'updatedAt',
 ]);
 
+export const CounterChangeScalarFieldEnumSchema = z.enum(['id', 'counterId', 'userId', 'amount', 'at']);
+
 export const CounterActivityScalarFieldEnumSchema = z.enum(['counterId', 'userId', 'amount', 'at']);
 
 export const CounterShareScalarFieldEnumSchema = z.enum([
@@ -242,6 +244,22 @@ export const CounterSchema = z.object({
 export type Counter = z.infer<typeof CounterSchema>;
 
 /////////////////////////////////////////
+// COUNTER CHANGE SCHEMA
+/////////////////////////////////////////
+
+export const CounterChangeSchema = z.object({
+    id: z.bigint(),
+    counterId: z.string(),
+    userId: z.string().nullable(),
+    amount: z.instanceof(Prisma.Decimal, {
+        message: "Field 'amount' must be a Decimal. Location: ['Models', 'CounterChange']",
+    }),
+    at: z.coerce.date(),
+});
+
+export type CounterChange = z.infer<typeof CounterChangeSchema>;
+
+/////////////////////////////////////////
 // COUNTER ACTIVITY SCHEMA
 /////////////////////////////////////////
 
@@ -371,6 +389,7 @@ export const CounterIncludeSchema: z.ZodType<Prisma.CounterInclude> = z
         owner: z.union([z.boolean(), z.lazy(() => UserArgsSchema)]).optional(),
         shares: z.union([z.boolean(), z.lazy(() => CounterShareFindManyArgsSchema)]).optional(),
         activity: z.union([z.boolean(), z.lazy(() => CounterActivityFindManyArgsSchema)]).optional(),
+        changes: z.union([z.boolean(), z.lazy(() => CounterChangeFindManyArgsSchema)]).optional(),
         _count: z.union([z.boolean(), z.lazy(() => CounterCountOutputTypeArgsSchema)]).optional(),
     })
     .strict();
@@ -392,6 +411,7 @@ export const CounterCountOutputTypeSelectSchema: z.ZodType<Prisma.CounterCountOu
     .object({
         shares: z.boolean().optional(),
         activity: z.boolean().optional(),
+        changes: z.boolean().optional(),
     })
     .strict();
 
@@ -411,7 +431,37 @@ export const CounterSelectSchema: z.ZodType<Prisma.CounterSelect> = z
         owner: z.union([z.boolean(), z.lazy(() => UserArgsSchema)]).optional(),
         shares: z.union([z.boolean(), z.lazy(() => CounterShareFindManyArgsSchema)]).optional(),
         activity: z.union([z.boolean(), z.lazy(() => CounterActivityFindManyArgsSchema)]).optional(),
+        changes: z.union([z.boolean(), z.lazy(() => CounterChangeFindManyArgsSchema)]).optional(),
         _count: z.union([z.boolean(), z.lazy(() => CounterCountOutputTypeArgsSchema)]).optional(),
+    })
+    .strict();
+
+// COUNTER CHANGE
+//------------------------------------------------------
+
+export const CounterChangeIncludeSchema: z.ZodType<Prisma.CounterChangeInclude> = z
+    .object({
+        counter: z.union([z.boolean(), z.lazy(() => CounterArgsSchema)]).optional(),
+        user: z.union([z.boolean(), z.lazy(() => UserArgsSchema)]).optional(),
+    })
+    .strict();
+
+export const CounterChangeArgsSchema: z.ZodType<Prisma.CounterChangeDefaultArgs> = z
+    .object({
+        select: z.lazy(() => CounterChangeSelectSchema).optional(),
+        include: z.lazy(() => CounterChangeIncludeSchema).optional(),
+    })
+    .strict();
+
+export const CounterChangeSelectSchema: z.ZodType<Prisma.CounterChangeSelect> = z
+    .object({
+        id: z.boolean().optional(),
+        counterId: z.boolean().optional(),
+        userId: z.boolean().optional(),
+        amount: z.boolean().optional(),
+        at: z.boolean().optional(),
+        counter: z.union([z.boolean(), z.lazy(() => CounterArgsSchema)]).optional(),
+        user: z.union([z.boolean(), z.lazy(() => UserArgsSchema)]).optional(),
     })
     .strict();
 
@@ -569,6 +619,7 @@ export const UserIncludeSchema: z.ZodType<Prisma.UserInclude> = z
         refreshTokens: z.union([z.boolean(), z.lazy(() => RefreshTokenFindManyArgsSchema)]).optional(),
         emailOtps: z.union([z.boolean(), z.lazy(() => EmailOtpFindManyArgsSchema)]).optional(),
         counterActivity: z.union([z.boolean(), z.lazy(() => CounterActivityFindManyArgsSchema)]).optional(),
+        counterChanges: z.union([z.boolean(), z.lazy(() => CounterChangeFindManyArgsSchema)]).optional(),
         _count: z.union([z.boolean(), z.lazy(() => UserCountOutputTypeArgsSchema)]).optional(),
     })
     .strict();
@@ -593,6 +644,7 @@ export const UserCountOutputTypeSelectSchema: z.ZodType<Prisma.UserCountOutputTy
         refreshTokens: z.boolean().optional(),
         emailOtps: z.boolean().optional(),
         counterActivity: z.boolean().optional(),
+        counterChanges: z.boolean().optional(),
     })
     .strict();
 
@@ -620,6 +672,7 @@ export const UserSelectSchema: z.ZodType<Prisma.UserSelect> = z
         refreshTokens: z.union([z.boolean(), z.lazy(() => RefreshTokenFindManyArgsSchema)]).optional(),
         emailOtps: z.union([z.boolean(), z.lazy(() => EmailOtpFindManyArgsSchema)]).optional(),
         counterActivity: z.union([z.boolean(), z.lazy(() => CounterActivityFindManyArgsSchema)]).optional(),
+        counterChanges: z.union([z.boolean(), z.lazy(() => CounterChangeFindManyArgsSchema)]).optional(),
         _count: z.union([z.boolean(), z.lazy(() => UserCountOutputTypeArgsSchema)]).optional(),
     })
     .strict();
@@ -684,6 +737,7 @@ export const CounterWhereInputSchema: z.ZodType<Prisma.CounterWhereInput> = z.st
     owner: z.union([z.lazy(() => UserScalarRelationFilterSchema), z.lazy(() => UserWhereInputSchema)]).optional(),
     shares: z.lazy(() => CounterShareListRelationFilterSchema).optional(),
     activity: z.lazy(() => CounterActivityListRelationFilterSchema).optional(),
+    changes: z.lazy(() => CounterChangeListRelationFilterSchema).optional(),
 });
 
 export const CounterOrderByWithRelationInputSchema: z.ZodType<Prisma.CounterOrderByWithRelationInput> = z.strictObject({
@@ -701,6 +755,7 @@ export const CounterOrderByWithRelationInputSchema: z.ZodType<Prisma.CounterOrde
     owner: z.lazy(() => UserOrderByWithRelationInputSchema).optional(),
     shares: z.lazy(() => CounterShareOrderByRelationAggregateInputSchema).optional(),
     activity: z.lazy(() => CounterActivityOrderByRelationAggregateInputSchema).optional(),
+    changes: z.lazy(() => CounterChangeOrderByRelationAggregateInputSchema).optional(),
 });
 
 export const CounterWhereUniqueInputSchema: z.ZodType<Prisma.CounterWhereUniqueInput> = z
@@ -776,6 +831,7 @@ export const CounterWhereUniqueInputSchema: z.ZodType<Prisma.CounterWhereUniqueI
                 .optional(),
             shares: z.lazy(() => CounterShareListRelationFilterSchema).optional(),
             activity: z.lazy(() => CounterActivityListRelationFilterSchema).optional(),
+            changes: z.lazy(() => CounterChangeListRelationFilterSchema).optional(),
         }),
     );
 
@@ -865,6 +921,166 @@ export const CounterScalarWhereWithAggregatesInputSchema: z.ZodType<Prisma.Count
         userId: z.union([z.lazy(() => UuidWithAggregatesFilterSchema), z.string()]).optional(),
         createdAt: z.union([z.lazy(() => DateTimeWithAggregatesFilterSchema), z.coerce.date()]).optional(),
         updatedAt: z.union([z.lazy(() => DateTimeWithAggregatesFilterSchema), z.coerce.date()]).optional(),
+    });
+
+export const CounterChangeWhereInputSchema: z.ZodType<Prisma.CounterChangeWhereInput> = z.strictObject({
+    AND: z
+        .union([z.lazy(() => CounterChangeWhereInputSchema), z.lazy(() => CounterChangeWhereInputSchema).array()])
+        .optional(),
+    OR: z
+        .lazy(() => CounterChangeWhereInputSchema)
+        .array()
+        .optional(),
+    NOT: z
+        .union([z.lazy(() => CounterChangeWhereInputSchema), z.lazy(() => CounterChangeWhereInputSchema).array()])
+        .optional(),
+    id: z.union([z.lazy(() => BigIntFilterSchema), z.bigint()]).optional(),
+    counterId: z.union([z.lazy(() => StringFilterSchema), z.string()]).optional(),
+    userId: z
+        .union([z.lazy(() => UuidNullableFilterSchema), z.string()])
+        .optional()
+        .nullable(),
+    amount: z
+        .union([
+            z.lazy(() => DecimalFilterSchema),
+            z
+                .union([
+                    z.number(),
+                    z.string(),
+                    z.instanceof(Decimal),
+                    z.instanceof(Prisma.Decimal),
+                    DecimalJsLikeSchema,
+                ])
+                .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+        ])
+        .optional(),
+    at: z.union([z.lazy(() => DateTimeFilterSchema), z.coerce.date()]).optional(),
+    counter: z
+        .union([z.lazy(() => CounterScalarRelationFilterSchema), z.lazy(() => CounterWhereInputSchema)])
+        .optional(),
+    user: z
+        .union([z.lazy(() => UserNullableScalarRelationFilterSchema), z.lazy(() => UserWhereInputSchema)])
+        .optional()
+        .nullable(),
+});
+
+export const CounterChangeOrderByWithRelationInputSchema: z.ZodType<Prisma.CounterChangeOrderByWithRelationInput> =
+    z.strictObject({
+        id: z.lazy(() => SortOrderSchema).optional(),
+        counterId: z.lazy(() => SortOrderSchema).optional(),
+        userId: z.union([z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema)]).optional(),
+        amount: z.lazy(() => SortOrderSchema).optional(),
+        at: z.lazy(() => SortOrderSchema).optional(),
+        counter: z.lazy(() => CounterOrderByWithRelationInputSchema).optional(),
+        user: z.lazy(() => UserOrderByWithRelationInputSchema).optional(),
+    });
+
+export const CounterChangeWhereUniqueInputSchema: z.ZodType<Prisma.CounterChangeWhereUniqueInput> = z
+    .object({
+        id: z.bigint(),
+    })
+    .and(
+        z.strictObject({
+            id: z.bigint().optional(),
+            AND: z
+                .union([
+                    z.lazy(() => CounterChangeWhereInputSchema),
+                    z.lazy(() => CounterChangeWhereInputSchema).array(),
+                ])
+                .optional(),
+            OR: z
+                .lazy(() => CounterChangeWhereInputSchema)
+                .array()
+                .optional(),
+            NOT: z
+                .union([
+                    z.lazy(() => CounterChangeWhereInputSchema),
+                    z.lazy(() => CounterChangeWhereInputSchema).array(),
+                ])
+                .optional(),
+            counterId: z.union([z.lazy(() => StringFilterSchema), z.string()]).optional(),
+            userId: z
+                .union([z.lazy(() => UuidNullableFilterSchema), z.string()])
+                .optional()
+                .nullable(),
+            amount: z
+                .union([
+                    z.lazy(() => DecimalFilterSchema),
+                    z
+                        .union([
+                            z.number(),
+                            z.string(),
+                            z.instanceof(Decimal),
+                            z.instanceof(Prisma.Decimal),
+                            DecimalJsLikeSchema,
+                        ])
+                        .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+                ])
+                .optional(),
+            at: z.union([z.lazy(() => DateTimeFilterSchema), z.coerce.date()]).optional(),
+            counter: z
+                .union([z.lazy(() => CounterScalarRelationFilterSchema), z.lazy(() => CounterWhereInputSchema)])
+                .optional(),
+            user: z
+                .union([z.lazy(() => UserNullableScalarRelationFilterSchema), z.lazy(() => UserWhereInputSchema)])
+                .optional()
+                .nullable(),
+        }),
+    );
+
+export const CounterChangeOrderByWithAggregationInputSchema: z.ZodType<Prisma.CounterChangeOrderByWithAggregationInput> =
+    z.strictObject({
+        id: z.lazy(() => SortOrderSchema).optional(),
+        counterId: z.lazy(() => SortOrderSchema).optional(),
+        userId: z.union([z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema)]).optional(),
+        amount: z.lazy(() => SortOrderSchema).optional(),
+        at: z.lazy(() => SortOrderSchema).optional(),
+        _count: z.lazy(() => CounterChangeCountOrderByAggregateInputSchema).optional(),
+        _avg: z.lazy(() => CounterChangeAvgOrderByAggregateInputSchema).optional(),
+        _max: z.lazy(() => CounterChangeMaxOrderByAggregateInputSchema).optional(),
+        _min: z.lazy(() => CounterChangeMinOrderByAggregateInputSchema).optional(),
+        _sum: z.lazy(() => CounterChangeSumOrderByAggregateInputSchema).optional(),
+    });
+
+export const CounterChangeScalarWhereWithAggregatesInputSchema: z.ZodType<Prisma.CounterChangeScalarWhereWithAggregatesInput> =
+    z.strictObject({
+        AND: z
+            .union([
+                z.lazy(() => CounterChangeScalarWhereWithAggregatesInputSchema),
+                z.lazy(() => CounterChangeScalarWhereWithAggregatesInputSchema).array(),
+            ])
+            .optional(),
+        OR: z
+            .lazy(() => CounterChangeScalarWhereWithAggregatesInputSchema)
+            .array()
+            .optional(),
+        NOT: z
+            .union([
+                z.lazy(() => CounterChangeScalarWhereWithAggregatesInputSchema),
+                z.lazy(() => CounterChangeScalarWhereWithAggregatesInputSchema).array(),
+            ])
+            .optional(),
+        id: z.union([z.lazy(() => BigIntWithAggregatesFilterSchema), z.bigint()]).optional(),
+        counterId: z.union([z.lazy(() => StringWithAggregatesFilterSchema), z.string()]).optional(),
+        userId: z
+            .union([z.lazy(() => UuidNullableWithAggregatesFilterSchema), z.string()])
+            .optional()
+            .nullable(),
+        amount: z
+            .union([
+                z.lazy(() => DecimalWithAggregatesFilterSchema),
+                z
+                    .union([
+                        z.number(),
+                        z.string(),
+                        z.instanceof(Decimal),
+                        z.instanceof(Prisma.Decimal),
+                        DecimalJsLikeSchema,
+                    ])
+                    .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+            ])
+            .optional(),
+        at: z.union([z.lazy(() => DateTimeWithAggregatesFilterSchema), z.coerce.date()]).optional(),
     });
 
 export const CounterActivityWhereInputSchema: z.ZodType<Prisma.CounterActivityWhereInput> = z.strictObject({
@@ -1660,6 +1876,7 @@ export const UserWhereInputSchema: z.ZodType<Prisma.UserWhereInput> = z.strictOb
     refreshTokens: z.lazy(() => RefreshTokenListRelationFilterSchema).optional(),
     emailOtps: z.lazy(() => EmailOtpListRelationFilterSchema).optional(),
     counterActivity: z.lazy(() => CounterActivityListRelationFilterSchema).optional(),
+    counterChanges: z.lazy(() => CounterChangeListRelationFilterSchema).optional(),
 });
 
 export const UserOrderByWithRelationInputSchema: z.ZodType<Prisma.UserOrderByWithRelationInput> = z.strictObject({
@@ -1685,6 +1902,7 @@ export const UserOrderByWithRelationInputSchema: z.ZodType<Prisma.UserOrderByWit
     refreshTokens: z.lazy(() => RefreshTokenOrderByRelationAggregateInputSchema).optional(),
     emailOtps: z.lazy(() => EmailOtpOrderByRelationAggregateInputSchema).optional(),
     counterActivity: z.lazy(() => CounterActivityOrderByRelationAggregateInputSchema).optional(),
+    counterChanges: z.lazy(() => CounterChangeOrderByRelationAggregateInputSchema).optional(),
 });
 
 export const UserWhereUniqueInputSchema: z.ZodType<Prisma.UserWhereUniqueInput> = z
@@ -1883,6 +2101,7 @@ export const UserWhereUniqueInputSchema: z.ZodType<Prisma.UserWhereUniqueInput> 
             refreshTokens: z.lazy(() => RefreshTokenListRelationFilterSchema).optional(),
             emailOtps: z.lazy(() => EmailOtpListRelationFilterSchema).optional(),
             counterActivity: z.lazy(() => CounterActivityListRelationFilterSchema).optional(),
+            counterChanges: z.lazy(() => CounterChangeListRelationFilterSchema).optional(),
         }),
     );
 
@@ -1998,6 +2217,7 @@ export const CounterCreateInputSchema: z.ZodType<Prisma.CounterCreateInput> = z.
     owner: z.lazy(() => UserCreateNestedOneWithoutCountersInputSchema),
     shares: z.lazy(() => CounterShareCreateNestedManyWithoutCounterInputSchema).optional(),
     activity: z.lazy(() => CounterActivityCreateNestedManyWithoutCounterInputSchema).optional(),
+    changes: z.lazy(() => CounterChangeCreateNestedManyWithoutCounterInputSchema).optional(),
 });
 
 export const CounterUncheckedCreateInputSchema: z.ZodType<Prisma.CounterUncheckedCreateInput> = z.strictObject({
@@ -2020,6 +2240,7 @@ export const CounterUncheckedCreateInputSchema: z.ZodType<Prisma.CounterUnchecke
     updatedAt: z.coerce.date().optional(),
     shares: z.lazy(() => CounterShareUncheckedCreateNestedManyWithoutCounterInputSchema).optional(),
     activity: z.lazy(() => CounterActivityUncheckedCreateNestedManyWithoutCounterInputSchema).optional(),
+    changes: z.lazy(() => CounterChangeUncheckedCreateNestedManyWithoutCounterInputSchema).optional(),
 });
 
 export const CounterUpdateInputSchema: z.ZodType<Prisma.CounterUpdateInput> = z.strictObject({
@@ -2073,6 +2294,7 @@ export const CounterUpdateInputSchema: z.ZodType<Prisma.CounterUpdateInput> = z.
     owner: z.lazy(() => UserUpdateOneRequiredWithoutCountersNestedInputSchema).optional(),
     shares: z.lazy(() => CounterShareUpdateManyWithoutCounterNestedInputSchema).optional(),
     activity: z.lazy(() => CounterActivityUpdateManyWithoutCounterNestedInputSchema).optional(),
+    changes: z.lazy(() => CounterChangeUpdateManyWithoutCounterNestedInputSchema).optional(),
 });
 
 export const CounterUncheckedUpdateInputSchema: z.ZodType<Prisma.CounterUncheckedUpdateInput> = z.strictObject({
@@ -2126,6 +2348,7 @@ export const CounterUncheckedUpdateInputSchema: z.ZodType<Prisma.CounterUnchecke
     updatedAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputSchema)]).optional(),
     shares: z.lazy(() => CounterShareUncheckedUpdateManyWithoutCounterNestedInputSchema).optional(),
     activity: z.lazy(() => CounterActivityUncheckedUpdateManyWithoutCounterNestedInputSchema).optional(),
+    changes: z.lazy(() => CounterChangeUncheckedUpdateManyWithoutCounterNestedInputSchema).optional(),
 });
 
 export const CounterCreateManyInputSchema: z.ZodType<Prisma.CounterCreateManyInput> = z.strictObject({
@@ -2248,6 +2471,128 @@ export const CounterUncheckedUpdateManyInputSchema: z.ZodType<Prisma.CounterUnch
     createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputSchema)]).optional(),
     updatedAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputSchema)]).optional(),
 });
+
+export const CounterChangeCreateInputSchema: z.ZodType<Prisma.CounterChangeCreateInput> = z.strictObject({
+    id: z.bigint().optional(),
+    amount: z
+        .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+        .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+    at: z.coerce.date(),
+    counter: z.lazy(() => CounterCreateNestedOneWithoutChangesInputSchema),
+    user: z.lazy(() => UserCreateNestedOneWithoutCounterChangesInputSchema).optional(),
+});
+
+export const CounterChangeUncheckedCreateInputSchema: z.ZodType<Prisma.CounterChangeUncheckedCreateInput> =
+    z.strictObject({
+        id: z.bigint().optional(),
+        counterId: z.string(),
+        userId: z.string().optional().nullable(),
+        amount: z
+            .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+            .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+        at: z.coerce.date(),
+    });
+
+export const CounterChangeUpdateInputSchema: z.ZodType<Prisma.CounterChangeUpdateInput> = z.strictObject({
+    id: z.union([z.bigint(), z.lazy(() => BigIntFieldUpdateOperationsInputSchema)]).optional(),
+    amount: z
+        .union([
+            z
+                .union([
+                    z.number(),
+                    z.string(),
+                    z.instanceof(Decimal),
+                    z.instanceof(Prisma.Decimal),
+                    DecimalJsLikeSchema,
+                ])
+                .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+            z.lazy(() => DecimalFieldUpdateOperationsInputSchema),
+        ])
+        .optional(),
+    at: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputSchema)]).optional(),
+    counter: z.lazy(() => CounterUpdateOneRequiredWithoutChangesNestedInputSchema).optional(),
+    user: z.lazy(() => UserUpdateOneWithoutCounterChangesNestedInputSchema).optional(),
+});
+
+export const CounterChangeUncheckedUpdateInputSchema: z.ZodType<Prisma.CounterChangeUncheckedUpdateInput> =
+    z.strictObject({
+        id: z.union([z.bigint(), z.lazy(() => BigIntFieldUpdateOperationsInputSchema)]).optional(),
+        counterId: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputSchema)]).optional(),
+        userId: z
+            .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
+            .optional()
+            .nullable(),
+        amount: z
+            .union([
+                z
+                    .union([
+                        z.number(),
+                        z.string(),
+                        z.instanceof(Decimal),
+                        z.instanceof(Prisma.Decimal),
+                        DecimalJsLikeSchema,
+                    ])
+                    .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+                z.lazy(() => DecimalFieldUpdateOperationsInputSchema),
+            ])
+            .optional(),
+        at: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputSchema)]).optional(),
+    });
+
+export const CounterChangeCreateManyInputSchema: z.ZodType<Prisma.CounterChangeCreateManyInput> = z.strictObject({
+    id: z.bigint().optional(),
+    counterId: z.string(),
+    userId: z.string().optional().nullable(),
+    amount: z
+        .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+        .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+    at: z.coerce.date(),
+});
+
+export const CounterChangeUpdateManyMutationInputSchema: z.ZodType<Prisma.CounterChangeUpdateManyMutationInput> =
+    z.strictObject({
+        id: z.union([z.bigint(), z.lazy(() => BigIntFieldUpdateOperationsInputSchema)]).optional(),
+        amount: z
+            .union([
+                z
+                    .union([
+                        z.number(),
+                        z.string(),
+                        z.instanceof(Decimal),
+                        z.instanceof(Prisma.Decimal),
+                        DecimalJsLikeSchema,
+                    ])
+                    .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+                z.lazy(() => DecimalFieldUpdateOperationsInputSchema),
+            ])
+            .optional(),
+        at: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputSchema)]).optional(),
+    });
+
+export const CounterChangeUncheckedUpdateManyInputSchema: z.ZodType<Prisma.CounterChangeUncheckedUpdateManyInput> =
+    z.strictObject({
+        id: z.union([z.bigint(), z.lazy(() => BigIntFieldUpdateOperationsInputSchema)]).optional(),
+        counterId: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputSchema)]).optional(),
+        userId: z
+            .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
+            .optional()
+            .nullable(),
+        amount: z
+            .union([
+                z
+                    .union([
+                        z.number(),
+                        z.string(),
+                        z.instanceof(Decimal),
+                        z.instanceof(Prisma.Decimal),
+                        DecimalJsLikeSchema,
+                    ])
+                    .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+                z.lazy(() => DecimalFieldUpdateOperationsInputSchema),
+            ])
+            .optional(),
+        at: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputSchema)]).optional(),
+    });
 
 export const CounterActivityCreateInputSchema: z.ZodType<Prisma.CounterActivityCreateInput> = z.strictObject({
     amount: z
@@ -2822,6 +3167,7 @@ export const UserCreateInputSchema: z.ZodType<Prisma.UserCreateInput> = z.strict
     refreshTokens: z.lazy(() => RefreshTokenCreateNestedManyWithoutUserInputSchema).optional(),
     emailOtps: z.lazy(() => EmailOtpCreateNestedManyWithoutUserInputSchema).optional(),
     counterActivity: z.lazy(() => CounterActivityCreateNestedManyWithoutUserInputSchema).optional(),
+    counterChanges: z.lazy(() => CounterChangeCreateNestedManyWithoutUserInputSchema).optional(),
 });
 
 export const UserUncheckedCreateInputSchema: z.ZodType<Prisma.UserUncheckedCreateInput> = z.strictObject({
@@ -2847,6 +3193,7 @@ export const UserUncheckedCreateInputSchema: z.ZodType<Prisma.UserUncheckedCreat
     refreshTokens: z.lazy(() => RefreshTokenUncheckedCreateNestedManyWithoutUserInputSchema).optional(),
     emailOtps: z.lazy(() => EmailOtpUncheckedCreateNestedManyWithoutUserInputSchema).optional(),
     counterActivity: z.lazy(() => CounterActivityUncheckedCreateNestedManyWithoutUserInputSchema).optional(),
+    counterChanges: z.lazy(() => CounterChangeUncheckedCreateNestedManyWithoutUserInputSchema).optional(),
 });
 
 export const UserUpdateInputSchema: z.ZodType<Prisma.UserUpdateInput> = z.strictObject({
@@ -2904,6 +3251,7 @@ export const UserUpdateInputSchema: z.ZodType<Prisma.UserUpdateInput> = z.strict
     refreshTokens: z.lazy(() => RefreshTokenUpdateManyWithoutUserNestedInputSchema).optional(),
     emailOtps: z.lazy(() => EmailOtpUpdateManyWithoutUserNestedInputSchema).optional(),
     counterActivity: z.lazy(() => CounterActivityUpdateManyWithoutUserNestedInputSchema).optional(),
+    counterChanges: z.lazy(() => CounterChangeUpdateManyWithoutUserNestedInputSchema).optional(),
 });
 
 export const UserUncheckedUpdateInputSchema: z.ZodType<Prisma.UserUncheckedUpdateInput> = z.strictObject({
@@ -2961,6 +3309,7 @@ export const UserUncheckedUpdateInputSchema: z.ZodType<Prisma.UserUncheckedUpdat
     refreshTokens: z.lazy(() => RefreshTokenUncheckedUpdateManyWithoutUserNestedInputSchema).optional(),
     emailOtps: z.lazy(() => EmailOtpUncheckedUpdateManyWithoutUserNestedInputSchema).optional(),
     counterActivity: z.lazy(() => CounterActivityUncheckedUpdateManyWithoutUserNestedInputSchema).optional(),
+    counterChanges: z.lazy(() => CounterChangeUncheckedUpdateManyWithoutUserNestedInputSchema).optional(),
 });
 
 export const UserCreateManyInputSchema: z.ZodType<Prisma.UserCreateManyInput> = z.strictObject({
@@ -3235,6 +3584,12 @@ export const CounterActivityListRelationFilterSchema: z.ZodType<Prisma.CounterAc
         none: z.lazy(() => CounterActivityWhereInputSchema).optional(),
     });
 
+export const CounterChangeListRelationFilterSchema: z.ZodType<Prisma.CounterChangeListRelationFilter> = z.strictObject({
+    every: z.lazy(() => CounterChangeWhereInputSchema).optional(),
+    some: z.lazy(() => CounterChangeWhereInputSchema).optional(),
+    none: z.lazy(() => CounterChangeWhereInputSchema).optional(),
+});
+
 export const SortOrderInputSchema: z.ZodType<Prisma.SortOrderInput> = z.strictObject({
     sort: z.lazy(() => SortOrderSchema),
     nulls: z.lazy(() => NullsOrderSchema).optional(),
@@ -3246,6 +3601,11 @@ export const CounterShareOrderByRelationAggregateInputSchema: z.ZodType<Prisma.C
     });
 
 export const CounterActivityOrderByRelationAggregateInputSchema: z.ZodType<Prisma.CounterActivityOrderByRelationAggregateInput> =
+    z.strictObject({
+        _count: z.lazy(() => SortOrderSchema).optional(),
+    });
+
+export const CounterChangeOrderByRelationAggregateInputSchema: z.ZodType<Prisma.CounterChangeOrderByRelationAggregateInput> =
     z.strictObject({
         _count: z.lazy(() => SortOrderSchema).optional(),
     });
@@ -3457,10 +3817,122 @@ export const DateTimeWithAggregatesFilterSchema: z.ZodType<Prisma.DateTimeWithAg
     _max: z.lazy(() => NestedDateTimeFilterSchema).optional(),
 });
 
+export const BigIntFilterSchema: z.ZodType<Prisma.BigIntFilter> = z.strictObject({
+    equals: z.bigint().optional(),
+    in: z.bigint().array().optional(),
+    notIn: z.bigint().array().optional(),
+    lt: z.bigint().optional(),
+    lte: z.bigint().optional(),
+    gt: z.bigint().optional(),
+    gte: z.bigint().optional(),
+    not: z.union([z.bigint(), z.lazy(() => NestedBigIntFilterSchema)]).optional(),
+});
+
+export const UuidNullableFilterSchema: z.ZodType<Prisma.UuidNullableFilter> = z.strictObject({
+    equals: z.string().optional().nullable(),
+    in: z.string().array().optional().nullable(),
+    notIn: z.string().array().optional().nullable(),
+    lt: z.string().optional(),
+    lte: z.string().optional(),
+    gt: z.string().optional(),
+    gte: z.string().optional(),
+    mode: z.lazy(() => QueryModeSchema).optional(),
+    not: z
+        .union([z.string(), z.lazy(() => NestedUuidNullableFilterSchema)])
+        .optional()
+        .nullable(),
+});
+
 export const CounterScalarRelationFilterSchema: z.ZodType<Prisma.CounterScalarRelationFilter> = z.strictObject({
     is: z.lazy(() => CounterWhereInputSchema).optional(),
     isNot: z.lazy(() => CounterWhereInputSchema).optional(),
 });
+
+export const UserNullableScalarRelationFilterSchema: z.ZodType<Prisma.UserNullableScalarRelationFilter> =
+    z.strictObject({
+        is: z
+            .lazy(() => UserWhereInputSchema)
+            .optional()
+            .nullable(),
+        isNot: z
+            .lazy(() => UserWhereInputSchema)
+            .optional()
+            .nullable(),
+    });
+
+export const CounterChangeCountOrderByAggregateInputSchema: z.ZodType<Prisma.CounterChangeCountOrderByAggregateInput> =
+    z.strictObject({
+        id: z.lazy(() => SortOrderSchema).optional(),
+        counterId: z.lazy(() => SortOrderSchema).optional(),
+        userId: z.lazy(() => SortOrderSchema).optional(),
+        amount: z.lazy(() => SortOrderSchema).optional(),
+        at: z.lazy(() => SortOrderSchema).optional(),
+    });
+
+export const CounterChangeAvgOrderByAggregateInputSchema: z.ZodType<Prisma.CounterChangeAvgOrderByAggregateInput> =
+    z.strictObject({
+        id: z.lazy(() => SortOrderSchema).optional(),
+        amount: z.lazy(() => SortOrderSchema).optional(),
+    });
+
+export const CounterChangeMaxOrderByAggregateInputSchema: z.ZodType<Prisma.CounterChangeMaxOrderByAggregateInput> =
+    z.strictObject({
+        id: z.lazy(() => SortOrderSchema).optional(),
+        counterId: z.lazy(() => SortOrderSchema).optional(),
+        userId: z.lazy(() => SortOrderSchema).optional(),
+        amount: z.lazy(() => SortOrderSchema).optional(),
+        at: z.lazy(() => SortOrderSchema).optional(),
+    });
+
+export const CounterChangeMinOrderByAggregateInputSchema: z.ZodType<Prisma.CounterChangeMinOrderByAggregateInput> =
+    z.strictObject({
+        id: z.lazy(() => SortOrderSchema).optional(),
+        counterId: z.lazy(() => SortOrderSchema).optional(),
+        userId: z.lazy(() => SortOrderSchema).optional(),
+        amount: z.lazy(() => SortOrderSchema).optional(),
+        at: z.lazy(() => SortOrderSchema).optional(),
+    });
+
+export const CounterChangeSumOrderByAggregateInputSchema: z.ZodType<Prisma.CounterChangeSumOrderByAggregateInput> =
+    z.strictObject({
+        id: z.lazy(() => SortOrderSchema).optional(),
+        amount: z.lazy(() => SortOrderSchema).optional(),
+    });
+
+export const BigIntWithAggregatesFilterSchema: z.ZodType<Prisma.BigIntWithAggregatesFilter> = z.strictObject({
+    equals: z.bigint().optional(),
+    in: z.bigint().array().optional(),
+    notIn: z.bigint().array().optional(),
+    lt: z.bigint().optional(),
+    lte: z.bigint().optional(),
+    gt: z.bigint().optional(),
+    gte: z.bigint().optional(),
+    not: z.union([z.bigint(), z.lazy(() => NestedBigIntWithAggregatesFilterSchema)]).optional(),
+    _count: z.lazy(() => NestedIntFilterSchema).optional(),
+    _avg: z.lazy(() => NestedFloatFilterSchema).optional(),
+    _sum: z.lazy(() => NestedBigIntFilterSchema).optional(),
+    _min: z.lazy(() => NestedBigIntFilterSchema).optional(),
+    _max: z.lazy(() => NestedBigIntFilterSchema).optional(),
+});
+
+export const UuidNullableWithAggregatesFilterSchema: z.ZodType<Prisma.UuidNullableWithAggregatesFilter> =
+    z.strictObject({
+        equals: z.string().optional().nullable(),
+        in: z.string().array().optional().nullable(),
+        notIn: z.string().array().optional().nullable(),
+        lt: z.string().optional(),
+        lte: z.string().optional(),
+        gt: z.string().optional(),
+        gte: z.string().optional(),
+        mode: z.lazy(() => QueryModeSchema).optional(),
+        not: z
+            .union([z.string(), z.lazy(() => NestedUuidNullableWithAggregatesFilterSchema)])
+            .optional()
+            .nullable(),
+        _count: z.lazy(() => NestedIntNullableFilterSchema).optional(),
+        _min: z.lazy(() => NestedStringNullableFilterSchema).optional(),
+        _max: z.lazy(() => NestedStringNullableFilterSchema).optional(),
+    });
 
 export const CounterActivityCounterIdUserIdCompoundUniqueInputSchema: z.ZodType<Prisma.CounterActivityCounterIdUserIdCompoundUniqueInput> =
     z.strictObject({
@@ -4140,6 +4612,31 @@ export const CounterActivityCreateNestedManyWithoutCounterInputSchema: z.ZodType
             .optional(),
     });
 
+export const CounterChangeCreateNestedManyWithoutCounterInputSchema: z.ZodType<Prisma.CounterChangeCreateNestedManyWithoutCounterInput> =
+    z.strictObject({
+        create: z
+            .union([
+                z.lazy(() => CounterChangeCreateWithoutCounterInputSchema),
+                z.lazy(() => CounterChangeCreateWithoutCounterInputSchema).array(),
+                z.lazy(() => CounterChangeUncheckedCreateWithoutCounterInputSchema),
+                z.lazy(() => CounterChangeUncheckedCreateWithoutCounterInputSchema).array(),
+            ])
+            .optional(),
+        connectOrCreate: z
+            .union([
+                z.lazy(() => CounterChangeCreateOrConnectWithoutCounterInputSchema),
+                z.lazy(() => CounterChangeCreateOrConnectWithoutCounterInputSchema).array(),
+            ])
+            .optional(),
+        createMany: z.lazy(() => CounterChangeCreateManyCounterInputEnvelopeSchema).optional(),
+        connect: z
+            .union([
+                z.lazy(() => CounterChangeWhereUniqueInputSchema),
+                z.lazy(() => CounterChangeWhereUniqueInputSchema).array(),
+            ])
+            .optional(),
+    });
+
 export const CounterShareUncheckedCreateNestedManyWithoutCounterInputSchema: z.ZodType<Prisma.CounterShareUncheckedCreateNestedManyWithoutCounterInput> =
     z.strictObject({
         create: z
@@ -4186,6 +4683,31 @@ export const CounterActivityUncheckedCreateNestedManyWithoutCounterInputSchema: 
             .union([
                 z.lazy(() => CounterActivityWhereUniqueInputSchema),
                 z.lazy(() => CounterActivityWhereUniqueInputSchema).array(),
+            ])
+            .optional(),
+    });
+
+export const CounterChangeUncheckedCreateNestedManyWithoutCounterInputSchema: z.ZodType<Prisma.CounterChangeUncheckedCreateNestedManyWithoutCounterInput> =
+    z.strictObject({
+        create: z
+            .union([
+                z.lazy(() => CounterChangeCreateWithoutCounterInputSchema),
+                z.lazy(() => CounterChangeCreateWithoutCounterInputSchema).array(),
+                z.lazy(() => CounterChangeUncheckedCreateWithoutCounterInputSchema),
+                z.lazy(() => CounterChangeUncheckedCreateWithoutCounterInputSchema).array(),
+            ])
+            .optional(),
+        connectOrCreate: z
+            .union([
+                z.lazy(() => CounterChangeCreateOrConnectWithoutCounterInputSchema),
+                z.lazy(() => CounterChangeCreateOrConnectWithoutCounterInputSchema).array(),
+            ])
+            .optional(),
+        createMany: z.lazy(() => CounterChangeCreateManyCounterInputEnvelopeSchema).optional(),
+        connect: z
+            .union([
+                z.lazy(() => CounterChangeWhereUniqueInputSchema),
+                z.lazy(() => CounterChangeWhereUniqueInputSchema).array(),
             ])
             .optional(),
     });
@@ -4388,6 +4910,73 @@ export const CounterActivityUpdateManyWithoutCounterNestedInputSchema: z.ZodType
             .optional(),
     });
 
+export const CounterChangeUpdateManyWithoutCounterNestedInputSchema: z.ZodType<Prisma.CounterChangeUpdateManyWithoutCounterNestedInput> =
+    z.strictObject({
+        create: z
+            .union([
+                z.lazy(() => CounterChangeCreateWithoutCounterInputSchema),
+                z.lazy(() => CounterChangeCreateWithoutCounterInputSchema).array(),
+                z.lazy(() => CounterChangeUncheckedCreateWithoutCounterInputSchema),
+                z.lazy(() => CounterChangeUncheckedCreateWithoutCounterInputSchema).array(),
+            ])
+            .optional(),
+        connectOrCreate: z
+            .union([
+                z.lazy(() => CounterChangeCreateOrConnectWithoutCounterInputSchema),
+                z.lazy(() => CounterChangeCreateOrConnectWithoutCounterInputSchema).array(),
+            ])
+            .optional(),
+        upsert: z
+            .union([
+                z.lazy(() => CounterChangeUpsertWithWhereUniqueWithoutCounterInputSchema),
+                z.lazy(() => CounterChangeUpsertWithWhereUniqueWithoutCounterInputSchema).array(),
+            ])
+            .optional(),
+        createMany: z.lazy(() => CounterChangeCreateManyCounterInputEnvelopeSchema).optional(),
+        set: z
+            .union([
+                z.lazy(() => CounterChangeWhereUniqueInputSchema),
+                z.lazy(() => CounterChangeWhereUniqueInputSchema).array(),
+            ])
+            .optional(),
+        disconnect: z
+            .union([
+                z.lazy(() => CounterChangeWhereUniqueInputSchema),
+                z.lazy(() => CounterChangeWhereUniqueInputSchema).array(),
+            ])
+            .optional(),
+        delete: z
+            .union([
+                z.lazy(() => CounterChangeWhereUniqueInputSchema),
+                z.lazy(() => CounterChangeWhereUniqueInputSchema).array(),
+            ])
+            .optional(),
+        connect: z
+            .union([
+                z.lazy(() => CounterChangeWhereUniqueInputSchema),
+                z.lazy(() => CounterChangeWhereUniqueInputSchema).array(),
+            ])
+            .optional(),
+        update: z
+            .union([
+                z.lazy(() => CounterChangeUpdateWithWhereUniqueWithoutCounterInputSchema),
+                z.lazy(() => CounterChangeUpdateWithWhereUniqueWithoutCounterInputSchema).array(),
+            ])
+            .optional(),
+        updateMany: z
+            .union([
+                z.lazy(() => CounterChangeUpdateManyWithWhereWithoutCounterInputSchema),
+                z.lazy(() => CounterChangeUpdateManyWithWhereWithoutCounterInputSchema).array(),
+            ])
+            .optional(),
+        deleteMany: z
+            .union([
+                z.lazy(() => CounterChangeScalarWhereInputSchema),
+                z.lazy(() => CounterChangeScalarWhereInputSchema).array(),
+            ])
+            .optional(),
+    });
+
 export const CounterShareUncheckedUpdateManyWithoutCounterNestedInputSchema: z.ZodType<Prisma.CounterShareUncheckedUpdateManyWithoutCounterNestedInput> =
     z.strictObject({
         create: z
@@ -4518,6 +5107,148 @@ export const CounterActivityUncheckedUpdateManyWithoutCounterNestedInputSchema: 
             .union([
                 z.lazy(() => CounterActivityScalarWhereInputSchema),
                 z.lazy(() => CounterActivityScalarWhereInputSchema).array(),
+            ])
+            .optional(),
+    });
+
+export const CounterChangeUncheckedUpdateManyWithoutCounterNestedInputSchema: z.ZodType<Prisma.CounterChangeUncheckedUpdateManyWithoutCounterNestedInput> =
+    z.strictObject({
+        create: z
+            .union([
+                z.lazy(() => CounterChangeCreateWithoutCounterInputSchema),
+                z.lazy(() => CounterChangeCreateWithoutCounterInputSchema).array(),
+                z.lazy(() => CounterChangeUncheckedCreateWithoutCounterInputSchema),
+                z.lazy(() => CounterChangeUncheckedCreateWithoutCounterInputSchema).array(),
+            ])
+            .optional(),
+        connectOrCreate: z
+            .union([
+                z.lazy(() => CounterChangeCreateOrConnectWithoutCounterInputSchema),
+                z.lazy(() => CounterChangeCreateOrConnectWithoutCounterInputSchema).array(),
+            ])
+            .optional(),
+        upsert: z
+            .union([
+                z.lazy(() => CounterChangeUpsertWithWhereUniqueWithoutCounterInputSchema),
+                z.lazy(() => CounterChangeUpsertWithWhereUniqueWithoutCounterInputSchema).array(),
+            ])
+            .optional(),
+        createMany: z.lazy(() => CounterChangeCreateManyCounterInputEnvelopeSchema).optional(),
+        set: z
+            .union([
+                z.lazy(() => CounterChangeWhereUniqueInputSchema),
+                z.lazy(() => CounterChangeWhereUniqueInputSchema).array(),
+            ])
+            .optional(),
+        disconnect: z
+            .union([
+                z.lazy(() => CounterChangeWhereUniqueInputSchema),
+                z.lazy(() => CounterChangeWhereUniqueInputSchema).array(),
+            ])
+            .optional(),
+        delete: z
+            .union([
+                z.lazy(() => CounterChangeWhereUniqueInputSchema),
+                z.lazy(() => CounterChangeWhereUniqueInputSchema).array(),
+            ])
+            .optional(),
+        connect: z
+            .union([
+                z.lazy(() => CounterChangeWhereUniqueInputSchema),
+                z.lazy(() => CounterChangeWhereUniqueInputSchema).array(),
+            ])
+            .optional(),
+        update: z
+            .union([
+                z.lazy(() => CounterChangeUpdateWithWhereUniqueWithoutCounterInputSchema),
+                z.lazy(() => CounterChangeUpdateWithWhereUniqueWithoutCounterInputSchema).array(),
+            ])
+            .optional(),
+        updateMany: z
+            .union([
+                z.lazy(() => CounterChangeUpdateManyWithWhereWithoutCounterInputSchema),
+                z.lazy(() => CounterChangeUpdateManyWithWhereWithoutCounterInputSchema).array(),
+            ])
+            .optional(),
+        deleteMany: z
+            .union([
+                z.lazy(() => CounterChangeScalarWhereInputSchema),
+                z.lazy(() => CounterChangeScalarWhereInputSchema).array(),
+            ])
+            .optional(),
+    });
+
+export const CounterCreateNestedOneWithoutChangesInputSchema: z.ZodType<Prisma.CounterCreateNestedOneWithoutChangesInput> =
+    z.strictObject({
+        create: z
+            .union([
+                z.lazy(() => CounterCreateWithoutChangesInputSchema),
+                z.lazy(() => CounterUncheckedCreateWithoutChangesInputSchema),
+            ])
+            .optional(),
+        connectOrCreate: z.lazy(() => CounterCreateOrConnectWithoutChangesInputSchema).optional(),
+        connect: z.lazy(() => CounterWhereUniqueInputSchema).optional(),
+    });
+
+export const UserCreateNestedOneWithoutCounterChangesInputSchema: z.ZodType<Prisma.UserCreateNestedOneWithoutCounterChangesInput> =
+    z.strictObject({
+        create: z
+            .union([
+                z.lazy(() => UserCreateWithoutCounterChangesInputSchema),
+                z.lazy(() => UserUncheckedCreateWithoutCounterChangesInputSchema),
+            ])
+            .optional(),
+        connectOrCreate: z.lazy(() => UserCreateOrConnectWithoutCounterChangesInputSchema).optional(),
+        connect: z.lazy(() => UserWhereUniqueInputSchema).optional(),
+    });
+
+export const BigIntFieldUpdateOperationsInputSchema: z.ZodType<Prisma.BigIntFieldUpdateOperationsInput> =
+    z.strictObject({
+        set: z.bigint().optional(),
+        increment: z.bigint().optional(),
+        decrement: z.bigint().optional(),
+        multiply: z.bigint().optional(),
+        divide: z.bigint().optional(),
+    });
+
+export const CounterUpdateOneRequiredWithoutChangesNestedInputSchema: z.ZodType<Prisma.CounterUpdateOneRequiredWithoutChangesNestedInput> =
+    z.strictObject({
+        create: z
+            .union([
+                z.lazy(() => CounterCreateWithoutChangesInputSchema),
+                z.lazy(() => CounterUncheckedCreateWithoutChangesInputSchema),
+            ])
+            .optional(),
+        connectOrCreate: z.lazy(() => CounterCreateOrConnectWithoutChangesInputSchema).optional(),
+        upsert: z.lazy(() => CounterUpsertWithoutChangesInputSchema).optional(),
+        connect: z.lazy(() => CounterWhereUniqueInputSchema).optional(),
+        update: z
+            .union([
+                z.lazy(() => CounterUpdateToOneWithWhereWithoutChangesInputSchema),
+                z.lazy(() => CounterUpdateWithoutChangesInputSchema),
+                z.lazy(() => CounterUncheckedUpdateWithoutChangesInputSchema),
+            ])
+            .optional(),
+    });
+
+export const UserUpdateOneWithoutCounterChangesNestedInputSchema: z.ZodType<Prisma.UserUpdateOneWithoutCounterChangesNestedInput> =
+    z.strictObject({
+        create: z
+            .union([
+                z.lazy(() => UserCreateWithoutCounterChangesInputSchema),
+                z.lazy(() => UserUncheckedCreateWithoutCounterChangesInputSchema),
+            ])
+            .optional(),
+        connectOrCreate: z.lazy(() => UserCreateOrConnectWithoutCounterChangesInputSchema).optional(),
+        upsert: z.lazy(() => UserUpsertWithoutCounterChangesInputSchema).optional(),
+        disconnect: z.union([z.boolean(), z.lazy(() => UserWhereInputSchema)]).optional(),
+        delete: z.union([z.boolean(), z.lazy(() => UserWhereInputSchema)]).optional(),
+        connect: z.lazy(() => UserWhereUniqueInputSchema).optional(),
+        update: z
+            .union([
+                z.lazy(() => UserUpdateToOneWithWhereWithoutCounterChangesInputSchema),
+                z.lazy(() => UserUpdateWithoutCounterChangesInputSchema),
+                z.lazy(() => UserUncheckedUpdateWithoutCounterChangesInputSchema),
             ])
             .optional(),
     });
@@ -4870,6 +5601,31 @@ export const CounterActivityCreateNestedManyWithoutUserInputSchema: z.ZodType<Pr
             .optional(),
     });
 
+export const CounterChangeCreateNestedManyWithoutUserInputSchema: z.ZodType<Prisma.CounterChangeCreateNestedManyWithoutUserInput> =
+    z.strictObject({
+        create: z
+            .union([
+                z.lazy(() => CounterChangeCreateWithoutUserInputSchema),
+                z.lazy(() => CounterChangeCreateWithoutUserInputSchema).array(),
+                z.lazy(() => CounterChangeUncheckedCreateWithoutUserInputSchema),
+                z.lazy(() => CounterChangeUncheckedCreateWithoutUserInputSchema).array(),
+            ])
+            .optional(),
+        connectOrCreate: z
+            .union([
+                z.lazy(() => CounterChangeCreateOrConnectWithoutUserInputSchema),
+                z.lazy(() => CounterChangeCreateOrConnectWithoutUserInputSchema).array(),
+            ])
+            .optional(),
+        createMany: z.lazy(() => CounterChangeCreateManyUserInputEnvelopeSchema).optional(),
+        connect: z
+            .union([
+                z.lazy(() => CounterChangeWhereUniqueInputSchema),
+                z.lazy(() => CounterChangeWhereUniqueInputSchema).array(),
+            ])
+            .optional(),
+    });
+
 export const CounterUncheckedCreateNestedManyWithoutOwnerInputSchema: z.ZodType<Prisma.CounterUncheckedCreateNestedManyWithoutOwnerInput> =
     z.strictObject({
         create: z
@@ -4985,6 +5741,31 @@ export const CounterActivityUncheckedCreateNestedManyWithoutUserInputSchema: z.Z
             .union([
                 z.lazy(() => CounterActivityWhereUniqueInputSchema),
                 z.lazy(() => CounterActivityWhereUniqueInputSchema).array(),
+            ])
+            .optional(),
+    });
+
+export const CounterChangeUncheckedCreateNestedManyWithoutUserInputSchema: z.ZodType<Prisma.CounterChangeUncheckedCreateNestedManyWithoutUserInput> =
+    z.strictObject({
+        create: z
+            .union([
+                z.lazy(() => CounterChangeCreateWithoutUserInputSchema),
+                z.lazy(() => CounterChangeCreateWithoutUserInputSchema).array(),
+                z.lazy(() => CounterChangeUncheckedCreateWithoutUserInputSchema),
+                z.lazy(() => CounterChangeUncheckedCreateWithoutUserInputSchema).array(),
+            ])
+            .optional(),
+        connectOrCreate: z
+            .union([
+                z.lazy(() => CounterChangeCreateOrConnectWithoutUserInputSchema),
+                z.lazy(() => CounterChangeCreateOrConnectWithoutUserInputSchema).array(),
+            ])
+            .optional(),
+        createMany: z.lazy(() => CounterChangeCreateManyUserInputEnvelopeSchema).optional(),
+        connect: z
+            .union([
+                z.lazy(() => CounterChangeWhereUniqueInputSchema),
+                z.lazy(() => CounterChangeWhereUniqueInputSchema).array(),
             ])
             .optional(),
     });
@@ -5303,6 +6084,73 @@ export const CounterActivityUpdateManyWithoutUserNestedInputSchema: z.ZodType<Pr
             .optional(),
     });
 
+export const CounterChangeUpdateManyWithoutUserNestedInputSchema: z.ZodType<Prisma.CounterChangeUpdateManyWithoutUserNestedInput> =
+    z.strictObject({
+        create: z
+            .union([
+                z.lazy(() => CounterChangeCreateWithoutUserInputSchema),
+                z.lazy(() => CounterChangeCreateWithoutUserInputSchema).array(),
+                z.lazy(() => CounterChangeUncheckedCreateWithoutUserInputSchema),
+                z.lazy(() => CounterChangeUncheckedCreateWithoutUserInputSchema).array(),
+            ])
+            .optional(),
+        connectOrCreate: z
+            .union([
+                z.lazy(() => CounterChangeCreateOrConnectWithoutUserInputSchema),
+                z.lazy(() => CounterChangeCreateOrConnectWithoutUserInputSchema).array(),
+            ])
+            .optional(),
+        upsert: z
+            .union([
+                z.lazy(() => CounterChangeUpsertWithWhereUniqueWithoutUserInputSchema),
+                z.lazy(() => CounterChangeUpsertWithWhereUniqueWithoutUserInputSchema).array(),
+            ])
+            .optional(),
+        createMany: z.lazy(() => CounterChangeCreateManyUserInputEnvelopeSchema).optional(),
+        set: z
+            .union([
+                z.lazy(() => CounterChangeWhereUniqueInputSchema),
+                z.lazy(() => CounterChangeWhereUniqueInputSchema).array(),
+            ])
+            .optional(),
+        disconnect: z
+            .union([
+                z.lazy(() => CounterChangeWhereUniqueInputSchema),
+                z.lazy(() => CounterChangeWhereUniqueInputSchema).array(),
+            ])
+            .optional(),
+        delete: z
+            .union([
+                z.lazy(() => CounterChangeWhereUniqueInputSchema),
+                z.lazy(() => CounterChangeWhereUniqueInputSchema).array(),
+            ])
+            .optional(),
+        connect: z
+            .union([
+                z.lazy(() => CounterChangeWhereUniqueInputSchema),
+                z.lazy(() => CounterChangeWhereUniqueInputSchema).array(),
+            ])
+            .optional(),
+        update: z
+            .union([
+                z.lazy(() => CounterChangeUpdateWithWhereUniqueWithoutUserInputSchema),
+                z.lazy(() => CounterChangeUpdateWithWhereUniqueWithoutUserInputSchema).array(),
+            ])
+            .optional(),
+        updateMany: z
+            .union([
+                z.lazy(() => CounterChangeUpdateManyWithWhereWithoutUserInputSchema),
+                z.lazy(() => CounterChangeUpdateManyWithWhereWithoutUserInputSchema).array(),
+            ])
+            .optional(),
+        deleteMany: z
+            .union([
+                z.lazy(() => CounterChangeScalarWhereInputSchema),
+                z.lazy(() => CounterChangeScalarWhereInputSchema).array(),
+            ])
+            .optional(),
+    });
+
 export const CounterUncheckedUpdateManyWithoutOwnerNestedInputSchema: z.ZodType<Prisma.CounterUncheckedUpdateManyWithoutOwnerNestedInput> =
     z.strictObject({
         create: z
@@ -5604,6 +6452,73 @@ export const CounterActivityUncheckedUpdateManyWithoutUserNestedInputSchema: z.Z
             .union([
                 z.lazy(() => CounterActivityScalarWhereInputSchema),
                 z.lazy(() => CounterActivityScalarWhereInputSchema).array(),
+            ])
+            .optional(),
+    });
+
+export const CounterChangeUncheckedUpdateManyWithoutUserNestedInputSchema: z.ZodType<Prisma.CounterChangeUncheckedUpdateManyWithoutUserNestedInput> =
+    z.strictObject({
+        create: z
+            .union([
+                z.lazy(() => CounterChangeCreateWithoutUserInputSchema),
+                z.lazy(() => CounterChangeCreateWithoutUserInputSchema).array(),
+                z.lazy(() => CounterChangeUncheckedCreateWithoutUserInputSchema),
+                z.lazy(() => CounterChangeUncheckedCreateWithoutUserInputSchema).array(),
+            ])
+            .optional(),
+        connectOrCreate: z
+            .union([
+                z.lazy(() => CounterChangeCreateOrConnectWithoutUserInputSchema),
+                z.lazy(() => CounterChangeCreateOrConnectWithoutUserInputSchema).array(),
+            ])
+            .optional(),
+        upsert: z
+            .union([
+                z.lazy(() => CounterChangeUpsertWithWhereUniqueWithoutUserInputSchema),
+                z.lazy(() => CounterChangeUpsertWithWhereUniqueWithoutUserInputSchema).array(),
+            ])
+            .optional(),
+        createMany: z.lazy(() => CounterChangeCreateManyUserInputEnvelopeSchema).optional(),
+        set: z
+            .union([
+                z.lazy(() => CounterChangeWhereUniqueInputSchema),
+                z.lazy(() => CounterChangeWhereUniqueInputSchema).array(),
+            ])
+            .optional(),
+        disconnect: z
+            .union([
+                z.lazy(() => CounterChangeWhereUniqueInputSchema),
+                z.lazy(() => CounterChangeWhereUniqueInputSchema).array(),
+            ])
+            .optional(),
+        delete: z
+            .union([
+                z.lazy(() => CounterChangeWhereUniqueInputSchema),
+                z.lazy(() => CounterChangeWhereUniqueInputSchema).array(),
+            ])
+            .optional(),
+        connect: z
+            .union([
+                z.lazy(() => CounterChangeWhereUniqueInputSchema),
+                z.lazy(() => CounterChangeWhereUniqueInputSchema).array(),
+            ])
+            .optional(),
+        update: z
+            .union([
+                z.lazy(() => CounterChangeUpdateWithWhereUniqueWithoutUserInputSchema),
+                z.lazy(() => CounterChangeUpdateWithWhereUniqueWithoutUserInputSchema).array(),
+            ])
+            .optional(),
+        updateMany: z
+            .union([
+                z.lazy(() => CounterChangeUpdateManyWithWhereWithoutUserInputSchema),
+                z.lazy(() => CounterChangeUpdateManyWithWhereWithoutUserInputSchema).array(),
+            ])
+            .optional(),
+        deleteMany: z
+            .union([
+                z.lazy(() => CounterChangeScalarWhereInputSchema),
+                z.lazy(() => CounterChangeScalarWhereInputSchema).array(),
             ])
             .optional(),
     });
@@ -5914,6 +6829,77 @@ export const NestedDateTimeWithAggregatesFilterSchema: z.ZodType<Prisma.NestedDa
         _max: z.lazy(() => NestedDateTimeFilterSchema).optional(),
     });
 
+export const NestedBigIntFilterSchema: z.ZodType<Prisma.NestedBigIntFilter> = z.strictObject({
+    equals: z.bigint().optional(),
+    in: z.bigint().array().optional(),
+    notIn: z.bigint().array().optional(),
+    lt: z.bigint().optional(),
+    lte: z.bigint().optional(),
+    gt: z.bigint().optional(),
+    gte: z.bigint().optional(),
+    not: z.union([z.bigint(), z.lazy(() => NestedBigIntFilterSchema)]).optional(),
+});
+
+export const NestedUuidNullableFilterSchema: z.ZodType<Prisma.NestedUuidNullableFilter> = z.strictObject({
+    equals: z.string().optional().nullable(),
+    in: z.string().array().optional().nullable(),
+    notIn: z.string().array().optional().nullable(),
+    lt: z.string().optional(),
+    lte: z.string().optional(),
+    gt: z.string().optional(),
+    gte: z.string().optional(),
+    not: z
+        .union([z.string(), z.lazy(() => NestedUuidNullableFilterSchema)])
+        .optional()
+        .nullable(),
+});
+
+export const NestedBigIntWithAggregatesFilterSchema: z.ZodType<Prisma.NestedBigIntWithAggregatesFilter> =
+    z.strictObject({
+        equals: z.bigint().optional(),
+        in: z.bigint().array().optional(),
+        notIn: z.bigint().array().optional(),
+        lt: z.bigint().optional(),
+        lte: z.bigint().optional(),
+        gt: z.bigint().optional(),
+        gte: z.bigint().optional(),
+        not: z.union([z.bigint(), z.lazy(() => NestedBigIntWithAggregatesFilterSchema)]).optional(),
+        _count: z.lazy(() => NestedIntFilterSchema).optional(),
+        _avg: z.lazy(() => NestedFloatFilterSchema).optional(),
+        _sum: z.lazy(() => NestedBigIntFilterSchema).optional(),
+        _min: z.lazy(() => NestedBigIntFilterSchema).optional(),
+        _max: z.lazy(() => NestedBigIntFilterSchema).optional(),
+    });
+
+export const NestedFloatFilterSchema: z.ZodType<Prisma.NestedFloatFilter> = z.strictObject({
+    equals: z.number().optional(),
+    in: z.number().array().optional(),
+    notIn: z.number().array().optional(),
+    lt: z.number().optional(),
+    lte: z.number().optional(),
+    gt: z.number().optional(),
+    gte: z.number().optional(),
+    not: z.union([z.number(), z.lazy(() => NestedFloatFilterSchema)]).optional(),
+});
+
+export const NestedUuidNullableWithAggregatesFilterSchema: z.ZodType<Prisma.NestedUuidNullableWithAggregatesFilter> =
+    z.strictObject({
+        equals: z.string().optional().nullable(),
+        in: z.string().array().optional().nullable(),
+        notIn: z.string().array().optional().nullable(),
+        lt: z.string().optional(),
+        lte: z.string().optional(),
+        gt: z.string().optional(),
+        gte: z.string().optional(),
+        not: z
+            .union([z.string(), z.lazy(() => NestedUuidNullableWithAggregatesFilterSchema)])
+            .optional()
+            .nullable(),
+        _count: z.lazy(() => NestedIntNullableFilterSchema).optional(),
+        _min: z.lazy(() => NestedStringNullableFilterSchema).optional(),
+        _max: z.lazy(() => NestedStringNullableFilterSchema).optional(),
+    });
+
 export const NestedEnumShareStatusFilterSchema: z.ZodType<Prisma.NestedEnumShareStatusFilter> = z.strictObject({
     equals: z.lazy(() => ShareStatusSchema).optional(),
     in: z
@@ -6118,17 +7104,6 @@ export const NestedIntWithAggregatesFilterSchema: z.ZodType<Prisma.NestedIntWith
     _max: z.lazy(() => NestedIntFilterSchema).optional(),
 });
 
-export const NestedFloatFilterSchema: z.ZodType<Prisma.NestedFloatFilter> = z.strictObject({
-    equals: z.number().optional(),
-    in: z.number().array().optional(),
-    notIn: z.number().array().optional(),
-    lt: z.number().optional(),
-    lte: z.number().optional(),
-    gt: z.number().optional(),
-    gte: z.number().optional(),
-    not: z.union([z.number(), z.lazy(() => NestedFloatFilterSchema)]).optional(),
-});
-
 export const NestedEnumUserTierFilterSchema: z.ZodType<Prisma.NestedEnumUserTierFilter> = z.strictObject({
     equals: z.lazy(() => UserTierSchema).optional(),
     in: z
@@ -6196,6 +7171,7 @@ export const UserCreateWithoutCountersInputSchema: z.ZodType<Prisma.UserCreateWi
     refreshTokens: z.lazy(() => RefreshTokenCreateNestedManyWithoutUserInputSchema).optional(),
     emailOtps: z.lazy(() => EmailOtpCreateNestedManyWithoutUserInputSchema).optional(),
     counterActivity: z.lazy(() => CounterActivityCreateNestedManyWithoutUserInputSchema).optional(),
+    counterChanges: z.lazy(() => CounterChangeCreateNestedManyWithoutUserInputSchema).optional(),
 });
 
 export const UserUncheckedCreateWithoutCountersInputSchema: z.ZodType<Prisma.UserUncheckedCreateWithoutCountersInput> =
@@ -6221,6 +7197,7 @@ export const UserUncheckedCreateWithoutCountersInputSchema: z.ZodType<Prisma.Use
         refreshTokens: z.lazy(() => RefreshTokenUncheckedCreateNestedManyWithoutUserInputSchema).optional(),
         emailOtps: z.lazy(() => EmailOtpUncheckedCreateNestedManyWithoutUserInputSchema).optional(),
         counterActivity: z.lazy(() => CounterActivityUncheckedCreateNestedManyWithoutUserInputSchema).optional(),
+        counterChanges: z.lazy(() => CounterChangeUncheckedCreateNestedManyWithoutUserInputSchema).optional(),
     });
 
 export const UserCreateOrConnectWithoutCountersInputSchema: z.ZodType<Prisma.UserCreateOrConnectWithoutCountersInput> =
@@ -6304,6 +7281,44 @@ export const CounterActivityCreateManyCounterInputEnvelopeSchema: z.ZodType<Pris
         skipDuplicates: z.boolean().optional(),
     });
 
+export const CounterChangeCreateWithoutCounterInputSchema: z.ZodType<Prisma.CounterChangeCreateWithoutCounterInput> =
+    z.strictObject({
+        id: z.bigint().optional(),
+        amount: z
+            .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+            .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+        at: z.coerce.date(),
+        user: z.lazy(() => UserCreateNestedOneWithoutCounterChangesInputSchema).optional(),
+    });
+
+export const CounterChangeUncheckedCreateWithoutCounterInputSchema: z.ZodType<Prisma.CounterChangeUncheckedCreateWithoutCounterInput> =
+    z.strictObject({
+        id: z.bigint().optional(),
+        userId: z.string().optional().nullable(),
+        amount: z
+            .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+            .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+        at: z.coerce.date(),
+    });
+
+export const CounterChangeCreateOrConnectWithoutCounterInputSchema: z.ZodType<Prisma.CounterChangeCreateOrConnectWithoutCounterInput> =
+    z.strictObject({
+        where: z.lazy(() => CounterChangeWhereUniqueInputSchema),
+        create: z.union([
+            z.lazy(() => CounterChangeCreateWithoutCounterInputSchema),
+            z.lazy(() => CounterChangeUncheckedCreateWithoutCounterInputSchema),
+        ]),
+    });
+
+export const CounterChangeCreateManyCounterInputEnvelopeSchema: z.ZodType<Prisma.CounterChangeCreateManyCounterInputEnvelope> =
+    z.strictObject({
+        data: z.union([
+            z.lazy(() => CounterChangeCreateManyCounterInputSchema),
+            z.lazy(() => CounterChangeCreateManyCounterInputSchema).array(),
+        ]),
+        skipDuplicates: z.boolean().optional(),
+    });
+
 export const UserUpsertWithoutCountersInputSchema: z.ZodType<Prisma.UserUpsertWithoutCountersInput> = z.strictObject({
     update: z.union([
         z.lazy(() => UserUpdateWithoutCountersInputSchema),
@@ -6379,6 +7394,7 @@ export const UserUpdateWithoutCountersInputSchema: z.ZodType<Prisma.UserUpdateWi
     refreshTokens: z.lazy(() => RefreshTokenUpdateManyWithoutUserNestedInputSchema).optional(),
     emailOtps: z.lazy(() => EmailOtpUpdateManyWithoutUserNestedInputSchema).optional(),
     counterActivity: z.lazy(() => CounterActivityUpdateManyWithoutUserNestedInputSchema).optional(),
+    counterChanges: z.lazy(() => CounterChangeUpdateManyWithoutUserNestedInputSchema).optional(),
 });
 
 export const UserUncheckedUpdateWithoutCountersInputSchema: z.ZodType<Prisma.UserUncheckedUpdateWithoutCountersInput> =
@@ -6436,6 +7452,7 @@ export const UserUncheckedUpdateWithoutCountersInputSchema: z.ZodType<Prisma.Use
         refreshTokens: z.lazy(() => RefreshTokenUncheckedUpdateManyWithoutUserNestedInputSchema).optional(),
         emailOtps: z.lazy(() => EmailOtpUncheckedUpdateManyWithoutUserNestedInputSchema).optional(),
         counterActivity: z.lazy(() => CounterActivityUncheckedUpdateManyWithoutUserNestedInputSchema).optional(),
+        counterChanges: z.lazy(() => CounterChangeUncheckedUpdateManyWithoutUserNestedInputSchema).optional(),
     });
 
 export const CounterShareUpsertWithWhereUniqueWithoutCounterInputSchema: z.ZodType<Prisma.CounterShareUpsertWithWhereUniqueWithoutCounterInput> =
@@ -6561,6 +7578,461 @@ export const CounterActivityScalarWhereInputSchema: z.ZodType<Prisma.CounterActi
     at: z.union([z.lazy(() => DateTimeFilterSchema), z.coerce.date()]).optional(),
 });
 
+export const CounterChangeUpsertWithWhereUniqueWithoutCounterInputSchema: z.ZodType<Prisma.CounterChangeUpsertWithWhereUniqueWithoutCounterInput> =
+    z.strictObject({
+        where: z.lazy(() => CounterChangeWhereUniqueInputSchema),
+        update: z.union([
+            z.lazy(() => CounterChangeUpdateWithoutCounterInputSchema),
+            z.lazy(() => CounterChangeUncheckedUpdateWithoutCounterInputSchema),
+        ]),
+        create: z.union([
+            z.lazy(() => CounterChangeCreateWithoutCounterInputSchema),
+            z.lazy(() => CounterChangeUncheckedCreateWithoutCounterInputSchema),
+        ]),
+    });
+
+export const CounterChangeUpdateWithWhereUniqueWithoutCounterInputSchema: z.ZodType<Prisma.CounterChangeUpdateWithWhereUniqueWithoutCounterInput> =
+    z.strictObject({
+        where: z.lazy(() => CounterChangeWhereUniqueInputSchema),
+        data: z.union([
+            z.lazy(() => CounterChangeUpdateWithoutCounterInputSchema),
+            z.lazy(() => CounterChangeUncheckedUpdateWithoutCounterInputSchema),
+        ]),
+    });
+
+export const CounterChangeUpdateManyWithWhereWithoutCounterInputSchema: z.ZodType<Prisma.CounterChangeUpdateManyWithWhereWithoutCounterInput> =
+    z.strictObject({
+        where: z.lazy(() => CounterChangeScalarWhereInputSchema),
+        data: z.union([
+            z.lazy(() => CounterChangeUpdateManyMutationInputSchema),
+            z.lazy(() => CounterChangeUncheckedUpdateManyWithoutCounterInputSchema),
+        ]),
+    });
+
+export const CounterChangeScalarWhereInputSchema: z.ZodType<Prisma.CounterChangeScalarWhereInput> = z.strictObject({
+    AND: z
+        .union([
+            z.lazy(() => CounterChangeScalarWhereInputSchema),
+            z.lazy(() => CounterChangeScalarWhereInputSchema).array(),
+        ])
+        .optional(),
+    OR: z
+        .lazy(() => CounterChangeScalarWhereInputSchema)
+        .array()
+        .optional(),
+    NOT: z
+        .union([
+            z.lazy(() => CounterChangeScalarWhereInputSchema),
+            z.lazy(() => CounterChangeScalarWhereInputSchema).array(),
+        ])
+        .optional(),
+    id: z.union([z.lazy(() => BigIntFilterSchema), z.bigint()]).optional(),
+    counterId: z.union([z.lazy(() => StringFilterSchema), z.string()]).optional(),
+    userId: z
+        .union([z.lazy(() => UuidNullableFilterSchema), z.string()])
+        .optional()
+        .nullable(),
+    amount: z
+        .union([
+            z.lazy(() => DecimalFilterSchema),
+            z
+                .union([
+                    z.number(),
+                    z.string(),
+                    z.instanceof(Decimal),
+                    z.instanceof(Prisma.Decimal),
+                    DecimalJsLikeSchema,
+                ])
+                .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+        ])
+        .optional(),
+    at: z.union([z.lazy(() => DateTimeFilterSchema), z.coerce.date()]).optional(),
+});
+
+export const CounterCreateWithoutChangesInputSchema: z.ZodType<Prisma.CounterCreateWithoutChangesInput> =
+    z.strictObject({
+        id: z.uuid().optional(),
+        title: z.string(),
+        count: z
+            .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+            .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
+            .optional(),
+        increment: z
+            .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+            .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
+            .optional(),
+        metric: z.string().optional().nullable(),
+        color: z.string().optional().nullable(),
+        type: z.lazy(() => CounterTypeSchema).optional(),
+        inviteCode: z.string().optional().nullable(),
+        createdAt: z.coerce.date().optional(),
+        updatedAt: z.coerce.date().optional(),
+        owner: z.lazy(() => UserCreateNestedOneWithoutCountersInputSchema),
+        shares: z.lazy(() => CounterShareCreateNestedManyWithoutCounterInputSchema).optional(),
+        activity: z.lazy(() => CounterActivityCreateNestedManyWithoutCounterInputSchema).optional(),
+    });
+
+export const CounterUncheckedCreateWithoutChangesInputSchema: z.ZodType<Prisma.CounterUncheckedCreateWithoutChangesInput> =
+    z.strictObject({
+        id: z.uuid().optional(),
+        title: z.string(),
+        count: z
+            .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+            .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
+            .optional(),
+        increment: z
+            .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+            .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' })
+            .optional(),
+        metric: z.string().optional().nullable(),
+        color: z.string().optional().nullable(),
+        type: z.lazy(() => CounterTypeSchema).optional(),
+        inviteCode: z.string().optional().nullable(),
+        userId: z.string(),
+        createdAt: z.coerce.date().optional(),
+        updatedAt: z.coerce.date().optional(),
+        shares: z.lazy(() => CounterShareUncheckedCreateNestedManyWithoutCounterInputSchema).optional(),
+        activity: z.lazy(() => CounterActivityUncheckedCreateNestedManyWithoutCounterInputSchema).optional(),
+    });
+
+export const CounterCreateOrConnectWithoutChangesInputSchema: z.ZodType<Prisma.CounterCreateOrConnectWithoutChangesInput> =
+    z.strictObject({
+        where: z.lazy(() => CounterWhereUniqueInputSchema),
+        create: z.union([
+            z.lazy(() => CounterCreateWithoutChangesInputSchema),
+            z.lazy(() => CounterUncheckedCreateWithoutChangesInputSchema),
+        ]),
+    });
+
+export const UserCreateWithoutCounterChangesInputSchema: z.ZodType<Prisma.UserCreateWithoutCounterChangesInput> =
+    z.strictObject({
+        id: z.uuid().optional(),
+        email: z.string(),
+        username: z.string().optional().nullable(),
+        usernameKey: z.string().optional().nullable(),
+        password: z.string().optional().nullable(),
+        googleSubject: z.string().optional().nullable(),
+        appleSubject: z.string().optional().nullable(),
+        appleRefreshToken: z.string().optional().nullable(),
+        appleCredentialUpdatedAt: z.coerce.date().optional().nullable(),
+        tier: z.lazy(() => UserTierSchema).optional(),
+        emailVerifiedAt: z.coerce.date().optional().nullable(),
+        sessionVersion: z.number().int().optional(),
+        premiumExpiresAt: z.coerce.date().optional().nullable(),
+        billingCheckedAt: z.coerce.date().optional().nullable(),
+        billingSandbox: z.boolean().optional(),
+        createdAt: z.coerce.date().optional(),
+        updatedAt: z.coerce.date().optional(),
+        counters: z.lazy(() => CounterCreateNestedManyWithoutOwnerInputSchema).optional(),
+        sharedCounters: z.lazy(() => CounterShareCreateNestedManyWithoutUserInputSchema).optional(),
+        refreshTokens: z.lazy(() => RefreshTokenCreateNestedManyWithoutUserInputSchema).optional(),
+        emailOtps: z.lazy(() => EmailOtpCreateNestedManyWithoutUserInputSchema).optional(),
+        counterActivity: z.lazy(() => CounterActivityCreateNestedManyWithoutUserInputSchema).optional(),
+    });
+
+export const UserUncheckedCreateWithoutCounterChangesInputSchema: z.ZodType<Prisma.UserUncheckedCreateWithoutCounterChangesInput> =
+    z.strictObject({
+        id: z.uuid().optional(),
+        email: z.string(),
+        username: z.string().optional().nullable(),
+        usernameKey: z.string().optional().nullable(),
+        password: z.string().optional().nullable(),
+        googleSubject: z.string().optional().nullable(),
+        appleSubject: z.string().optional().nullable(),
+        appleRefreshToken: z.string().optional().nullable(),
+        appleCredentialUpdatedAt: z.coerce.date().optional().nullable(),
+        tier: z.lazy(() => UserTierSchema).optional(),
+        emailVerifiedAt: z.coerce.date().optional().nullable(),
+        sessionVersion: z.number().int().optional(),
+        premiumExpiresAt: z.coerce.date().optional().nullable(),
+        billingCheckedAt: z.coerce.date().optional().nullable(),
+        billingSandbox: z.boolean().optional(),
+        createdAt: z.coerce.date().optional(),
+        updatedAt: z.coerce.date().optional(),
+        counters: z.lazy(() => CounterUncheckedCreateNestedManyWithoutOwnerInputSchema).optional(),
+        sharedCounters: z.lazy(() => CounterShareUncheckedCreateNestedManyWithoutUserInputSchema).optional(),
+        refreshTokens: z.lazy(() => RefreshTokenUncheckedCreateNestedManyWithoutUserInputSchema).optional(),
+        emailOtps: z.lazy(() => EmailOtpUncheckedCreateNestedManyWithoutUserInputSchema).optional(),
+        counterActivity: z.lazy(() => CounterActivityUncheckedCreateNestedManyWithoutUserInputSchema).optional(),
+    });
+
+export const UserCreateOrConnectWithoutCounterChangesInputSchema: z.ZodType<Prisma.UserCreateOrConnectWithoutCounterChangesInput> =
+    z.strictObject({
+        where: z.lazy(() => UserWhereUniqueInputSchema),
+        create: z.union([
+            z.lazy(() => UserCreateWithoutCounterChangesInputSchema),
+            z.lazy(() => UserUncheckedCreateWithoutCounterChangesInputSchema),
+        ]),
+    });
+
+export const CounterUpsertWithoutChangesInputSchema: z.ZodType<Prisma.CounterUpsertWithoutChangesInput> =
+    z.strictObject({
+        update: z.union([
+            z.lazy(() => CounterUpdateWithoutChangesInputSchema),
+            z.lazy(() => CounterUncheckedUpdateWithoutChangesInputSchema),
+        ]),
+        create: z.union([
+            z.lazy(() => CounterCreateWithoutChangesInputSchema),
+            z.lazy(() => CounterUncheckedCreateWithoutChangesInputSchema),
+        ]),
+        where: z.lazy(() => CounterWhereInputSchema).optional(),
+    });
+
+export const CounterUpdateToOneWithWhereWithoutChangesInputSchema: z.ZodType<Prisma.CounterUpdateToOneWithWhereWithoutChangesInput> =
+    z.strictObject({
+        where: z.lazy(() => CounterWhereInputSchema).optional(),
+        data: z.union([
+            z.lazy(() => CounterUpdateWithoutChangesInputSchema),
+            z.lazy(() => CounterUncheckedUpdateWithoutChangesInputSchema),
+        ]),
+    });
+
+export const CounterUpdateWithoutChangesInputSchema: z.ZodType<Prisma.CounterUpdateWithoutChangesInput> =
+    z.strictObject({
+        id: z.union([z.uuid(), z.lazy(() => StringFieldUpdateOperationsInputSchema)]).optional(),
+        title: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputSchema)]).optional(),
+        count: z
+            .union([
+                z
+                    .union([
+                        z.number(),
+                        z.string(),
+                        z.instanceof(Decimal),
+                        z.instanceof(Prisma.Decimal),
+                        DecimalJsLikeSchema,
+                    ])
+                    .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+                z.lazy(() => DecimalFieldUpdateOperationsInputSchema),
+            ])
+            .optional(),
+        increment: z
+            .union([
+                z
+                    .union([
+                        z.number(),
+                        z.string(),
+                        z.instanceof(Decimal),
+                        z.instanceof(Prisma.Decimal),
+                        DecimalJsLikeSchema,
+                    ])
+                    .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+                z.lazy(() => DecimalFieldUpdateOperationsInputSchema),
+            ])
+            .optional(),
+        metric: z
+            .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
+            .optional()
+            .nullable(),
+        color: z
+            .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
+            .optional()
+            .nullable(),
+        type: z
+            .union([z.lazy(() => CounterTypeSchema), z.lazy(() => EnumCounterTypeFieldUpdateOperationsInputSchema)])
+            .optional(),
+        inviteCode: z
+            .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
+            .optional()
+            .nullable(),
+        createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputSchema)]).optional(),
+        updatedAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputSchema)]).optional(),
+        owner: z.lazy(() => UserUpdateOneRequiredWithoutCountersNestedInputSchema).optional(),
+        shares: z.lazy(() => CounterShareUpdateManyWithoutCounterNestedInputSchema).optional(),
+        activity: z.lazy(() => CounterActivityUpdateManyWithoutCounterNestedInputSchema).optional(),
+    });
+
+export const CounterUncheckedUpdateWithoutChangesInputSchema: z.ZodType<Prisma.CounterUncheckedUpdateWithoutChangesInput> =
+    z.strictObject({
+        id: z.union([z.uuid(), z.lazy(() => StringFieldUpdateOperationsInputSchema)]).optional(),
+        title: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputSchema)]).optional(),
+        count: z
+            .union([
+                z
+                    .union([
+                        z.number(),
+                        z.string(),
+                        z.instanceof(Decimal),
+                        z.instanceof(Prisma.Decimal),
+                        DecimalJsLikeSchema,
+                    ])
+                    .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+                z.lazy(() => DecimalFieldUpdateOperationsInputSchema),
+            ])
+            .optional(),
+        increment: z
+            .union([
+                z
+                    .union([
+                        z.number(),
+                        z.string(),
+                        z.instanceof(Decimal),
+                        z.instanceof(Prisma.Decimal),
+                        DecimalJsLikeSchema,
+                    ])
+                    .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+                z.lazy(() => DecimalFieldUpdateOperationsInputSchema),
+            ])
+            .optional(),
+        metric: z
+            .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
+            .optional()
+            .nullable(),
+        color: z
+            .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
+            .optional()
+            .nullable(),
+        type: z
+            .union([z.lazy(() => CounterTypeSchema), z.lazy(() => EnumCounterTypeFieldUpdateOperationsInputSchema)])
+            .optional(),
+        inviteCode: z
+            .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
+            .optional()
+            .nullable(),
+        userId: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputSchema)]).optional(),
+        createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputSchema)]).optional(),
+        updatedAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputSchema)]).optional(),
+        shares: z.lazy(() => CounterShareUncheckedUpdateManyWithoutCounterNestedInputSchema).optional(),
+        activity: z.lazy(() => CounterActivityUncheckedUpdateManyWithoutCounterNestedInputSchema).optional(),
+    });
+
+export const UserUpsertWithoutCounterChangesInputSchema: z.ZodType<Prisma.UserUpsertWithoutCounterChangesInput> =
+    z.strictObject({
+        update: z.union([
+            z.lazy(() => UserUpdateWithoutCounterChangesInputSchema),
+            z.lazy(() => UserUncheckedUpdateWithoutCounterChangesInputSchema),
+        ]),
+        create: z.union([
+            z.lazy(() => UserCreateWithoutCounterChangesInputSchema),
+            z.lazy(() => UserUncheckedCreateWithoutCounterChangesInputSchema),
+        ]),
+        where: z.lazy(() => UserWhereInputSchema).optional(),
+    });
+
+export const UserUpdateToOneWithWhereWithoutCounterChangesInputSchema: z.ZodType<Prisma.UserUpdateToOneWithWhereWithoutCounterChangesInput> =
+    z.strictObject({
+        where: z.lazy(() => UserWhereInputSchema).optional(),
+        data: z.union([
+            z.lazy(() => UserUpdateWithoutCounterChangesInputSchema),
+            z.lazy(() => UserUncheckedUpdateWithoutCounterChangesInputSchema),
+        ]),
+    });
+
+export const UserUpdateWithoutCounterChangesInputSchema: z.ZodType<Prisma.UserUpdateWithoutCounterChangesInput> =
+    z.strictObject({
+        id: z.union([z.uuid(), z.lazy(() => StringFieldUpdateOperationsInputSchema)]).optional(),
+        email: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputSchema)]).optional(),
+        username: z
+            .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
+            .optional()
+            .nullable(),
+        usernameKey: z
+            .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
+            .optional()
+            .nullable(),
+        password: z
+            .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
+            .optional()
+            .nullable(),
+        googleSubject: z
+            .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
+            .optional()
+            .nullable(),
+        appleSubject: z
+            .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
+            .optional()
+            .nullable(),
+        appleRefreshToken: z
+            .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
+            .optional()
+            .nullable(),
+        appleCredentialUpdatedAt: z
+            .union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputSchema)])
+            .optional()
+            .nullable(),
+        tier: z
+            .union([z.lazy(() => UserTierSchema), z.lazy(() => EnumUserTierFieldUpdateOperationsInputSchema)])
+            .optional(),
+        emailVerifiedAt: z
+            .union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputSchema)])
+            .optional()
+            .nullable(),
+        sessionVersion: z.union([z.number().int(), z.lazy(() => IntFieldUpdateOperationsInputSchema)]).optional(),
+        premiumExpiresAt: z
+            .union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputSchema)])
+            .optional()
+            .nullable(),
+        billingCheckedAt: z
+            .union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputSchema)])
+            .optional()
+            .nullable(),
+        billingSandbox: z.union([z.boolean(), z.lazy(() => BoolFieldUpdateOperationsInputSchema)]).optional(),
+        createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputSchema)]).optional(),
+        updatedAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputSchema)]).optional(),
+        counters: z.lazy(() => CounterUpdateManyWithoutOwnerNestedInputSchema).optional(),
+        sharedCounters: z.lazy(() => CounterShareUpdateManyWithoutUserNestedInputSchema).optional(),
+        refreshTokens: z.lazy(() => RefreshTokenUpdateManyWithoutUserNestedInputSchema).optional(),
+        emailOtps: z.lazy(() => EmailOtpUpdateManyWithoutUserNestedInputSchema).optional(),
+        counterActivity: z.lazy(() => CounterActivityUpdateManyWithoutUserNestedInputSchema).optional(),
+    });
+
+export const UserUncheckedUpdateWithoutCounterChangesInputSchema: z.ZodType<Prisma.UserUncheckedUpdateWithoutCounterChangesInput> =
+    z.strictObject({
+        id: z.union([z.uuid(), z.lazy(() => StringFieldUpdateOperationsInputSchema)]).optional(),
+        email: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputSchema)]).optional(),
+        username: z
+            .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
+            .optional()
+            .nullable(),
+        usernameKey: z
+            .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
+            .optional()
+            .nullable(),
+        password: z
+            .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
+            .optional()
+            .nullable(),
+        googleSubject: z
+            .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
+            .optional()
+            .nullable(),
+        appleSubject: z
+            .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
+            .optional()
+            .nullable(),
+        appleRefreshToken: z
+            .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
+            .optional()
+            .nullable(),
+        appleCredentialUpdatedAt: z
+            .union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputSchema)])
+            .optional()
+            .nullable(),
+        tier: z
+            .union([z.lazy(() => UserTierSchema), z.lazy(() => EnumUserTierFieldUpdateOperationsInputSchema)])
+            .optional(),
+        emailVerifiedAt: z
+            .union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputSchema)])
+            .optional()
+            .nullable(),
+        sessionVersion: z.union([z.number().int(), z.lazy(() => IntFieldUpdateOperationsInputSchema)]).optional(),
+        premiumExpiresAt: z
+            .union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputSchema)])
+            .optional()
+            .nullable(),
+        billingCheckedAt: z
+            .union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputSchema)])
+            .optional()
+            .nullable(),
+        billingSandbox: z.union([z.boolean(), z.lazy(() => BoolFieldUpdateOperationsInputSchema)]).optional(),
+        createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputSchema)]).optional(),
+        updatedAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputSchema)]).optional(),
+        counters: z.lazy(() => CounterUncheckedUpdateManyWithoutOwnerNestedInputSchema).optional(),
+        sharedCounters: z.lazy(() => CounterShareUncheckedUpdateManyWithoutUserNestedInputSchema).optional(),
+        refreshTokens: z.lazy(() => RefreshTokenUncheckedUpdateManyWithoutUserNestedInputSchema).optional(),
+        emailOtps: z.lazy(() => EmailOtpUncheckedUpdateManyWithoutUserNestedInputSchema).optional(),
+        counterActivity: z.lazy(() => CounterActivityUncheckedUpdateManyWithoutUserNestedInputSchema).optional(),
+    });
+
 export const CounterCreateWithoutActivityInputSchema: z.ZodType<Prisma.CounterCreateWithoutActivityInput> =
     z.strictObject({
         id: z.uuid().optional(),
@@ -6581,6 +8053,7 @@ export const CounterCreateWithoutActivityInputSchema: z.ZodType<Prisma.CounterCr
         updatedAt: z.coerce.date().optional(),
         owner: z.lazy(() => UserCreateNestedOneWithoutCountersInputSchema),
         shares: z.lazy(() => CounterShareCreateNestedManyWithoutCounterInputSchema).optional(),
+        changes: z.lazy(() => CounterChangeCreateNestedManyWithoutCounterInputSchema).optional(),
     });
 
 export const CounterUncheckedCreateWithoutActivityInputSchema: z.ZodType<Prisma.CounterUncheckedCreateWithoutActivityInput> =
@@ -6603,6 +8076,7 @@ export const CounterUncheckedCreateWithoutActivityInputSchema: z.ZodType<Prisma.
         createdAt: z.coerce.date().optional(),
         updatedAt: z.coerce.date().optional(),
         shares: z.lazy(() => CounterShareUncheckedCreateNestedManyWithoutCounterInputSchema).optional(),
+        changes: z.lazy(() => CounterChangeUncheckedCreateNestedManyWithoutCounterInputSchema).optional(),
     });
 
 export const CounterCreateOrConnectWithoutActivityInputSchema: z.ZodType<Prisma.CounterCreateOrConnectWithoutActivityInput> =
@@ -6637,6 +8111,7 @@ export const UserCreateWithoutCounterActivityInputSchema: z.ZodType<Prisma.UserC
         sharedCounters: z.lazy(() => CounterShareCreateNestedManyWithoutUserInputSchema).optional(),
         refreshTokens: z.lazy(() => RefreshTokenCreateNestedManyWithoutUserInputSchema).optional(),
         emailOtps: z.lazy(() => EmailOtpCreateNestedManyWithoutUserInputSchema).optional(),
+        counterChanges: z.lazy(() => CounterChangeCreateNestedManyWithoutUserInputSchema).optional(),
     });
 
 export const UserUncheckedCreateWithoutCounterActivityInputSchema: z.ZodType<Prisma.UserUncheckedCreateWithoutCounterActivityInput> =
@@ -6662,6 +8137,7 @@ export const UserUncheckedCreateWithoutCounterActivityInputSchema: z.ZodType<Pri
         sharedCounters: z.lazy(() => CounterShareUncheckedCreateNestedManyWithoutUserInputSchema).optional(),
         refreshTokens: z.lazy(() => RefreshTokenUncheckedCreateNestedManyWithoutUserInputSchema).optional(),
         emailOtps: z.lazy(() => EmailOtpUncheckedCreateNestedManyWithoutUserInputSchema).optional(),
+        counterChanges: z.lazy(() => CounterChangeUncheckedCreateNestedManyWithoutUserInputSchema).optional(),
     });
 
 export const UserCreateOrConnectWithoutCounterActivityInputSchema: z.ZodType<Prisma.UserCreateOrConnectWithoutCounterActivityInput> =
@@ -6746,6 +8222,7 @@ export const CounterUpdateWithoutActivityInputSchema: z.ZodType<Prisma.CounterUp
         updatedAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputSchema)]).optional(),
         owner: z.lazy(() => UserUpdateOneRequiredWithoutCountersNestedInputSchema).optional(),
         shares: z.lazy(() => CounterShareUpdateManyWithoutCounterNestedInputSchema).optional(),
+        changes: z.lazy(() => CounterChangeUpdateManyWithoutCounterNestedInputSchema).optional(),
     });
 
 export const CounterUncheckedUpdateWithoutActivityInputSchema: z.ZodType<Prisma.CounterUncheckedUpdateWithoutActivityInput> =
@@ -6799,6 +8276,7 @@ export const CounterUncheckedUpdateWithoutActivityInputSchema: z.ZodType<Prisma.
         createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputSchema)]).optional(),
         updatedAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputSchema)]).optional(),
         shares: z.lazy(() => CounterShareUncheckedUpdateManyWithoutCounterNestedInputSchema).optional(),
+        changes: z.lazy(() => CounterChangeUncheckedUpdateManyWithoutCounterNestedInputSchema).optional(),
     });
 
 export const UserUpsertWithoutCounterActivityInputSchema: z.ZodType<Prisma.UserUpsertWithoutCounterActivityInput> =
@@ -6878,6 +8356,7 @@ export const UserUpdateWithoutCounterActivityInputSchema: z.ZodType<Prisma.UserU
         sharedCounters: z.lazy(() => CounterShareUpdateManyWithoutUserNestedInputSchema).optional(),
         refreshTokens: z.lazy(() => RefreshTokenUpdateManyWithoutUserNestedInputSchema).optional(),
         emailOtps: z.lazy(() => EmailOtpUpdateManyWithoutUserNestedInputSchema).optional(),
+        counterChanges: z.lazy(() => CounterChangeUpdateManyWithoutUserNestedInputSchema).optional(),
     });
 
 export const UserUncheckedUpdateWithoutCounterActivityInputSchema: z.ZodType<Prisma.UserUncheckedUpdateWithoutCounterActivityInput> =
@@ -6935,6 +8414,7 @@ export const UserUncheckedUpdateWithoutCounterActivityInputSchema: z.ZodType<Pri
         sharedCounters: z.lazy(() => CounterShareUncheckedUpdateManyWithoutUserNestedInputSchema).optional(),
         refreshTokens: z.lazy(() => RefreshTokenUncheckedUpdateManyWithoutUserNestedInputSchema).optional(),
         emailOtps: z.lazy(() => EmailOtpUncheckedUpdateManyWithoutUserNestedInputSchema).optional(),
+        counterChanges: z.lazy(() => CounterChangeUncheckedUpdateManyWithoutUserNestedInputSchema).optional(),
     });
 
 export const CounterCreateWithoutSharesInputSchema: z.ZodType<Prisma.CounterCreateWithoutSharesInput> = z.strictObject({
@@ -6956,6 +8436,7 @@ export const CounterCreateWithoutSharesInputSchema: z.ZodType<Prisma.CounterCrea
     updatedAt: z.coerce.date().optional(),
     owner: z.lazy(() => UserCreateNestedOneWithoutCountersInputSchema),
     activity: z.lazy(() => CounterActivityCreateNestedManyWithoutCounterInputSchema).optional(),
+    changes: z.lazy(() => CounterChangeCreateNestedManyWithoutCounterInputSchema).optional(),
 });
 
 export const CounterUncheckedCreateWithoutSharesInputSchema: z.ZodType<Prisma.CounterUncheckedCreateWithoutSharesInput> =
@@ -6978,6 +8459,7 @@ export const CounterUncheckedCreateWithoutSharesInputSchema: z.ZodType<Prisma.Co
         createdAt: z.coerce.date().optional(),
         updatedAt: z.coerce.date().optional(),
         activity: z.lazy(() => CounterActivityUncheckedCreateNestedManyWithoutCounterInputSchema).optional(),
+        changes: z.lazy(() => CounterChangeUncheckedCreateNestedManyWithoutCounterInputSchema).optional(),
     });
 
 export const CounterCreateOrConnectWithoutSharesInputSchema: z.ZodType<Prisma.CounterCreateOrConnectWithoutSharesInput> =
@@ -7012,6 +8494,7 @@ export const UserCreateWithoutSharedCountersInputSchema: z.ZodType<Prisma.UserCr
         refreshTokens: z.lazy(() => RefreshTokenCreateNestedManyWithoutUserInputSchema).optional(),
         emailOtps: z.lazy(() => EmailOtpCreateNestedManyWithoutUserInputSchema).optional(),
         counterActivity: z.lazy(() => CounterActivityCreateNestedManyWithoutUserInputSchema).optional(),
+        counterChanges: z.lazy(() => CounterChangeCreateNestedManyWithoutUserInputSchema).optional(),
     });
 
 export const UserUncheckedCreateWithoutSharedCountersInputSchema: z.ZodType<Prisma.UserUncheckedCreateWithoutSharedCountersInput> =
@@ -7037,6 +8520,7 @@ export const UserUncheckedCreateWithoutSharedCountersInputSchema: z.ZodType<Pris
         refreshTokens: z.lazy(() => RefreshTokenUncheckedCreateNestedManyWithoutUserInputSchema).optional(),
         emailOtps: z.lazy(() => EmailOtpUncheckedCreateNestedManyWithoutUserInputSchema).optional(),
         counterActivity: z.lazy(() => CounterActivityUncheckedCreateNestedManyWithoutUserInputSchema).optional(),
+        counterChanges: z.lazy(() => CounterChangeUncheckedCreateNestedManyWithoutUserInputSchema).optional(),
     });
 
 export const UserCreateOrConnectWithoutSharedCountersInputSchema: z.ZodType<Prisma.UserCreateOrConnectWithoutSharedCountersInput> =
@@ -7119,6 +8603,7 @@ export const CounterUpdateWithoutSharesInputSchema: z.ZodType<Prisma.CounterUpda
     updatedAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputSchema)]).optional(),
     owner: z.lazy(() => UserUpdateOneRequiredWithoutCountersNestedInputSchema).optional(),
     activity: z.lazy(() => CounterActivityUpdateManyWithoutCounterNestedInputSchema).optional(),
+    changes: z.lazy(() => CounterChangeUpdateManyWithoutCounterNestedInputSchema).optional(),
 });
 
 export const CounterUncheckedUpdateWithoutSharesInputSchema: z.ZodType<Prisma.CounterUncheckedUpdateWithoutSharesInput> =
@@ -7172,6 +8657,7 @@ export const CounterUncheckedUpdateWithoutSharesInputSchema: z.ZodType<Prisma.Co
         createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputSchema)]).optional(),
         updatedAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputSchema)]).optional(),
         activity: z.lazy(() => CounterActivityUncheckedUpdateManyWithoutCounterNestedInputSchema).optional(),
+        changes: z.lazy(() => CounterChangeUncheckedUpdateManyWithoutCounterNestedInputSchema).optional(),
     });
 
 export const UserUpsertWithoutSharedCountersInputSchema: z.ZodType<Prisma.UserUpsertWithoutSharedCountersInput> =
@@ -7251,6 +8737,7 @@ export const UserUpdateWithoutSharedCountersInputSchema: z.ZodType<Prisma.UserUp
         refreshTokens: z.lazy(() => RefreshTokenUpdateManyWithoutUserNestedInputSchema).optional(),
         emailOtps: z.lazy(() => EmailOtpUpdateManyWithoutUserNestedInputSchema).optional(),
         counterActivity: z.lazy(() => CounterActivityUpdateManyWithoutUserNestedInputSchema).optional(),
+        counterChanges: z.lazy(() => CounterChangeUpdateManyWithoutUserNestedInputSchema).optional(),
     });
 
 export const UserUncheckedUpdateWithoutSharedCountersInputSchema: z.ZodType<Prisma.UserUncheckedUpdateWithoutSharedCountersInput> =
@@ -7308,6 +8795,7 @@ export const UserUncheckedUpdateWithoutSharedCountersInputSchema: z.ZodType<Pris
         refreshTokens: z.lazy(() => RefreshTokenUncheckedUpdateManyWithoutUserNestedInputSchema).optional(),
         emailOtps: z.lazy(() => EmailOtpUncheckedUpdateManyWithoutUserNestedInputSchema).optional(),
         counterActivity: z.lazy(() => CounterActivityUncheckedUpdateManyWithoutUserNestedInputSchema).optional(),
+        counterChanges: z.lazy(() => CounterChangeUncheckedUpdateManyWithoutUserNestedInputSchema).optional(),
     });
 
 export const UserCreateWithoutRefreshTokensInputSchema: z.ZodType<Prisma.UserCreateWithoutRefreshTokensInput> =
@@ -7333,6 +8821,7 @@ export const UserCreateWithoutRefreshTokensInputSchema: z.ZodType<Prisma.UserCre
         sharedCounters: z.lazy(() => CounterShareCreateNestedManyWithoutUserInputSchema).optional(),
         emailOtps: z.lazy(() => EmailOtpCreateNestedManyWithoutUserInputSchema).optional(),
         counterActivity: z.lazy(() => CounterActivityCreateNestedManyWithoutUserInputSchema).optional(),
+        counterChanges: z.lazy(() => CounterChangeCreateNestedManyWithoutUserInputSchema).optional(),
     });
 
 export const UserUncheckedCreateWithoutRefreshTokensInputSchema: z.ZodType<Prisma.UserUncheckedCreateWithoutRefreshTokensInput> =
@@ -7358,6 +8847,7 @@ export const UserUncheckedCreateWithoutRefreshTokensInputSchema: z.ZodType<Prism
         sharedCounters: z.lazy(() => CounterShareUncheckedCreateNestedManyWithoutUserInputSchema).optional(),
         emailOtps: z.lazy(() => EmailOtpUncheckedCreateNestedManyWithoutUserInputSchema).optional(),
         counterActivity: z.lazy(() => CounterActivityUncheckedCreateNestedManyWithoutUserInputSchema).optional(),
+        counterChanges: z.lazy(() => CounterChangeUncheckedCreateNestedManyWithoutUserInputSchema).optional(),
     });
 
 export const UserCreateOrConnectWithoutRefreshTokensInputSchema: z.ZodType<Prisma.UserCreateOrConnectWithoutRefreshTokensInput> =
@@ -7446,6 +8936,7 @@ export const UserUpdateWithoutRefreshTokensInputSchema: z.ZodType<Prisma.UserUpd
         sharedCounters: z.lazy(() => CounterShareUpdateManyWithoutUserNestedInputSchema).optional(),
         emailOtps: z.lazy(() => EmailOtpUpdateManyWithoutUserNestedInputSchema).optional(),
         counterActivity: z.lazy(() => CounterActivityUpdateManyWithoutUserNestedInputSchema).optional(),
+        counterChanges: z.lazy(() => CounterChangeUpdateManyWithoutUserNestedInputSchema).optional(),
     });
 
 export const UserUncheckedUpdateWithoutRefreshTokensInputSchema: z.ZodType<Prisma.UserUncheckedUpdateWithoutRefreshTokensInput> =
@@ -7503,6 +8994,7 @@ export const UserUncheckedUpdateWithoutRefreshTokensInputSchema: z.ZodType<Prism
         sharedCounters: z.lazy(() => CounterShareUncheckedUpdateManyWithoutUserNestedInputSchema).optional(),
         emailOtps: z.lazy(() => EmailOtpUncheckedUpdateManyWithoutUserNestedInputSchema).optional(),
         counterActivity: z.lazy(() => CounterActivityUncheckedUpdateManyWithoutUserNestedInputSchema).optional(),
+        counterChanges: z.lazy(() => CounterChangeUncheckedUpdateManyWithoutUserNestedInputSchema).optional(),
     });
 
 export const UserCreateWithoutEmailOtpsInputSchema: z.ZodType<Prisma.UserCreateWithoutEmailOtpsInput> = z.strictObject({
@@ -7527,6 +9019,7 @@ export const UserCreateWithoutEmailOtpsInputSchema: z.ZodType<Prisma.UserCreateW
     sharedCounters: z.lazy(() => CounterShareCreateNestedManyWithoutUserInputSchema).optional(),
     refreshTokens: z.lazy(() => RefreshTokenCreateNestedManyWithoutUserInputSchema).optional(),
     counterActivity: z.lazy(() => CounterActivityCreateNestedManyWithoutUserInputSchema).optional(),
+    counterChanges: z.lazy(() => CounterChangeCreateNestedManyWithoutUserInputSchema).optional(),
 });
 
 export const UserUncheckedCreateWithoutEmailOtpsInputSchema: z.ZodType<Prisma.UserUncheckedCreateWithoutEmailOtpsInput> =
@@ -7552,6 +9045,7 @@ export const UserUncheckedCreateWithoutEmailOtpsInputSchema: z.ZodType<Prisma.Us
         sharedCounters: z.lazy(() => CounterShareUncheckedCreateNestedManyWithoutUserInputSchema).optional(),
         refreshTokens: z.lazy(() => RefreshTokenUncheckedCreateNestedManyWithoutUserInputSchema).optional(),
         counterActivity: z.lazy(() => CounterActivityUncheckedCreateNestedManyWithoutUserInputSchema).optional(),
+        counterChanges: z.lazy(() => CounterChangeUncheckedCreateNestedManyWithoutUserInputSchema).optional(),
     });
 
 export const UserCreateOrConnectWithoutEmailOtpsInputSchema: z.ZodType<Prisma.UserCreateOrConnectWithoutEmailOtpsInput> =
@@ -7638,6 +9132,7 @@ export const UserUpdateWithoutEmailOtpsInputSchema: z.ZodType<Prisma.UserUpdateW
     sharedCounters: z.lazy(() => CounterShareUpdateManyWithoutUserNestedInputSchema).optional(),
     refreshTokens: z.lazy(() => RefreshTokenUpdateManyWithoutUserNestedInputSchema).optional(),
     counterActivity: z.lazy(() => CounterActivityUpdateManyWithoutUserNestedInputSchema).optional(),
+    counterChanges: z.lazy(() => CounterChangeUpdateManyWithoutUserNestedInputSchema).optional(),
 });
 
 export const UserUncheckedUpdateWithoutEmailOtpsInputSchema: z.ZodType<Prisma.UserUncheckedUpdateWithoutEmailOtpsInput> =
@@ -7695,6 +9190,7 @@ export const UserUncheckedUpdateWithoutEmailOtpsInputSchema: z.ZodType<Prisma.Us
         sharedCounters: z.lazy(() => CounterShareUncheckedUpdateManyWithoutUserNestedInputSchema).optional(),
         refreshTokens: z.lazy(() => RefreshTokenUncheckedUpdateManyWithoutUserNestedInputSchema).optional(),
         counterActivity: z.lazy(() => CounterActivityUncheckedUpdateManyWithoutUserNestedInputSchema).optional(),
+        counterChanges: z.lazy(() => CounterChangeUncheckedUpdateManyWithoutUserNestedInputSchema).optional(),
     });
 
 export const CounterCreateWithoutOwnerInputSchema: z.ZodType<Prisma.CounterCreateWithoutOwnerInput> = z.strictObject({
@@ -7716,6 +9212,7 @@ export const CounterCreateWithoutOwnerInputSchema: z.ZodType<Prisma.CounterCreat
     updatedAt: z.coerce.date().optional(),
     shares: z.lazy(() => CounterShareCreateNestedManyWithoutCounterInputSchema).optional(),
     activity: z.lazy(() => CounterActivityCreateNestedManyWithoutCounterInputSchema).optional(),
+    changes: z.lazy(() => CounterChangeCreateNestedManyWithoutCounterInputSchema).optional(),
 });
 
 export const CounterUncheckedCreateWithoutOwnerInputSchema: z.ZodType<Prisma.CounterUncheckedCreateWithoutOwnerInput> =
@@ -7738,6 +9235,7 @@ export const CounterUncheckedCreateWithoutOwnerInputSchema: z.ZodType<Prisma.Cou
         updatedAt: z.coerce.date().optional(),
         shares: z.lazy(() => CounterShareUncheckedCreateNestedManyWithoutCounterInputSchema).optional(),
         activity: z.lazy(() => CounterActivityUncheckedCreateNestedManyWithoutCounterInputSchema).optional(),
+        changes: z.lazy(() => CounterChangeUncheckedCreateNestedManyWithoutCounterInputSchema).optional(),
     });
 
 export const CounterCreateOrConnectWithoutOwnerInputSchema: z.ZodType<Prisma.CounterCreateOrConnectWithoutOwnerInput> =
@@ -7903,6 +9401,44 @@ export const CounterActivityCreateManyUserInputEnvelopeSchema: z.ZodType<Prisma.
         data: z.union([
             z.lazy(() => CounterActivityCreateManyUserInputSchema),
             z.lazy(() => CounterActivityCreateManyUserInputSchema).array(),
+        ]),
+        skipDuplicates: z.boolean().optional(),
+    });
+
+export const CounterChangeCreateWithoutUserInputSchema: z.ZodType<Prisma.CounterChangeCreateWithoutUserInput> =
+    z.strictObject({
+        id: z.bigint().optional(),
+        amount: z
+            .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+            .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+        at: z.coerce.date(),
+        counter: z.lazy(() => CounterCreateNestedOneWithoutChangesInputSchema),
+    });
+
+export const CounterChangeUncheckedCreateWithoutUserInputSchema: z.ZodType<Prisma.CounterChangeUncheckedCreateWithoutUserInput> =
+    z.strictObject({
+        id: z.bigint().optional(),
+        counterId: z.string(),
+        amount: z
+            .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+            .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+        at: z.coerce.date(),
+    });
+
+export const CounterChangeCreateOrConnectWithoutUserInputSchema: z.ZodType<Prisma.CounterChangeCreateOrConnectWithoutUserInput> =
+    z.strictObject({
+        where: z.lazy(() => CounterChangeWhereUniqueInputSchema),
+        create: z.union([
+            z.lazy(() => CounterChangeCreateWithoutUserInputSchema),
+            z.lazy(() => CounterChangeUncheckedCreateWithoutUserInputSchema),
+        ]),
+    });
+
+export const CounterChangeCreateManyUserInputEnvelopeSchema: z.ZodType<Prisma.CounterChangeCreateManyUserInputEnvelope> =
+    z.strictObject({
+        data: z.union([
+            z.lazy(() => CounterChangeCreateManyUserInputSchema),
+            z.lazy(() => CounterChangeCreateManyUserInputSchema).array(),
         ]),
         skipDuplicates: z.boolean().optional(),
     });
@@ -8177,6 +9713,37 @@ export const CounterActivityUpdateManyWithWhereWithoutUserInputSchema: z.ZodType
         ]),
     });
 
+export const CounterChangeUpsertWithWhereUniqueWithoutUserInputSchema: z.ZodType<Prisma.CounterChangeUpsertWithWhereUniqueWithoutUserInput> =
+    z.strictObject({
+        where: z.lazy(() => CounterChangeWhereUniqueInputSchema),
+        update: z.union([
+            z.lazy(() => CounterChangeUpdateWithoutUserInputSchema),
+            z.lazy(() => CounterChangeUncheckedUpdateWithoutUserInputSchema),
+        ]),
+        create: z.union([
+            z.lazy(() => CounterChangeCreateWithoutUserInputSchema),
+            z.lazy(() => CounterChangeUncheckedCreateWithoutUserInputSchema),
+        ]),
+    });
+
+export const CounterChangeUpdateWithWhereUniqueWithoutUserInputSchema: z.ZodType<Prisma.CounterChangeUpdateWithWhereUniqueWithoutUserInput> =
+    z.strictObject({
+        where: z.lazy(() => CounterChangeWhereUniqueInputSchema),
+        data: z.union([
+            z.lazy(() => CounterChangeUpdateWithoutUserInputSchema),
+            z.lazy(() => CounterChangeUncheckedUpdateWithoutUserInputSchema),
+        ]),
+    });
+
+export const CounterChangeUpdateManyWithWhereWithoutUserInputSchema: z.ZodType<Prisma.CounterChangeUpdateManyWithWhereWithoutUserInput> =
+    z.strictObject({
+        where: z.lazy(() => CounterChangeScalarWhereInputSchema),
+        data: z.union([
+            z.lazy(() => CounterChangeUpdateManyMutationInputSchema),
+            z.lazy(() => CounterChangeUncheckedUpdateManyWithoutUserInputSchema),
+        ]),
+    });
+
 export const CounterShareCreateManyCounterInputSchema: z.ZodType<Prisma.CounterShareCreateManyCounterInput> =
     z.strictObject({
         id: z.uuid().optional(),
@@ -8193,6 +9760,16 @@ export const CounterActivityCreateManyCounterInputSchema: z.ZodType<Prisma.Count
             .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
             .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
         at: z.coerce.date().optional(),
+    });
+
+export const CounterChangeCreateManyCounterInputSchema: z.ZodType<Prisma.CounterChangeCreateManyCounterInput> =
+    z.strictObject({
+        id: z.bigint().optional(),
+        userId: z.string().optional().nullable(),
+        amount: z
+            .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+            .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+        at: z.coerce.date(),
     });
 
 export const CounterShareUpdateWithoutCounterInputSchema: z.ZodType<Prisma.CounterShareUpdateWithoutCounterInput> =
@@ -8288,6 +9865,75 @@ export const CounterActivityUncheckedUpdateManyWithoutCounterInputSchema: z.ZodT
         at: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputSchema)]).optional(),
     });
 
+export const CounterChangeUpdateWithoutCounterInputSchema: z.ZodType<Prisma.CounterChangeUpdateWithoutCounterInput> =
+    z.strictObject({
+        id: z.union([z.bigint(), z.lazy(() => BigIntFieldUpdateOperationsInputSchema)]).optional(),
+        amount: z
+            .union([
+                z
+                    .union([
+                        z.number(),
+                        z.string(),
+                        z.instanceof(Decimal),
+                        z.instanceof(Prisma.Decimal),
+                        DecimalJsLikeSchema,
+                    ])
+                    .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+                z.lazy(() => DecimalFieldUpdateOperationsInputSchema),
+            ])
+            .optional(),
+        at: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputSchema)]).optional(),
+        user: z.lazy(() => UserUpdateOneWithoutCounterChangesNestedInputSchema).optional(),
+    });
+
+export const CounterChangeUncheckedUpdateWithoutCounterInputSchema: z.ZodType<Prisma.CounterChangeUncheckedUpdateWithoutCounterInput> =
+    z.strictObject({
+        id: z.union([z.bigint(), z.lazy(() => BigIntFieldUpdateOperationsInputSchema)]).optional(),
+        userId: z
+            .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
+            .optional()
+            .nullable(),
+        amount: z
+            .union([
+                z
+                    .union([
+                        z.number(),
+                        z.string(),
+                        z.instanceof(Decimal),
+                        z.instanceof(Prisma.Decimal),
+                        DecimalJsLikeSchema,
+                    ])
+                    .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+                z.lazy(() => DecimalFieldUpdateOperationsInputSchema),
+            ])
+            .optional(),
+        at: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputSchema)]).optional(),
+    });
+
+export const CounterChangeUncheckedUpdateManyWithoutCounterInputSchema: z.ZodType<Prisma.CounterChangeUncheckedUpdateManyWithoutCounterInput> =
+    z.strictObject({
+        id: z.union([z.bigint(), z.lazy(() => BigIntFieldUpdateOperationsInputSchema)]).optional(),
+        userId: z
+            .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
+            .optional()
+            .nullable(),
+        amount: z
+            .union([
+                z
+                    .union([
+                        z.number(),
+                        z.string(),
+                        z.instanceof(Decimal),
+                        z.instanceof(Prisma.Decimal),
+                        DecimalJsLikeSchema,
+                    ])
+                    .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+                z.lazy(() => DecimalFieldUpdateOperationsInputSchema),
+            ])
+            .optional(),
+        at: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputSchema)]).optional(),
+    });
+
 export const CounterCreateManyOwnerInputSchema: z.ZodType<Prisma.CounterCreateManyOwnerInput> = z.strictObject({
     id: z.uuid().optional(),
     title: z.string(),
@@ -8343,6 +9989,16 @@ export const CounterActivityCreateManyUserInputSchema: z.ZodType<Prisma.CounterA
         at: z.coerce.date().optional(),
     });
 
+export const CounterChangeCreateManyUserInputSchema: z.ZodType<Prisma.CounterChangeCreateManyUserInput> =
+    z.strictObject({
+        id: z.bigint().optional(),
+        counterId: z.string(),
+        amount: z
+            .union([z.number(), z.string(), z.instanceof(Decimal), z.instanceof(Prisma.Decimal), DecimalJsLikeSchema])
+            .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+        at: z.coerce.date(),
+    });
+
 export const CounterUpdateWithoutOwnerInputSchema: z.ZodType<Prisma.CounterUpdateWithoutOwnerInput> = z.strictObject({
     id: z.union([z.uuid(), z.lazy(() => StringFieldUpdateOperationsInputSchema)]).optional(),
     title: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputSchema)]).optional(),
@@ -8393,6 +10049,7 @@ export const CounterUpdateWithoutOwnerInputSchema: z.ZodType<Prisma.CounterUpdat
     updatedAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputSchema)]).optional(),
     shares: z.lazy(() => CounterShareUpdateManyWithoutCounterNestedInputSchema).optional(),
     activity: z.lazy(() => CounterActivityUpdateManyWithoutCounterNestedInputSchema).optional(),
+    changes: z.lazy(() => CounterChangeUpdateManyWithoutCounterNestedInputSchema).optional(),
 });
 
 export const CounterUncheckedUpdateWithoutOwnerInputSchema: z.ZodType<Prisma.CounterUncheckedUpdateWithoutOwnerInput> =
@@ -8446,6 +10103,7 @@ export const CounterUncheckedUpdateWithoutOwnerInputSchema: z.ZodType<Prisma.Cou
         updatedAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputSchema)]).optional(),
         shares: z.lazy(() => CounterShareUncheckedUpdateManyWithoutCounterNestedInputSchema).optional(),
         activity: z.lazy(() => CounterActivityUncheckedUpdateManyWithoutCounterNestedInputSchema).optional(),
+        changes: z.lazy(() => CounterChangeUncheckedUpdateManyWithoutCounterNestedInputSchema).optional(),
     });
 
 export const CounterUncheckedUpdateManyWithoutOwnerInputSchema: z.ZodType<Prisma.CounterUncheckedUpdateManyWithoutOwnerInput> =
@@ -8693,6 +10351,69 @@ export const CounterActivityUncheckedUpdateManyWithoutUserInputSchema: z.ZodType
         at: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputSchema)]).optional(),
     });
 
+export const CounterChangeUpdateWithoutUserInputSchema: z.ZodType<Prisma.CounterChangeUpdateWithoutUserInput> =
+    z.strictObject({
+        id: z.union([z.bigint(), z.lazy(() => BigIntFieldUpdateOperationsInputSchema)]).optional(),
+        amount: z
+            .union([
+                z
+                    .union([
+                        z.number(),
+                        z.string(),
+                        z.instanceof(Decimal),
+                        z.instanceof(Prisma.Decimal),
+                        DecimalJsLikeSchema,
+                    ])
+                    .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+                z.lazy(() => DecimalFieldUpdateOperationsInputSchema),
+            ])
+            .optional(),
+        at: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputSchema)]).optional(),
+        counter: z.lazy(() => CounterUpdateOneRequiredWithoutChangesNestedInputSchema).optional(),
+    });
+
+export const CounterChangeUncheckedUpdateWithoutUserInputSchema: z.ZodType<Prisma.CounterChangeUncheckedUpdateWithoutUserInput> =
+    z.strictObject({
+        id: z.union([z.bigint(), z.lazy(() => BigIntFieldUpdateOperationsInputSchema)]).optional(),
+        counterId: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputSchema)]).optional(),
+        amount: z
+            .union([
+                z
+                    .union([
+                        z.number(),
+                        z.string(),
+                        z.instanceof(Decimal),
+                        z.instanceof(Prisma.Decimal),
+                        DecimalJsLikeSchema,
+                    ])
+                    .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+                z.lazy(() => DecimalFieldUpdateOperationsInputSchema),
+            ])
+            .optional(),
+        at: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputSchema)]).optional(),
+    });
+
+export const CounterChangeUncheckedUpdateManyWithoutUserInputSchema: z.ZodType<Prisma.CounterChangeUncheckedUpdateManyWithoutUserInput> =
+    z.strictObject({
+        id: z.union([z.bigint(), z.lazy(() => BigIntFieldUpdateOperationsInputSchema)]).optional(),
+        counterId: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputSchema)]).optional(),
+        amount: z
+            .union([
+                z
+                    .union([
+                        z.number(),
+                        z.string(),
+                        z.instanceof(Decimal),
+                        z.instanceof(Prisma.Decimal),
+                        DecimalJsLikeSchema,
+                    ])
+                    .refine((v) => isValidDecimalInput(v), { message: 'Must be a Decimal' }),
+                z.lazy(() => DecimalFieldUpdateOperationsInputSchema),
+            ])
+            .optional(),
+        at: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputSchema)]).optional(),
+    });
+
 /////////////////////////////////////////
 // ARGS
 /////////////////////////////////////////
@@ -8780,6 +10501,95 @@ export const CounterFindUniqueOrThrowArgsSchema: z.ZodType<Prisma.CounterFindUni
         select: CounterSelectSchema.optional(),
         include: CounterIncludeSchema.optional(),
         where: CounterWhereUniqueInputSchema,
+    })
+    .strict();
+
+export const CounterChangeFindFirstArgsSchema: z.ZodType<Prisma.CounterChangeFindFirstArgs> = z
+    .object({
+        select: CounterChangeSelectSchema.optional(),
+        include: CounterChangeIncludeSchema.optional(),
+        where: CounterChangeWhereInputSchema.optional(),
+        orderBy: z
+            .union([CounterChangeOrderByWithRelationInputSchema.array(), CounterChangeOrderByWithRelationInputSchema])
+            .optional(),
+        cursor: CounterChangeWhereUniqueInputSchema.optional(),
+        take: z.number().optional(),
+        skip: z.number().optional(),
+        distinct: z.union([CounterChangeScalarFieldEnumSchema, CounterChangeScalarFieldEnumSchema.array()]).optional(),
+    })
+    .strict();
+
+export const CounterChangeFindFirstOrThrowArgsSchema: z.ZodType<Prisma.CounterChangeFindFirstOrThrowArgs> = z
+    .object({
+        select: CounterChangeSelectSchema.optional(),
+        include: CounterChangeIncludeSchema.optional(),
+        where: CounterChangeWhereInputSchema.optional(),
+        orderBy: z
+            .union([CounterChangeOrderByWithRelationInputSchema.array(), CounterChangeOrderByWithRelationInputSchema])
+            .optional(),
+        cursor: CounterChangeWhereUniqueInputSchema.optional(),
+        take: z.number().optional(),
+        skip: z.number().optional(),
+        distinct: z.union([CounterChangeScalarFieldEnumSchema, CounterChangeScalarFieldEnumSchema.array()]).optional(),
+    })
+    .strict();
+
+export const CounterChangeFindManyArgsSchema: z.ZodType<Prisma.CounterChangeFindManyArgs> = z
+    .object({
+        select: CounterChangeSelectSchema.optional(),
+        include: CounterChangeIncludeSchema.optional(),
+        where: CounterChangeWhereInputSchema.optional(),
+        orderBy: z
+            .union([CounterChangeOrderByWithRelationInputSchema.array(), CounterChangeOrderByWithRelationInputSchema])
+            .optional(),
+        cursor: CounterChangeWhereUniqueInputSchema.optional(),
+        take: z.number().optional(),
+        skip: z.number().optional(),
+        distinct: z.union([CounterChangeScalarFieldEnumSchema, CounterChangeScalarFieldEnumSchema.array()]).optional(),
+    })
+    .strict();
+
+export const CounterChangeAggregateArgsSchema: z.ZodType<Prisma.CounterChangeAggregateArgs> = z
+    .object({
+        where: CounterChangeWhereInputSchema.optional(),
+        orderBy: z
+            .union([CounterChangeOrderByWithRelationInputSchema.array(), CounterChangeOrderByWithRelationInputSchema])
+            .optional(),
+        cursor: CounterChangeWhereUniqueInputSchema.optional(),
+        take: z.number().optional(),
+        skip: z.number().optional(),
+    })
+    .strict();
+
+export const CounterChangeGroupByArgsSchema: z.ZodType<Prisma.CounterChangeGroupByArgs> = z
+    .object({
+        where: CounterChangeWhereInputSchema.optional(),
+        orderBy: z
+            .union([
+                CounterChangeOrderByWithAggregationInputSchema.array(),
+                CounterChangeOrderByWithAggregationInputSchema,
+            ])
+            .optional(),
+        by: CounterChangeScalarFieldEnumSchema.array(),
+        having: CounterChangeScalarWhereWithAggregatesInputSchema.optional(),
+        take: z.number().optional(),
+        skip: z.number().optional(),
+    })
+    .strict();
+
+export const CounterChangeFindUniqueArgsSchema: z.ZodType<Prisma.CounterChangeFindUniqueArgs> = z
+    .object({
+        select: CounterChangeSelectSchema.optional(),
+        include: CounterChangeIncludeSchema.optional(),
+        where: CounterChangeWhereUniqueInputSchema,
+    })
+    .strict();
+
+export const CounterChangeFindUniqueOrThrowArgsSchema: z.ZodType<Prisma.CounterChangeFindUniqueOrThrowArgs> = z
+    .object({
+        select: CounterChangeSelectSchema.optional(),
+        include: CounterChangeIncludeSchema.optional(),
+        where: CounterChangeWhereUniqueInputSchema,
     })
     .strict();
 
@@ -9480,6 +11290,78 @@ export const CounterUpdateManyAndReturnArgsSchema: z.ZodType<Prisma.CounterUpdat
 export const CounterDeleteManyArgsSchema: z.ZodType<Prisma.CounterDeleteManyArgs> = z
     .object({
         where: CounterWhereInputSchema.optional(),
+        limit: z.number().optional(),
+    })
+    .strict();
+
+export const CounterChangeCreateArgsSchema: z.ZodType<Prisma.CounterChangeCreateArgs> = z
+    .object({
+        select: CounterChangeSelectSchema.optional(),
+        include: CounterChangeIncludeSchema.optional(),
+        data: z.union([CounterChangeCreateInputSchema, CounterChangeUncheckedCreateInputSchema]),
+    })
+    .strict();
+
+export const CounterChangeUpsertArgsSchema: z.ZodType<Prisma.CounterChangeUpsertArgs> = z
+    .object({
+        select: CounterChangeSelectSchema.optional(),
+        include: CounterChangeIncludeSchema.optional(),
+        where: CounterChangeWhereUniqueInputSchema,
+        create: z.union([CounterChangeCreateInputSchema, CounterChangeUncheckedCreateInputSchema]),
+        update: z.union([CounterChangeUpdateInputSchema, CounterChangeUncheckedUpdateInputSchema]),
+    })
+    .strict();
+
+export const CounterChangeCreateManyArgsSchema: z.ZodType<Prisma.CounterChangeCreateManyArgs> = z
+    .object({
+        data: z.union([CounterChangeCreateManyInputSchema, CounterChangeCreateManyInputSchema.array()]),
+        skipDuplicates: z.boolean().optional(),
+    })
+    .strict();
+
+export const CounterChangeCreateManyAndReturnArgsSchema: z.ZodType<Prisma.CounterChangeCreateManyAndReturnArgs> = z
+    .object({
+        data: z.union([CounterChangeCreateManyInputSchema, CounterChangeCreateManyInputSchema.array()]),
+        skipDuplicates: z.boolean().optional(),
+    })
+    .strict();
+
+export const CounterChangeDeleteArgsSchema: z.ZodType<Prisma.CounterChangeDeleteArgs> = z
+    .object({
+        select: CounterChangeSelectSchema.optional(),
+        include: CounterChangeIncludeSchema.optional(),
+        where: CounterChangeWhereUniqueInputSchema,
+    })
+    .strict();
+
+export const CounterChangeUpdateArgsSchema: z.ZodType<Prisma.CounterChangeUpdateArgs> = z
+    .object({
+        select: CounterChangeSelectSchema.optional(),
+        include: CounterChangeIncludeSchema.optional(),
+        data: z.union([CounterChangeUpdateInputSchema, CounterChangeUncheckedUpdateInputSchema]),
+        where: CounterChangeWhereUniqueInputSchema,
+    })
+    .strict();
+
+export const CounterChangeUpdateManyArgsSchema: z.ZodType<Prisma.CounterChangeUpdateManyArgs> = z
+    .object({
+        data: z.union([CounterChangeUpdateManyMutationInputSchema, CounterChangeUncheckedUpdateManyInputSchema]),
+        where: CounterChangeWhereInputSchema.optional(),
+        limit: z.number().optional(),
+    })
+    .strict();
+
+export const CounterChangeUpdateManyAndReturnArgsSchema: z.ZodType<Prisma.CounterChangeUpdateManyAndReturnArgs> = z
+    .object({
+        data: z.union([CounterChangeUpdateManyMutationInputSchema, CounterChangeUncheckedUpdateManyInputSchema]),
+        where: CounterChangeWhereInputSchema.optional(),
+        limit: z.number().optional(),
+    })
+    .strict();
+
+export const CounterChangeDeleteManyArgsSchema: z.ZodType<Prisma.CounterChangeDeleteManyArgs> = z
+    .object({
+        where: CounterChangeWhereInputSchema.optional(),
         limit: z.number().optional(),
     })
     .strict();

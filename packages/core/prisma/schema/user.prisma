@@ -25,6 +25,7 @@ model User {
     refreshTokens   RefreshToken[]    @relation("RefreshTokens")
     emailOtps       EmailOtp[]        @relation("EmailOtps")
     counterActivity CounterActivity[]
+    counterChanges  CounterChange[]
 
     createdAt DateTime @default(now()) @map("created_at")
     updatedAt DateTime @updatedAt @map("updated_at")

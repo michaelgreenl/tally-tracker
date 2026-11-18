@@ -215,16 +215,24 @@ export const increment = async (
         counterId,
         userId,
         amount,
+        at,
     }: {
         counterId: string;
         userId: string;
         amount: number;
+        at?: Date;
     },
     db: DbClient = prisma,
 ) => {
     const counter = await getByIdOrShare({ counterId, userId }, db);
 
     if (!counter) return null;
+
+    if (amount !== 0) {
+        const now = new Date();
+        // A device clock can be ahead. Never record a change in the future.
+        await db.counterChange.create({ data: { counterId, userId, amount, at: at && at < now ? at : now } });
+    }
 
     // Atomic increment avoids race conditions on concurrent shared counter updates
     return db.counter

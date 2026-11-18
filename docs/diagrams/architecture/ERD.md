@@ -50,6 +50,15 @@ BASIC BASIC
     }
   
 
+  "counter_changes" {
+    BigInt id "PK"
+    String counter_id 
+    String user_id "nullable"
+    Decimal amount 
+    DateTime at 
+    }
+  
+
   "counter_activity" {
     String counter_id 
     String user_id 
@@ -132,6 +141,8 @@ BASIC BASIC
   
     "counters" |o--|| "CounterType" : "enum:type"
     "counters" }o--|| users : "owner"
+    "counter_changes" }o--|| counters : "counter"
+    "counter_changes" }o--|o users : "user"
     "counter_activity" }o--|| counters : "counter"
     "counter_activity" }o--|| users : "user"
     "counter_shares" |o--|| "ShareStatus" : "enum:status"
