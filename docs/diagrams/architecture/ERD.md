@@ -8,6 +8,14 @@ SHARED SHARED
     
 
 
+        ResetInterval {
+            DAILY DAILY
+WEEKLY WEEKLY
+MONTHLY MONTHLY
+        }
+    
+
+
         ShareStatus {
             PENDING PENDING
 ACCEPTED ACCEPTED
@@ -45,6 +53,9 @@ BASIC BASIC
     String color "nullable"
     CounterType type 
     String invite_code "nullable"
+    ResetInterval reset_interval "nullable"
+    String reset_zone "nullable"
+    DateTime period_start "nullable"
     String user_id 
     DateTime created_at 
     DateTime updated_at 
@@ -141,6 +152,7 @@ BASIC BASIC
     }
   
     "counters" |o--|| "CounterType" : "enum:type"
+    "counters" |o--|o "ResetInterval" : "enum:reset_interval"
     "counters" }o--|| users : "owner"
     "counter_changes" }o--|| counters : "counter"
     "counter_changes" }o--|o users : "user"

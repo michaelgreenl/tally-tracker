@@ -1,5 +1,5 @@
 import { HexColor } from './index';
-import { ShareStatusType } from './generated/index.ts';
+import { ResetIntervalType, ShareStatusType } from './generated/index.ts';
 
 export interface AccessTokenPayload {
     id: string;
@@ -65,6 +65,8 @@ export interface CreateCounterRequest {
     metric?: string | null;
     increment?: number;
     goal?: number | null;
+    resetInterval?: ResetIntervalType | null;
+    resetZone?: string | null;
 }
 
 export interface UpdateCounterRequest {
@@ -73,6 +75,9 @@ export interface UpdateCounterRequest {
     metric?: string | null;
     increment?: number;
     goal?: number | null;
+    // Send both reset fields together. The zone is an IANA name, for example America/Chicago.
+    resetInterval?: ResetIntervalType | null;
+    resetZone?: string | null;
 }
 
 export interface IncrementCounterRequest {

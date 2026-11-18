@@ -1,4 +1,4 @@
-import { User, Counter, CounterShare } from './generated';
+import { User, Counter, CounterShare, ResetIntervalType } from './generated';
 import { HexColor } from './index';
 
 export type ClientUser = Omit<
@@ -20,12 +20,19 @@ export type ClientUser = Omit<
     emailVerified: boolean;
 };
 
-export type ClientCounter = Omit<Counter, 'createdAt' | 'updatedAt' | 'color' | 'count' | 'increment' | 'goal'> & {
+export type ClientCounter = Omit<
+    Counter,
+    'createdAt' | 'updatedAt' | 'color' | 'count' | 'increment' | 'goal' | 'resetInterval' | 'resetZone' | 'periodStart'
+> & {
     count: number;
     increment: number;
     color: HexColor | null;
-    // Counters saved on a device before this setting existed have no value.
+    // Counters saved on a device before these settings existed have no values.
     goal?: number | null;
+    resetInterval?: ResetIntervalType | null;
+    resetZone?: string | null;
+    // ISO time. The start of the period that count belongs to.
+    periodStart?: string | null;
     shares?: CounterShare[];
 };
 
