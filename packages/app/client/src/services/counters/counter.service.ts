@@ -78,6 +78,10 @@ export const CounterService = {
                     metric: counter.metric,
                     increment: counter.increment,
                     ...(counter.goal != null && { goal: counter.goal }),
+                    ...(counter.resetInterval && {
+                        resetInterval: counter.resetInterval,
+                        resetZone: counter.resetZone,
+                    }),
                 },
             },
             scope,

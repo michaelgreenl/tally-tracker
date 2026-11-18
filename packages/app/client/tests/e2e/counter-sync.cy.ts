@@ -62,6 +62,22 @@ describe('Counter sync recovery', () => {
         });
     });
 
+    it('saves a reset with the time zone of this device and keeps the current count', () => {
+        cy.request('POST', '/counters', { title: 'Water', count: 2 }).then(({ body }) => {
+            const counter: ClientCounter = body.data.counter;
+            cy.get(`[data-testid="counter-${counter.id}-menu"]`).click();
+            cy.get(`[data-testid="counter-${counter.id}-edit"]`).click();
+            cy.get('[data-testid="counter-reset-DAILY"]').check();
+            cy.get('[data-testid="counter-form-submit"]').click();
+            waitForSyncQueue();
+            cy.request('GET', '/counters').its('body.data.counters.0').should('include', {
+                count: 2,
+                resetInterval: 'DAILY',
+                resetZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+            });
+        });
+    });
+
     it('resets the latest count and keeps zero after syncing and clearing the local cache', () => {
         cy.request('POST', '/counters', { title: 'Water', increment: 0.5, count: 2 }).then(({ body }) => {
             const counter: ClientCounter = body.data.counter;

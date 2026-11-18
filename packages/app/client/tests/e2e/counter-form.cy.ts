@@ -251,6 +251,37 @@ describe('Counter sheet', () => {
         cy.get('[data-testid$="-progress"]').should('not.exist');
     });
 
+    it('resets a count when its period ends, and keeps the count when the reset is removed', () => {
+        cy.viewport(390, 844);
+        cy.get('[data-testid="add-counter-button"]').click();
+        cy.get('[data-testid="counter-title"]').type('Water');
+        cy.get('[data-testid="counter-reset-DAILY"]').check();
+        cy.get('[data-testid="counter-form-submit"]').click();
+        cy.get('[data-testid="home-counter-form"]').should('not.exist');
+        cy.get('[data-testid$="-increase"]').click().click();
+        cy.get('[data-testid$="-progress"]').should('exist');
+
+        // Move the saved period back one day. This has the same effect as midnight.
+        cy.window().then((win) => {
+            const state = JSON.parse(win.localStorage.getItem('app_counters')!);
+            const start = Date.parse(state.counters[0].periodStart);
+            state.counters[0].periodStart = new Date(start - 86_400_000).toISOString();
+            win.localStorage.setItem('app_counters', JSON.stringify(state));
+        });
+        cy.reload();
+        cy.get('[data-testid$="-count"]').should('have.text', '0');
+        cy.get('[data-testid$="-increase"]').click();
+
+        cy.get('[data-testid$="-menu"]').click();
+        cy.get('[data-testid$="-edit"]').click();
+        cy.get('[data-testid="counter-reset-DAILY"]').should('be.checked');
+        cy.get('[data-testid="counter-reset-NEVER"]').check();
+        cy.get('[data-testid="counter-form-submit"]').click();
+        cy.reload();
+        cy.get('[data-testid$="-count"]').should('have.text', '1');
+        cy.get('[data-testid$="-progress"]').should('not.exist');
+    });
+
     it('preserves a saved color when editing a counter', () => {
         const counter = {
             id: crypto.randomUUID(),

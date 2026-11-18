@@ -6,6 +6,11 @@ import {
     counterIncrementSchema,
     counterMetricSchema,
     counterGoalSchema,
+    nextResetAt,
+    resetIntervalSchema,
+    resetZoneSchema,
+    rollCounter,
+    withResetRule,
 } from '@tally/core/client';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
@@ -38,8 +43,20 @@ import type { PropsWithChildren } from 'react';
 import type { SyncStatus } from '../infra/sync/sync-manager';
 
 type ActionResult = { success: true } | { success: false; message: string };
-type CounterSettings = Pick<UpdateCounterRequest, 'goal'>;
+type CounterSettings = Pick<UpdateCounterRequest, 'goal' | 'resetInterval'>;
 const GOAL_MESSAGE = 'Enter a positive goal with up to 6 decimal places.';
+const RESET_MESSAGE = 'Choose when the count resets.';
+
+// A reset uses the time zone of the device that sets it.
+function deviceTimeZone() {
+    const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return zone && resetZoneSchema.safeParse(zone).success ? zone : 'UTC';
+}
+
+const rollCounters = (counters: ClientCounter[]) => {
+    const now = Date.now();
+    return counters.map((counter) => rollCounter(counter, now));
+};
 
 type CounterContextValue = {
     counters: ClientCounter[];
@@ -122,8 +139,10 @@ function AccountCounters({ children }: PropsWithChildren) {
     );
 
     const replaceCounters = useCallback(
-        async (next: ClientCounter[]) => {
+        async (counters: ClientCounter[]) => {
             assertSession(scope);
+            // Apply due resets before the counts show, save, or reach the widget.
+            const next = rollCounters(counters);
             countersRef.current = next;
             setCounters(next);
             await CounterService.persist(next);
@@ -139,7 +158,7 @@ function AccountCounters({ children }: PropsWithChildren) {
             try {
                 await writeSession(scope, async () => {
                     await importWidgetChanges();
-                    const next = update(countersRef.current);
+                    const next = update(rollCounters(countersRef.current));
                     await Promise.all([replaceCounters(next), enqueue?.()]);
                 });
             } finally {
@@ -166,6 +185,21 @@ function AccountCounters({ children }: PropsWithChildren) {
             SyncManager.dispose();
         };
     }, [requestRefresh]);
+
+    useEffect(() => {
+        const now = Date.now();
+        const next = Math.min(
+            ...counters.map((counter) =>
+                counter.resetInterval && counter.resetZone
+                    ? nextResetAt(counter.resetInterval, counter.resetZone, now)
+                    : Infinity,
+            ),
+        );
+        if (next === Infinity) return;
+        // Timers stop in the background. The app refreshes again when it becomes active.
+        const timer = setTimeout(requestRefresh, Math.min(next - now + 250, 3_600_000));
+        return () => clearTimeout(timer);
+    }, [counters, requestRefresh]);
 
     useEffect(() => {
         if (!session.user?.id) return;
@@ -305,13 +339,14 @@ function AccountCounters({ children }: PropsWithChildren) {
         title: string,
         color: HexColor,
         metric = '',
-        { goal = null }: CounterSettings = {},
+        { goal = null, resetInterval = null }: CounterSettings = {},
     ): Promise<ActionResult> {
         const parsedTitle = counterTitleSchema.safeParse(title);
         if (!parsedTitle.success) return fail(parsedTitle.error.issues[0].message);
         if (!counterMetricSchema.safeParse(metric).success) return fail('Metric must be 80 characters or less.');
         if (!counterGoalSchema.safeParse(goal).success) return fail(GOAL_MESSAGE);
-        const counter: ClientCounter = {
+        if (!resetIntervalSchema.safeParse(resetInterval).success) return fail(RESET_MESSAGE);
+        const draft: ClientCounter = {
             id: Crypto.randomUUID(),
             title: parsedTitle.data,
             color,
@@ -323,6 +358,7 @@ function AccountCounters({ children }: PropsWithChildren) {
             type: 'PERSONAL',
             inviteCode: null,
         };
+        const counter = withResetRule(draft, resetInterval, resetInterval && deviceTimeZone(), Date.now());
 
         try {
             await persistMutation(
@@ -394,16 +430,26 @@ function AccountCounters({ children }: PropsWithChildren) {
             return fail('Metric must be 80 characters or less.');
         }
         if (updates.goal !== undefined && !counterGoalSchema.safeParse(updates.goal).success) return fail(GOAL_MESSAGE);
+        const changesReset = updates.resetInterval !== undefined;
+        if (changesReset && !resetIntervalSchema.safeParse(updates.resetInterval).success) return fail(RESET_MESSAGE);
         const cleanUpdates = {
             ...updates,
             ...(title ? { title } : {}),
             ...(updates.metric !== undefined ? { metric: updates.metric?.trim() || null } : {}),
+            // The server needs the interval and its time zone together.
+            ...(changesReset ? { resetZone: updates.resetInterval && deviceTimeZone() } : {}),
         };
 
         try {
             await persistMutation(
                 (current) =>
-                    current.map((counter) => (counter.id === counterId ? { ...counter, ...cleanUpdates } : counter)),
+                    current.map((counter) => {
+                        if (counter.id !== counterId) return counter;
+                        const next = { ...counter, ...cleanUpdates };
+                        return changesReset
+                            ? withResetRule(next, next.resetInterval ?? null, next.resetZone ?? null, Date.now())
+                            : next;
+                    }),
                 session.isAuthenticated ? () => CounterService.update(counterId, cleanUpdates, scope) : undefined,
             );
             return ok();
