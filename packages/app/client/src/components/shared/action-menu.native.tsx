@@ -14,7 +14,7 @@ export function ActionMenu({ label, testID, actions, children }: ActionMenuProps
             testID={`${testID}-menu`}
             actions={actions.map((action) => ({
                 id: action.id,
-                title: action.label,
+                title: action.subtitle ? `${action.label} (${action.subtitle})` : action.label,
                 attributes: { disabled: action.disabled, destructive: action.destructive },
             }))}
             onPressAction={({ nativeEvent: { event } }) => {
