@@ -27,7 +27,7 @@ describe('Counter sheet', () => {
                 expect(bounds.top, 'save action remains on screen').to.be.at.least(0);
                 expect(bounds.bottom, 'save action clears viewport bottom').to.be.at.most(height);
             });
-            cy.get('[data-testid="counter-form-cancel"]').click();
+            cy.get('[data-testid="counter-form-backdrop"]').click(5, 5, { force: true });
             cy.get('[data-testid="home-counter-form"]').should('not.exist');
         }
 
@@ -85,7 +85,7 @@ describe('Counter sheet', () => {
         cy.get('[data-testid$="-menu"]').click();
         cy.get('[data-testid$="-edit"]').click();
         cy.get('[data-testid="counter-metric"]').clear();
-        cy.get('[data-testid="counter-form-submit"]').click();
+        cy.get('[data-testid="counter-form-backdrop"]').click(5, 5, { force: true });
         cy.reload();
         cy.get('[data-testid$="-metric"]').should('not.exist');
         cy.get('[data-testid$="-increment"]').should('have.text', '± 0.1');
@@ -244,7 +244,7 @@ describe('Counter sheet', () => {
         cy.get('[data-testid$="-menu"]').click();
         cy.get('[data-testid$="-edit"]').click();
         cy.get('[data-testid="counter-goal"]').should('have.value', '1.5').clear();
-        cy.get('[data-testid="counter-form-submit"]').click();
+        cy.get('[data-testid="counter-form-backdrop"]').click(5, 5, { force: true });
         cy.get('[data-testid="home-counter-form"]').should('not.exist');
         cy.reload();
         cy.get('[data-testid$="-count"]').should('have.text', '2');
@@ -276,10 +276,28 @@ describe('Counter sheet', () => {
         cy.get('[data-testid$="-edit"]').click();
         cy.get('[data-testid="counter-reset-DAILY"]').should('be.checked');
         cy.get('[data-testid="counter-reset-NEVER"]').check();
-        cy.get('[data-testid="counter-form-submit"]').click();
+        cy.get('[data-testid="counter-form-backdrop"]').click(5, 5, { force: true });
         cy.reload();
         cy.get('[data-testid$="-count"]').should('have.text', '1');
         cy.get('[data-testid$="-progress"]').should('not.exist');
+    });
+
+    it('saves a new name when the field loses focus, and restores the first name when the sheet closes empty', () => {
+        const savedTitle = (title: string) =>
+            cy.window().should((win) => {
+                expect(JSON.parse(win.localStorage.getItem('app_counters')!).counters[0].title).to.equal(title);
+            });
+        cy.get('[data-testid="add-counter-button"]').click();
+        cy.get('[data-testid="counter-title"]').type('Water');
+        cy.get('[data-testid="counter-form-submit"]').click();
+        cy.get('[data-testid$="-menu"]').click();
+        cy.get('[data-testid$="-edit"]').click();
+        cy.get('[data-testid="counter-title"]').clear().type('Juice').blur();
+        savedTitle('Juice');
+        cy.get('[data-testid="counter-title"]').clear();
+        cy.get('[data-testid="counter-form-backdrop"]').click(5, 5, { force: true });
+        cy.get('[data-testid="home-counter-form"]').should('not.exist');
+        savedTitle('Water');
     });
 
     it('preserves a saved color when editing a counter', () => {
@@ -302,7 +320,7 @@ describe('Counter sheet', () => {
         cy.get(`[data-testid="counter-${counter.id}-menu"]`).click();
         cy.get(`[data-testid="counter-${counter.id}-edit"]`).click();
         cy.get('[data-testid="counter-title"]').clear().type('Water bottles');
-        cy.get('[data-testid="counter-form-submit"]').click();
+        cy.get('[data-testid="counter-form-backdrop"]').click(5, 5, { force: true });
         cy.get('[data-testid="home-counter-form"]').should('not.exist');
         cy.reload();
         cy.window().should((win) => {

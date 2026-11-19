@@ -68,7 +68,7 @@ describe('Counter sync recovery', () => {
             cy.get(`[data-testid="counter-${counter.id}-menu"]`).click();
             cy.get(`[data-testid="counter-${counter.id}-edit"]`).click();
             cy.get('[data-testid="counter-reset-DAILY"]').check();
-            cy.get('[data-testid="counter-form-submit"]').click();
+            cy.get('[data-testid="counter-form-backdrop"]').click(5, 5, { force: true });
             waitForSyncQueue();
             cy.request('GET', '/counters').its('body.data.counters.0').should('include', {
                 count: 2,
@@ -154,7 +154,7 @@ describe('Counter sync recovery', () => {
         cy.then(() => {
             available = true;
         });
-        cy.get('[data-testid="counter-form-submit"]').click();
+        cy.get('[data-testid="counter-form-backdrop"]').click(5, 5, { force: true });
         cy.wait('@created').its('response.statusCode').should('eq', 201);
         cy.get('[data-testid="home-sync-synced-icon"]').should('be.visible');
         waitForSyncQueue();

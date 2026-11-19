@@ -76,7 +76,7 @@ describe('Counter actions', () => {
         cy.get('[data-testid^="counter-"][data-testid$="-menu"]').click();
         cy.get('[data-testid^="counter-"][data-testid$="-edit"]').click();
         cy.get('[data-testid="counter-title"]').clear().type('Edited counter');
-        cy.get('[data-testid="counter-form-submit"]').click();
+        cy.get('[data-testid="counter-form-backdrop"]').click(5, 5, { force: true });
         cy.get('[data-testid^="counter-"][data-testid$="-menu"]')
             .should('have.attr', 'aria-label', 'Actions for Edited counter')
             .click();
