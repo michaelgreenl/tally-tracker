@@ -146,9 +146,9 @@ describe('Counter sync recovery', () => {
         });
 
         cy.then(() => {
-            cy.get(`[data-testid="counter-${counterId}-sync-error"]`).should('be.visible');
             cy.viewport(390, 844);
-            cy.get(`[data-testid="counter-${counterId}-sync-error"]`).click();
+            cy.get(`[data-testid="counter-${counterId}-menu"]`).click();
+            cy.get(`[data-testid="counter-${counterId}-edit"]`).click();
         });
         cy.get('[data-testid="counter-title"]').clear().type('Water corrected');
         cy.then(() => {

@@ -328,7 +328,7 @@ it.each(['edit', 'delete'] as const)(
         await act(async () => root.render(createElement(CounterProvider, null, createElement(Probe))));
         expect(remote.map((counter) => counter.id)).toEqual([other.id]);
         expect(state.counters.find((counter) => counter.id === bad.id)?.count).toBe(1);
-        expect(state.failedCounterIds.has(bad.id)).toBe(true);
+        expect((await SyncQueue.get()).some((command) => command.entityId === bad.id && command.rejected)).toBe(true);
 
         await act(async () => {
             if (recovery === 'edit') await state.updateCounter(bad.id, { title: 'Water' });
@@ -339,7 +339,6 @@ it.each(['edit', 'delete'] as const)(
             recovery === 'edit' ? { ...bad, title: 'Water', count: 1 } : undefined,
         );
         expect((await SyncQueue.get()).map((command) => command.id)).toEqual(['foreign']);
-        expect(state.failedCounterIds.size).toBe(0);
     },
 );
 

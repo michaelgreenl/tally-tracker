@@ -68,7 +68,6 @@ type CounterContextValue = {
     loading: boolean;
     refreshing: boolean;
     syncError: boolean;
-    failedCounterIds: ReadonlySet<string>;
     eligibleCount: number;
     refreshCounters: () => void;
     createCounter: (
@@ -108,7 +107,6 @@ function AccountCounters({ children }: PropsWithChildren) {
     const [refreshing, setRefreshing] = useState(false);
     const [syncError, setSyncError] = useState(false);
     const [syncStatus, setSyncStatus] = useState<SyncStatus>('idle');
-    const [failedCounterIds, setFailedCounterIds] = useState<ReadonlySet<string>>(new Set());
     const [refreshKey, setRefreshKey] = useState(0);
     const countersRef = useRef<ClientCounter[]>([]);
     const [reminders, setReminders] = useState<Readonly<Record<string, Reminder>>>({});
@@ -248,29 +246,6 @@ function AccountCounters({ children }: PropsWithChildren) {
             unsubscribe();
         };
     }, [scope, session.user?.id]);
-
-    useEffect(() => {
-        if (syncStatus === 'syncing') return;
-        let active = true;
-        void SyncQueue.get()
-            .then((queue) => {
-                if (active && scope === getSessionScope()) {
-                    setFailedCounterIds(
-                        new Set(
-                            queue
-                                .filter((item) => item.queuedByUserId === scope.userId && item.rejected)
-                                .map((item) => item.entityId),
-                        ),
-                    );
-                }
-            })
-            .catch(() => {
-                if (active) setSyncError(true);
-            });
-        return () => {
-            active = false;
-        };
-    }, [scope, syncStatus, refreshKey]);
 
     useEffect(() => {
         if (!session.ready) return;
@@ -564,7 +539,6 @@ function AccountCounters({ children }: PropsWithChildren) {
                 loading,
                 refreshing,
                 syncError: syncError || syncStatus === 'error',
-                failedCounterIds,
                 eligibleCount: counters.filter(isGuestEligible).length,
                 refreshCounters,
                 createCounter,

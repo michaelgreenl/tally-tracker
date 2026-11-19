@@ -58,7 +58,7 @@ export function CounterCard({
 }: CounterCardProps) {
     const { isPremium, user } = useSession();
     const router = useRouter();
-    const { shareCounter, failedCounterIds, onlineUserIds, remindersSupported } = useCounters();
+    const { shareCounter, onlineUserIds, remindersSupported } = useCounters();
     const [sharing, setSharing] = useState(false);
     const increment = counter.increment ?? 1;
     const progress = counterProgress(counter);
@@ -269,20 +269,6 @@ export function CounterCard({
                                 </Pressable>
                             </View>
                         </View>
-                        {failedCounterIds.has(counter.id) && (
-                            <Pressable
-                                accessibilityRole='button'
-                                accessibilityLabel={`Edit ${counter.title} to resolve its sync error`}
-                                onPress={() => onEdit(counter)}
-                                style={({ pressed }) => [styles.syncRecovery, pressed && styles.incrementPressed]}
-                                testID={`counter-${counter.id}-sync-error`}
-                            >
-                                <Text accessibilityLiveRegion='polite' style={styles.syncError}>
-                                    Not synced
-                                </Text>
-                                <Text style={styles.incrementText}>Edit</Text>
-                            </Pressable>
-                        )}
                     </Animated.View>
                 )}
             </Animated.View>
@@ -310,15 +296,6 @@ const styles = StyleSheet.create({
         overflow: 'hidden',
     },
     controls: { gap: 18 },
-    syncRecovery: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: 12,
-        minHeight: 44,
-        borderRadius: 8,
-    },
-    syncError: { color: colors.danger, fontSize: 14 },
     header: {
         flexDirection: 'row',
         alignItems: 'center',
