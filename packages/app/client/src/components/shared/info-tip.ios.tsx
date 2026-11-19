@@ -26,7 +26,12 @@ export function InfoTip({ label, text, testID }: InfoTipProps) {
                     <Button
                         onPress={() => setOpen(true)}
                         testID={testID}
-                        modifiers={[buttonStyle('plain'), accessibilityLabel(label), frame({ width: 28, height: 28 })]}
+                        modifiers={[
+                            buttonStyle('plain'),
+                            accessibilityLabel(label),
+                            // The frame grows with the icon.
+                            frame({ width: 10 + 18 * fontScale, height: 10 + 18 * fontScale }),
+                        ]}
                     >
                         <Image systemName='info.circle' size={18 * fontScale} color={colors.muted} />
                     </Button>

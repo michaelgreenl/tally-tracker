@@ -1,19 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
-import { COUNTER_TITLE_MAX_LENGTH, counterGoalSchema } from '@tally/core/client';
+import { COUNTER_TITLE_MAX_LENGTH, counterGoalSchema, MONDAY } from '@tally/core/client';
 import { AppState, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors } from '../../theme/colors';
 import { fonts } from '../../theme/fonts';
 import { hapticFeedback } from '../../infra/feedback/haptics';
+import { ReminderScheduler } from '../../infra/notifications/reminder-scheduler';
 import { useCounters } from '../../contexts/counter-context';
-import { FormField, styles as formStyles } from '../shared/auth-form';
+import { REMINDER_PERMISSION_MESSAGE } from '../../utils/reminders';
+import { FormField } from '../shared/auth-form';
 import { CounterSheet } from './counter-sheet';
 import { InfoTip } from '../shared/info-tip';
 import { MessageText } from '../shared/message-text';
+import { ReminderTimePicker } from './reminder-time-picker';
 import { SegmentedControl } from '../shared/segmented-control';
 
 import type { ClientCounter, HexColor, ResetIntervalType, UpdateCounterRequest } from '@tally/core/client';
+import type { Reminder } from '../../utils/reminders';
 
 type ResetChoice = ResetIntervalType | 'NEVER';
 const RESET_OPTIONS = [
@@ -22,18 +26,57 @@ const RESET_OPTIONS = [
     { value: 'WEEKLY', label: 'Weekly' },
     { value: 'MONTHLY', label: 'Monthly' },
 ] as const satisfies readonly { value: ResetChoice; label: string }[];
+type ReminderChoice = 'NEVER' | 'DAILY' | 'WEEKLY';
+const REMINDER_OPTIONS = [
+    { value: 'NEVER', label: 'Never' },
+    { value: 'DAILY', label: 'Daily' },
+    { value: 'WEEKLY', label: 'Weekly' },
+] as const satisfies readonly { value: ReminderChoice; label: string }[];
+// The values are weekday numbers: 1 is Sunday and 7 is Saturday. The row starts with Monday.
+const DAY_OPTIONS = [
+    { value: 2, label: 'M', name: 'Monday' },
+    { value: 3, label: 'T', name: 'Tuesday' },
+    { value: 4, label: 'W', name: 'Wednesday' },
+    { value: 5, label: 'T', name: 'Thursday' },
+    { value: 6, label: 'F', name: 'Friday' },
+    { value: 7, label: 'S', name: 'Saturday' },
+    { value: 1, label: 'S', name: 'Sunday' },
+];
 const RESET_INFO =
-    'The count returns to 0 at midnight: each day, each Monday for a weekly reset, or on the 1st of each month.';
+    'The count returns to 0 at midnight: each day, on the chosen day each week, or on the 1st of each month.';
 const GOAL_MESSAGE = 'Enter a positive goal. Use up to 6 decimals.';
 
-type Settings = { title: string; metric: string; goal: string; reset: ResetChoice };
+type Settings = { title: string; metric: string; goal: string; reset: ResetChoice; resetDay: number };
+type ReminderSettings = { choice: ReminderChoice; weekdays: number[]; time: Date };
 
 const settingsOf = (counter?: ClientCounter): Settings => ({
     title: counter?.title ?? '',
     metric: counter?.metric ?? '',
     goal: String(counter?.goal ?? ''),
     reset: counter?.resetInterval ?? 'NEVER',
+    resetDay: counter?.resetWeekday ?? MONDAY,
 });
+
+function reminderSettingsOf(reminder?: Reminder): ReminderSettings {
+    const time = new Date();
+    time.setHours(reminder?.hour ?? 9, reminder?.minute ?? 0, 0, 0);
+    const days = reminder?.weekdays.length ?? 0;
+    return {
+        choice: days === 0 ? 'NEVER' : days === 7 ? 'DAILY' : 'WEEKLY',
+        // A new weekly reminder starts with the day of today.
+        weekdays: reminder && days > 0 && days < 7 ? reminder.weekdays : [new Date().getDay() + 1],
+        time,
+    };
+}
+
+const reminderOf = ({ choice, weekdays, time }: ReminderSettings): Reminder | null =>
+    choice === 'NEVER'
+        ? null
+        : {
+              hour: time.getHours(),
+              minute: time.getMinutes(),
+              weekdays: choice === 'DAILY' ? DAY_OPTIONS.map((day) => day.value) : weekdays,
+          };
 
 // The goal as a number, null for no goal, or undefined for text that is not a goal.
 function parseGoal(text: string) {
@@ -54,6 +97,9 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
     const counterState = useCounters();
     const insets = useSafeAreaInsets();
     const [settings, setSettings] = useState(() => settingsOf(counter));
+    // A reminder stays on this device. It does not go to the server with the other settings.
+    const savedReminder = counter && counterState.reminders[counter.id];
+    const [reminder, setReminder] = useState(() => reminderSettingsOf(savedReminder));
     const [errorMessage, setErrorMessage] = useState('');
     const [loading, setLoading] = useState(false);
     const scrollRef = useRef<ScrollView>(null);
@@ -66,6 +112,7 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
         setWasVisible(visible);
         if (visible) {
             setSettings(settingsOf(counter));
+            setReminder(reminderSettingsOf(savedReminder));
             setErrorMessage('');
         }
     }
@@ -90,7 +137,10 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
         if (title && title !== last.title) changes.title = title;
         if (metric !== last.metric) changes.metric = metric;
         if (goal !== undefined && goal !== parseGoal(last.goal)) changes.goal = goal;
-        if (next.reset !== last.reset) changes.resetInterval = next.reset === 'NEVER' ? null : next.reset;
+        if (next.reset !== last.reset || (next.reset === 'WEEKLY' && next.resetDay !== last.resetDay)) {
+            changes.resetInterval = next.reset === 'NEVER' ? null : next.reset;
+            changes.resetWeekday = next.reset === 'WEEKLY' ? next.resetDay : null;
+        }
         setErrorMessage(goal === undefined ? GOAL_MESSAGE : '');
         if (!Object.keys(changes).length) return;
 
@@ -99,6 +149,7 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
             metric,
             goal: goal === undefined ? last.goal : next.goal,
             reset: next.reset,
+            resetDay: next.resetDay,
         };
         const result = await counterState.updateCounter(counter.id, changes);
         if (!result.success) {
@@ -126,6 +177,17 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
         if (saveNow) void save(next);
     }
 
+    // The reminder of an existing counter saves each change. A new counter saves it with Add.
+    async function changeReminder(patch: Partial<ReminderSettings>) {
+        const last = reminder;
+        const next = { ...reminder, ...patch };
+        setReminder(next);
+        if (!counter) return;
+        const result = await counterState.setReminder(counter.id, reminderOf(next));
+        if (!result.success) setReminder(last);
+        setErrorMessage(result.success ? '' : result.message);
+    }
+
     function dismiss() {
         if (loading) return;
         saveOnClose();
@@ -143,10 +205,17 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
         hapticFeedback();
         setLoading(true);
         setErrorMessage('');
-        const result = await counterState.createCounter(settings.title, '#000000' as HexColor, settings.metric, {
-            goal,
-            resetInterval: settings.reset === 'NEVER' ? null : settings.reset,
-        });
+        const result = await counterState.createCounter(
+            settings.title,
+            '#000000' as HexColor,
+            settings.metric,
+            {
+                goal,
+                resetInterval: settings.reset === 'NEVER' ? null : settings.reset,
+                resetWeekday: settings.reset === 'WEEKLY' ? settings.resetDay : null,
+            },
+            reminderOf(reminder),
+        );
         setLoading(false);
 
         if (!result.success) {
@@ -168,7 +237,13 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
             loading={loading}
             onDismiss={dismiss}
             // The height that shows all fields. Change it when the form gains or loses a field.
-            height={counter ? 520 : 580}
+            height={
+                (counter ? 484 : 580) +
+                (settings.reset === 'WEEKLY' ? 64 : 0) +
+                (counterState.remindersSupported ? 98 : 0) +
+                (reminder.choice === 'WEEKLY' ? 64 : 0) +
+                (reminder.choice === 'NEVER' ? 0 : 52)
+            }
             footer={
                 counter ? (
                     <View style={{ height: Math.max(16, insets.bottom) }} />
@@ -239,20 +314,72 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
                         testID='counter-goal'
                     />
 
-                    <View style={formStyles.field}>
+                    <View style={styles.group}>
                         <View style={styles.labelRow}>
                             <Text style={styles.label}>Reset</Text>
                             <InfoTip label='About reset' text={RESET_INFO} testID='counter-reset-info' />
                         </View>
                         <SegmentedControl
                             label='Reset'
-                            value={settings.reset}
+                            selected={[settings.reset]}
                             options={RESET_OPTIONS}
-                            onChange={(reset) => change({ reset }, true)}
+                            onSelect={(reset) => change({ reset }, true)}
                             disabled={loading}
                             testID='counter-reset'
                         />
+                        {settings.reset === 'WEEKLY' && (
+                            <SegmentedControl
+                                label='Reset day'
+                                selected={[settings.resetDay]}
+                                options={DAY_OPTIONS}
+                                onSelect={(resetDay) => change({ resetDay }, true)}
+                                disabled={loading}
+                                testID='counter-reset-day'
+                            />
+                        )}
                     </View>
+
+                    {counterState.remindersSupported && (
+                        <View style={styles.group}>
+                            <Text style={styles.label}>Reminder</Text>
+                            <SegmentedControl
+                                label='Reminder'
+                                selected={[reminder.choice]}
+                                options={REMINDER_OPTIONS}
+                                onSelect={(choice) => void changeReminder({ choice })}
+                                disabled={loading}
+                                testID='counter-reminder'
+                            />
+                            {reminder.choice === 'WEEKLY' && (
+                                <SegmentedControl
+                                    label='Reminder days'
+                                    multiple
+                                    selected={reminder.weekdays}
+                                    options={DAY_OPTIONS}
+                                    onSelect={(day) => {
+                                        const others = reminder.weekdays.filter((item) => item !== day);
+                                        // A weekly reminder needs one day or more.
+                                        if (!others.length) return;
+                                        void changeReminder({
+                                            weekdays:
+                                                others.length < reminder.weekdays.length ? others : [...others, day],
+                                        });
+                                    }}
+                                    disabled={loading}
+                                    testID='counter-reminder-day'
+                                />
+                            )}
+                            {reminder.choice !== 'NEVER' && (
+                                <View style={styles.timeRow}>
+                                    <Text style={styles.label}>Time</Text>
+                                    <ReminderTimePicker
+                                        value={reminder.time}
+                                        onChange={(time) => void changeReminder({ time })}
+                                    />
+                                </View>
+                            )}
+                        </View>
+                    )}
 
                     {Boolean(errorMessage) && (
                         <View
@@ -262,6 +389,16 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
                             testID='counter-form-error'
                         >
                             <MessageText style={styles.errorText}>{errorMessage}</MessageText>
+                            {errorMessage === REMINDER_PERMISSION_MESSAGE && (
+                                <Pressable
+                                    accessibilityRole='button'
+                                    onPress={() => void ReminderScheduler.openSettings()}
+                                    style={styles.settingsButton}
+                                    testID='counter-reminder-settings'
+                                >
+                                    <Text style={styles.settingsText}>Open Settings</Text>
+                                </Pressable>
+                            )}
                         </View>
                     )}
                 </ScrollView>
@@ -287,9 +424,19 @@ const styles = StyleSheet.create({
         paddingHorizontal: 22,
         paddingBottom: 8,
     },
+    // A setting with more than one control.
+    group: { gap: 7, marginBottom: 18 },
     // The row sits above the control below it, so the information bubble can cover that control.
-    labelRow: { zIndex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 7 },
+    labelRow: { zIndex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
     label: { color: colors.text, fontSize: 14, fontWeight: '600' },
+    timeRow: {
+        minHeight: 44,
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 8,
+    },
     errorBox: {
         padding: 12,
         marginTop: 8,
@@ -300,6 +447,8 @@ const styles = StyleSheet.create({
         color: colors.danger,
         fontSize: 14,
     },
+    settingsButton: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
+    settingsText: { color: colors.link, fontSize: 15, fontWeight: '600' },
     actions: {
         flexDirection: 'row',
         justifyContent: 'flex-end',

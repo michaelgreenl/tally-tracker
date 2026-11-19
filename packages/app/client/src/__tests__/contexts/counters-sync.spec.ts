@@ -403,6 +403,14 @@ it('drains a healthy creation added while another counter is being rejected', as
     expect((await SyncQueue.get()).map((command) => (command.payload as ClientCounter).title)).toEqual(['Rejected']);
 });
 
+it('does not add a counter when this device refuses its reminder', async () => {
+    await act(async () => {
+        const reminder = { hour: 9, minute: 0, weekdays: [2] };
+        expect((await state.createCounter('Meds', '#000000' as HexColor, '', {}, reminder)).success).toBe(false);
+    });
+    expect(await CounterStorage.getAll()).toEqual([initial, other]);
+});
+
 it('rejects an overlong name before changing local storage or the queue', async () => {
     await act(async () => {
         expect((await state.createCounter('x'.repeat(51), '#000000' as HexColor)).success).toBe(false);

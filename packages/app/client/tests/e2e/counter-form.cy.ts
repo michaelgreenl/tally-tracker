@@ -282,6 +282,27 @@ describe('Counter sheet', () => {
         cy.get('[data-testid$="-progress"]').should('not.exist');
     });
 
+    it('starts a weekly period on the chosen day', () => {
+        // getDay gives 3 for Wednesday and 5 for Friday.
+        const periodStartsOn = (day: number) =>
+            cy.window().should((win) => {
+                const [counter] = JSON.parse(win.localStorage.getItem('app_counters')!).counters;
+                expect(new Date(counter.periodStart).getDay()).to.equal(day);
+            });
+        cy.get('[data-testid="add-counter-button"]').click();
+        cy.get('[data-testid="counter-title"]').type('Water');
+        cy.get('[data-testid="counter-reset-WEEKLY"]').check();
+        cy.get('[data-testid="counter-reset-day-4"]').check();
+        cy.get('[data-testid="counter-form-submit"]').click();
+        cy.get('[data-testid="home-counter-form"]').should('not.exist');
+        periodStartsOn(3);
+
+        cy.get('[data-testid$="-menu"]').click();
+        cy.get('[data-testid$="-edit"]').click();
+        cy.get('[data-testid="counter-reset-day-6"]').check();
+        periodStartsOn(5);
+    });
+
     it('saves a new name when the field loses focus, and restores the first name when the sheet closes empty', () => {
         const savedTitle = (title: string) =>
             cy.window().should((win) => {
