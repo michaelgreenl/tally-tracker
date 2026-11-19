@@ -12,6 +12,7 @@ export type ActionMenuProps = PropsWithChildren<{
     actions: {
         id: string;
         label: string;
+        subtitle?: string;
         onPress: () => void;
         disabled?: boolean;
         destructive?: boolean;
@@ -59,7 +60,7 @@ export function ActionMenu({ label, testID, actions, children }: ActionMenuProps
                     boxShadow: '0 6px 24px #0006',
                 }}
             >
-                {actions.map(({ id, label, onPress, disabled, destructive }) => (
+                {actions.map(({ id, label, subtitle, onPress, disabled, destructive }) => (
                     <button
                         key={id}
                         type='button'
@@ -79,7 +80,10 @@ export function ActionMenu({ label, testID, actions, children }: ActionMenuProps
                             opacity: disabled ? 0.5 : 1,
                         }}
                     >
-                        <Text style={{ color: 'inherit', fontSize: 16 }}>{label}</Text>
+                        <Text style={{ color: 'inherit', fontSize: 16 }}>
+                            {label}
+                            {subtitle && ` (${subtitle})`}
+                        </Text>
                     </button>
                 ))}
             </div>

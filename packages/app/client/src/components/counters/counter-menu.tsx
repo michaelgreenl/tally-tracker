@@ -29,11 +29,18 @@ export function CounterMenu({
             label={`Actions for ${title}`}
             testID={`counter-${counterId}`}
             actions={[
-                { id: 'edit', label: 'Edit', onPress: () => onAction('edit') },
-                { id: 'reset', label: 'Reset', onPress: () => onAction('reset') },
+                { id: 'edit', label: 'Edit', systemImage: 'pencil', onPress: () => onAction('edit') },
+                {
+                    id: 'reset',
+                    label: 'Reset',
+                    systemImage: 'arrow.counterclockwise',
+                    onPress: () => onAction('reset'),
+                },
                 {
                     id: 'share',
-                    label: !canShare ? 'Share (Premium)' : busy ? 'Sharing…' : 'Share',
+                    label: canShare && busy ? 'Sharing…' : 'Share',
+                    subtitle: !canShare ? 'Premium' : undefined,
+                    systemImage: 'square.and.arrow.up',
                     disabled: busy,
                     onPress: () => onAction('share'),
                 },
@@ -57,6 +64,7 @@ export function CounterMenu({
                 {
                     id: 'delete',
                     label: isOwner ? 'Delete' : 'Leave',
+                    systemImage: isOwner ? 'trash' : 'rectangle.portrait.and.arrow.right',
                     destructive: true,
                     onPress: () => onAction('delete'),
                 },
