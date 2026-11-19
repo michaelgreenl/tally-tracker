@@ -13,7 +13,7 @@ Work happens on `dev`. `main` is the live version.
 3. **Check the live app.** Make sure that the Render deploy is complete. Open the App Store build of Tally, sign in, and change a counter.
 4. **Archive.** On `main`, run `bun archive:ios` in `packages/app/client`.
 5. **Upload.** In Xcode, open **Window > Organizer**. Select the new archive, then use **Distribute App** to upload it to App Store Connect.
-6. **Test.** Install the build from TestFlight. Check sign-in, counters, sharing, purchases, and the [widget device checks](ios-widgets.md#verification).
+6. **Test.** Install the build from TestFlight. Check sign-in, counters, sharing, purchases, reminders, and the [widget device checks](ios-widgets.md#verification).
 7. **Submit.** In App Store Connect, select the build and submit it for App Review.
 8. **Push the tag.** For example, run `git push origin ios/1.0.1-5`.
 
@@ -28,6 +28,8 @@ For a server-only release, do only steps 2 and 3. If TestFlight shows a problem,
 3. It archives a Release build within the CPU limits in [AGENTS.md](../AGENTS.md).
 4. It saves `Tally <version> (<build>).xcarchive` in `~/Library/Developer/Xcode/Archives/<date>/`. Xcode's Organizer lists archives from that folder.
 5. It adds a local annotated tag, `ios/<version>-<build>`, to the archived commit.
+
+Reminders use `expo-notifications`. Its config plugin adds the Push Notifications entitlement, `aps-environment`, although Tally sends no push notifications. The signing profile must include that capability. The archive uses automatic signing with `-allowProvisioningUpdates`, which lets Xcode update the profile. If signing fails, enable Push Notifications for `com.tallytracker.app` in the Apple Developer account.
 
 The Release build reads the API URL from `.env.production`. It also needs the local `.env` and `.env.production.local` files, which git ignores. When `.env.sentry-build-plugin` has a Sentry token, the build uploads source maps and debug symbols to Sentry.
 

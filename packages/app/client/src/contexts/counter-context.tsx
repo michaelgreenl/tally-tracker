@@ -20,6 +20,9 @@ import { CounterService } from '../services/counters/counter.service';
 import { SyncManager } from '../infra/sync/sync-manager';
 import { SyncQueue } from '../infra/sync/sync-queue';
 import { WidgetSync } from '../infra/widgets/widget-sync';
+import { ReminderScheduler } from '../infra/notifications/reminder-scheduler';
+import { ReminderStorage } from '../infra/storage/reminder-storage';
+import { REMINDER_LIMIT, REMINDER_PERMISSION_MESSAGE, reminderRequests } from '../utils/reminders';
 import { assertSession, getSessionScope, SessionChangedError, writeSession } from '../services/session/session-scope';
 import {
     connectSocket,
@@ -41,6 +44,7 @@ import {
 import type { ClientCounter, HexColor, UpdateCounterRequest } from '@tally/core/client';
 import type { PropsWithChildren } from 'react';
 import type { SyncStatus } from '../infra/sync/sync-manager';
+import type { Reminder } from '../utils/reminders';
 
 type ActionResult = { success: true } | { success: false; message: string };
 type CounterSettings = Pick<UpdateCounterRequest, 'goal' | 'resetInterval'>;
@@ -81,6 +85,9 @@ type CounterContextValue = {
     deleteCounter: (counter: ClientCounter) => Promise<ActionResult>;
     joinCounter: (inviteCode: string) => Promise<ActionResult>;
     reorderCounters: (ids: string[]) => Promise<ActionResult>;
+    remindersSupported: boolean;
+    reminders: Readonly<Record<string, Reminder>>;
+    setReminder: (counterId: string, reminder: Reminder | null) => Promise<ActionResult>;
 };
 
 const CounterContext = createContext<CounterContextValue | null>(null);
@@ -104,6 +111,10 @@ function AccountCounters({ children }: PropsWithChildren) {
     const [failedCounterIds, setFailedCounterIds] = useState<ReadonlySet<string>>(new Set());
     const [refreshKey, setRefreshKey] = useState(0);
     const countersRef = useRef<ClientCounter[]>([]);
+    const [reminders, setReminders] = useState<Readonly<Record<string, Reminder>>>({});
+    // Scheduling waits for the saved reminders, so a launch does not cancel them.
+    const savedReminders = useRef<Promise<Record<string, Reminder>> | null>(null);
+    savedReminders.current ??= ReminderStorage.getAll().catch(() => ({}));
     const revision = useRef(0);
     const pendingWrites = useRef(0);
     const requestRefresh = useCallback(() => {
@@ -138,6 +149,12 @@ function AccountCounters({ children }: PropsWithChildren) {
         [scope],
     );
 
+    const applyReminders = useCallback(async (counters: ClientCounter[]) => {
+        // A deleted or renamed counter, or another account, changes the scheduled reminders.
+        const saved = await savedReminders.current!;
+        await ReminderScheduler.apply(reminderRequests(counters, saved));
+    }, []);
+
     const replaceCounters = useCallback(
         async (counters: ClientCounter[]) => {
             assertSession(scope);
@@ -147,9 +164,14 @@ function AccountCounters({ children }: PropsWithChildren) {
             setCounters(next);
             await CounterService.persist(next);
             await WidgetSync.publish(next, scope);
+            void applyReminders(next).catch(() => console.warn('Reminder scheduling failed'));
         },
-        [scope],
+        [applyReminders, scope],
     );
+
+    useEffect(() => {
+        void savedReminders.current!.then(setReminders);
+    }, []);
 
     const persistMutation = useCallback(
         async (update: (current: ClientCounter[]) => ClientCounter[], enqueue?: () => Promise<void>) => {
@@ -470,6 +492,24 @@ function AccountCounters({ children }: PropsWithChildren) {
         }
     }
 
+    async function setReminder(counterId: string, reminder: Reminder | null): Promise<ActionResult> {
+        try {
+            if (reminder && !(await ReminderScheduler.allowed())) return fail(REMINDER_PERMISSION_MESSAGE);
+            const { [counterId]: _old, ...others } = await savedReminders.current!;
+            const next = reminder ? { ...others, [counterId]: reminder } : others;
+            if (reminderRequests(countersRef.current, next).length > REMINDER_LIMIT) {
+                return fail('This is more than iOS allows. Choose fewer days, or turn off another reminder.');
+            }
+            await ReminderStorage.set(counterId, reminder);
+            savedReminders.current = Promise.resolve(next);
+            setReminders(next);
+            await applyReminders(countersRef.current);
+            return ok();
+        } catch {
+            return fail('Could not save the reminder. Please try again.');
+        }
+    }
+
     async function shareCounter(counterId: string) {
         try {
             const response = await CounterService.share(counterId, scope);
@@ -534,6 +574,9 @@ function AccountCounters({ children }: PropsWithChildren) {
                 deleteCounter,
                 joinCounter,
                 reorderCounters,
+                remindersSupported: ReminderScheduler.supported,
+                reminders,
+                setReminder,
             }}
         >
             {children}
