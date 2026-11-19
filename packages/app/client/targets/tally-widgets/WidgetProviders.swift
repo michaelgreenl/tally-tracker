@@ -1,7 +1,7 @@
 import WidgetKit
 
 struct CounterEntry: TimelineEntry {
-  let date: Date
+  var date: Date
   var owner: String?
   var counter: WidgetCounter?
 }
@@ -23,7 +23,15 @@ struct CounterProvider: AppIntentTimelineProvider {
   func timeline(for configuration: SelectCounter, in context: Context) async -> Timeline<
     CounterEntry
   > {
-    Timeline(entries: [entry(for: configuration)], policy: .never)
+    let current = entry(for: configuration)
+    // A reset changes the count while Tally is closed. Show it at that time.
+    guard let next = current.counter?.nextReset(after: current.date) else {
+      return Timeline(entries: [current], policy: .never)
+    }
+    var reset = current
+    reset.date = next
+    reset.counter = current.counter?.rolled(at: next)
+    return Timeline(entries: [current, reset], policy: .atEnd)
   }
 
   private func entry(for configuration: SelectCounter) -> CounterEntry {
@@ -35,7 +43,8 @@ struct CounterProvider: AppIntentTimelineProvider {
       configuration.counter.map { selected in
         state.counters.first { "\(owner)/\($0.id)" == selected.id }
       } ?? state.counters.first
-    return CounterEntry(date: .now, owner: owner, counter: counter)
+    let date = Date.now
+    return CounterEntry(date: date, owner: owner, counter: counter?.rolled(at: date))
   }
 }
 

@@ -97,11 +97,34 @@ try require(
   "A range conflict must hide the widget without erasing its pending tap")
 try store.publish(owner: "bob", counters: [water], applied: [])
 try require(store.read().counters[0].count == 0.1, "A corrected range conflict lost its tap")
+// A reset that is due applies before a tap. A tap from an ended period stays out of the count.
+let dayOne = Date(timeIntervalSince1970: 1_767_225_600)  // 2026-01-01T00:00:00Z
+func steps(_ count: Double, day: Double) -> WidgetCounter {
+  WidgetCounter(
+    id: "steps", title: "Steps", count: count, increment: 1, metric: nil, resetInterval: "DAILY",
+    resetZone: "UTC", periodStart: (dayOne.timeIntervalSince1970 + day * 86_400) * 1000)
+}
+let stepsCount: () throws -> Double = { try store.read().counters.first { $0.id == "steps" }!.count }
+try store.publish(owner: "bob", counters: [steps(5, day: 0)], applied: [])
+try store.adjust(
+  owner: "bob", counterId: "steps", increase: true, at: dayOne.addingTimeInterval(43_200))
+try store.publish(owner: "bob", counters: [steps(3, day: 1)], applied: [])
+try require(
+  stepsCount() == 3 && store.read().taps.filter { $0.counterId == "steps" }.count == 1,
+  "A tap from an ended period changed the new count or left the journal")
+try store.adjust(
+  owner: "bob", counterId: "steps", increase: true,
+  at: dayOne.addingTimeInterval(2 * 86_400 + 60))
+try require(stepsCount() == 1, "A tap after midnight kept the old count")
+try require(
+  steps(0, day: 0).nextReset(after: dayOne.addingTimeInterval(60))
+    == dayOne.addingTimeInterval(86_400),
+  "The next reset must be the next midnight")
 try Data("broken".utf8).write(to: directory.appendingPathComponent("widgets.json"))
 do {
   _ = try store.read()
   fatalError("Corrupt storage silently erased pending work")
 } catch is DecodingError {}
 print(
-  "Widget store checks passed: cross-process taps, retry handoff, account isolation, limits, corrupt storage."
+  "Widget store checks passed: cross-process taps, retry handoff, account isolation, limits, resets, corrupt storage."
 )

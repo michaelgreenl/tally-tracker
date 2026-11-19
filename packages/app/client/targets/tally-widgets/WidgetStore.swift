@@ -7,6 +7,11 @@ struct WidgetCounter: Codable, Identifiable, Equatable {
   var count: Double
   let increment: Double
   let metric: String?
+  var goal: Double? = nil
+  var resetInterval: String? = nil
+  var resetZone: String? = nil
+  // Epoch milliseconds. The start of the period that count belongs to.
+  var periodStart: Double? = nil
 }
 
 struct WidgetTap: Codable {
@@ -99,6 +104,8 @@ struct WidgetStore {
       var next = counters
       for tap in state.taps where tap.owner == owner && !applied.contains(tap.id) {
         if let index = next.firstIndex(where: { $0.id == tap.counterId }) {
+          // A tap from an ended period stays in the journal for the history, but not in the count.
+          if let start = next[index].periodStart, let at = tap.at, at < start { continue }
           if let count = try? Self.adding(next[index].count, tap.amount) {
             next[index].count = count
           } else {
@@ -118,8 +125,11 @@ struct WidgetStore {
       guard state.owner == owner,
         let index = state.counters.firstIndex(where: { $0.id == counterId })
       else { throw WidgetStoreError.invalidCounter }
-      let amount = state.counters[index].increment * (increase ? 1 : -1)
-      state.counters[index].count = try Self.adding(state.counters[index].count, amount)
+      // A reset that is due applies before the tap.
+      var counter = state.counters[index].rolled(at: at)
+      let amount = counter.increment * (increase ? 1 : -1)
+      counter.count = try Self.adding(counter.count, amount)
+      state.counters[index] = counter
       state.taps.append(
         WidgetTap(
           id: UUID().uuidString, owner: owner, counterId: counterId, amount: amount,
@@ -146,5 +156,72 @@ struct WidgetStore {
         state.counters = []
       }
     }
+  }
+}
+
+// The same rule as packages/core/src/utils/reset.ts. A week starts on Monday. Times are epoch seconds.
+enum ResetPeriod {
+  private static let utc: Calendar = {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: "UTC")!
+    return calendar
+  }()
+
+  // The wall clock time in the zone, written as if it were UTC.
+  private static func wallTime(_ zone: TimeZone, _ at: Double) -> Double {
+    at + Double(zone.secondsFromGMT(for: Date(timeIntervalSince1970: at)))
+  }
+
+  private static func startOfDay(_ zone: TimeZone, _ year: Int, _ month: Int, _ day: Int) -> Double {
+    let midnight = utc.date(from: DateComponents(year: year, month: month, day: day))!
+      .timeIntervalSince1970
+    // A zone is at most 12 hours behind UTC and 14 hours ahead. Read its offset at both ends of that range.
+    let candidates = [midnight - 14 * 3600, midnight + 12 * 3600].map {
+      midnight - (wallTime(zone, $0) - $0)
+    }
+    // Some zones skip midnight when clocks go forward. That day starts at the clock change.
+    return candidates.filter { wallTime(zone, $0) == midnight }.min() ?? candidates.max()!
+  }
+
+  private static func date(_ zone: TimeZone, _ at: Double) -> DateComponents {
+    utc.dateComponents(
+      [.year, .month, .day, .weekday], from: Date(timeIntervalSince1970: wallTime(zone, at)))
+  }
+
+  static func start(_ interval: String, _ zone: TimeZone, _ at: Double) -> Double {
+    let day = date(zone, at)
+    switch interval {
+    case "MONTHLY": return startOfDay(zone, day.year!, day.month!, 1)
+    // Calendar weekdays start at 1 for Sunday.
+    case "WEEKLY": return startOfDay(zone, day.year!, day.month!, day.day! - (day.weekday! + 5) % 7)
+    default: return startOfDay(zone, day.year!, day.month!, day.day!)
+    }
+  }
+
+  static func next(_ interval: String, _ zone: TimeZone, _ at: Double) -> Double {
+    let day = date(zone, start(interval, zone, at))
+    if interval == "MONTHLY" { return startOfDay(zone, day.year!, day.month! + 1, 1) }
+    return startOfDay(zone, day.year!, day.month!, day.day! + (interval == "WEEKLY" ? 7 : 1))
+  }
+}
+
+extension WidgetCounter {
+  // The same rule as rollCounter in packages/core/src/utils/reset.ts.
+  func rolled(at date: Date) -> WidgetCounter {
+    guard let interval = resetInterval, let zone = resetZone.flatMap(TimeZone.init(identifier:)),
+      let periodStart
+    else { return self }
+    let start = ResetPeriod.start(interval, zone, date.timeIntervalSince1970) * 1000
+    guard periodStart < start else { return self }
+    var counter = self
+    counter.count = 0
+    counter.periodStart = start
+    return counter
+  }
+
+  func nextReset(after date: Date) -> Date? {
+    guard let interval = resetInterval, let zone = resetZone.flatMap(TimeZone.init(identifier:))
+    else { return nil }
+    return Date(timeIntervalSince1970: ResetPeriod.next(interval, zone, date.timeIntervalSince1970))
   }
 }
