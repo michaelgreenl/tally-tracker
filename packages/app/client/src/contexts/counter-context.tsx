@@ -211,7 +211,7 @@ function AccountCounters({ children }: PropsWithChildren) {
         const next = Math.min(
             ...counters.map((counter) =>
                 counter.resetInterval && counter.resetZone
-                    ? nextResetAt(counter.resetInterval, counter.resetZone, now)
+                    ? nextResetAt(counter.resetInterval, counter.resetZone, now, counter.resetWeekday ?? undefined)
                     : Infinity,
             ),
         );
@@ -355,7 +355,11 @@ function AccountCounters({ children }: PropsWithChildren) {
             type: 'PERSONAL',
             inviteCode: null,
         };
-        const counter = withResetRule(draft, resetInterval, resetInterval && deviceTimeZone(), Date.now());
+        const counter = withResetRule(
+            draft,
+            { resetInterval, resetZone: resetInterval && deviceTimeZone() },
+            Date.now(),
+        );
 
         try {
             await persistMutation(
@@ -443,9 +447,14 @@ function AccountCounters({ children }: PropsWithChildren) {
                     current.map((counter) => {
                         if (counter.id !== counterId) return counter;
                         const next = { ...counter, ...cleanUpdates };
-                        return changesReset
-                            ? withResetRule(next, next.resetInterval ?? null, next.resetZone ?? null, Date.now())
-                            : next;
+                        if (!changesReset) return next;
+                        // A due reset uses the old rule. Then the new rule starts, and the count stays.
+                        const { count, resetInterval, resetZone, resetWeekday, periodStart } = withResetRule(
+                            counter,
+                            cleanUpdates,
+                            Date.now(),
+                        );
+                        return { ...next, count, resetInterval, resetZone, resetWeekday, periodStart };
                     }),
                 session.isAuthenticated ? () => CounterService.update(counterId, cleanUpdates, scope) : undefined,
             );

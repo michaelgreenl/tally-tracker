@@ -673,6 +673,28 @@ describe('PostgreSQL integration', () => {
         expect((await setRule(null, null)).body.data.counter).toMatchObject({ count: 2, periodStart: null });
     });
 
+    it('starts a weekly period on the chosen day, and on Monday when no day is sent', async () => {
+        const account = await sharingAccount('BASIC');
+        const midnight = new Date().setUTCHours(0, 0, 0, 0);
+        const today = new Date(midnight).getUTCDay() + 1;
+        const daysSince = (weekday: number) => (today - weekday + 7) % 7;
+        const start = (weekday: number) => new Date(midnight - daysSince(weekday) * 86_400_000).toISOString();
+        const tomorrow = (today % 7) + 1;
+        const created = await request(app)
+            .post('/counters')
+            .set('Authorization', account.authorization)
+            .send({ title: 'Runs', resetInterval: 'WEEKLY', resetZone: 'UTC', resetWeekday: tomorrow })
+            .expect(201);
+        expect(created.body.data.counter).toMatchObject({ resetWeekday: tomorrow, periodStart: start(tomorrow) });
+
+        const updated = await request(app)
+            .put(`/counters/update/${created.body.data.counter.id}`)
+            .set('Authorization', account.authorization)
+            .send({ resetInterval: 'WEEKLY', resetZone: 'UTC' })
+            .expect(200);
+        expect(updated.body.data.counter).toMatchObject({ resetWeekday: 2, periodStart: start(2) });
+    });
+
     it('persists decimal settings and keeps concurrent shared taps exact and idempotent', async () => {
         const owner = await sharingAccount('PREMIUM');
         const member = await sharingAccount('BASIC');

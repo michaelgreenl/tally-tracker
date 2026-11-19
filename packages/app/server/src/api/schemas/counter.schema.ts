@@ -8,13 +8,22 @@ import {
     counterMetricSchema,
     counterGoalSchema,
     resetIntervalSchema,
+    resetWeekdaySchema,
     resetZoneSchema,
 } from '@tally/core';
 
 // The reset interval and its time zone are one setting. A request sends both, or neither.
-const hasWholeResetRule = ({ resetInterval, resetZone }: { resetInterval?: unknown; resetZone?: unknown }) =>
+const hasWholeResetRule = ({
+    resetInterval,
+    resetZone,
+    resetWeekday,
+}: {
+    resetInterval?: unknown;
+    resetZone?: unknown;
+    resetWeekday?: unknown;
+}) =>
     resetInterval === undefined
-        ? resetZone === undefined
+        ? resetZone === undefined && resetWeekday === undefined
         : resetZone !== undefined && (resetInterval === null) === (resetZone === null);
 const resetRuleError = { path: ['resetZone'], message: 'Send the reset interval and its time zone together.' };
 
@@ -29,6 +38,7 @@ const createCounterBaseSchema = z
         goal: counterGoalSchema.optional(),
         resetInterval: resetIntervalSchema.optional(),
         resetZone: resetZoneSchema.optional(),
+        resetWeekday: resetWeekdaySchema.optional(),
     })
     .refine(hasWholeResetRule, resetRuleError);
 
@@ -67,6 +77,7 @@ export const updateCounterSchema = z.object({
             goal: counterGoalSchema.optional(),
             resetInterval: resetIntervalSchema.optional(),
             resetZone: resetZoneSchema.optional(),
+            resetWeekday: resetWeekdaySchema.optional(),
         })
         .refine(hasWholeResetRule, resetRuleError),
 });

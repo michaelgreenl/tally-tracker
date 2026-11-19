@@ -104,6 +104,7 @@ export const CounterScalarFieldEnumSchema = z.enum([
     'inviteCode',
     'resetInterval',
     'resetZone',
+    'resetWeekday',
     'periodStart',
     'userId',
     'createdAt',
@@ -249,6 +250,7 @@ export const CounterSchema = z.object({
     color: z.string().nullable(),
     inviteCode: z.string().nullable(),
     resetZone: z.string().nullable(),
+    resetWeekday: z.number().int().nullable(),
     periodStart: z.coerce.date().nullable(),
     userId: z.string(),
     createdAt: z.coerce.date(),
@@ -442,6 +444,7 @@ export const CounterSelectSchema: z.ZodType<Prisma.CounterSelect> = z
         inviteCode: z.boolean().optional(),
         resetInterval: z.boolean().optional(),
         resetZone: z.boolean().optional(),
+        resetWeekday: z.boolean().optional(),
         periodStart: z.boolean().optional(),
         userId: z.boolean().optional(),
         createdAt: z.boolean().optional(),
@@ -772,6 +775,10 @@ export const CounterWhereInputSchema: z.ZodType<Prisma.CounterWhereInput> = z.st
         .union([z.lazy(() => StringNullableFilterSchema), z.string()])
         .optional()
         .nullable(),
+    resetWeekday: z
+        .union([z.lazy(() => IntNullableFilterSchema), z.number()])
+        .optional()
+        .nullable(),
     periodStart: z
         .union([z.lazy(() => DateTimeNullableFilterSchema), z.coerce.date()])
         .optional()
@@ -797,6 +804,7 @@ export const CounterOrderByWithRelationInputSchema: z.ZodType<Prisma.CounterOrde
     inviteCode: z.union([z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema)]).optional(),
     resetInterval: z.union([z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema)]).optional(),
     resetZone: z.union([z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema)]).optional(),
+    resetWeekday: z.union([z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema)]).optional(),
     periodStart: z.union([z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema)]).optional(),
     userId: z.lazy(() => SortOrderSchema).optional(),
     createdAt: z.lazy(() => SortOrderSchema).optional(),
@@ -895,6 +903,10 @@ export const CounterWhereUniqueInputSchema: z.ZodType<Prisma.CounterWhereUniqueI
                 .union([z.lazy(() => StringNullableFilterSchema), z.string()])
                 .optional()
                 .nullable(),
+            resetWeekday: z
+                .union([z.lazy(() => IntNullableFilterSchema), z.number().int()])
+                .optional()
+                .nullable(),
             periodStart: z
                 .union([z.lazy(() => DateTimeNullableFilterSchema), z.coerce.date()])
                 .optional()
@@ -924,6 +936,7 @@ export const CounterOrderByWithAggregationInputSchema: z.ZodType<Prisma.CounterO
         inviteCode: z.union([z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema)]).optional(),
         resetInterval: z.union([z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema)]).optional(),
         resetZone: z.union([z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema)]).optional(),
+        resetWeekday: z.union([z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema)]).optional(),
         periodStart: z.union([z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema)]).optional(),
         userId: z.lazy(() => SortOrderSchema).optional(),
         createdAt: z.lazy(() => SortOrderSchema).optional(),
@@ -1022,6 +1035,10 @@ export const CounterScalarWhereWithAggregatesInputSchema: z.ZodType<Prisma.Count
             .nullable(),
         resetZone: z
             .union([z.lazy(() => StringNullableWithAggregatesFilterSchema), z.string()])
+            .optional()
+            .nullable(),
+        resetWeekday: z
+            .union([z.lazy(() => IntNullableWithAggregatesFilterSchema), z.number()])
             .optional()
             .nullable(),
         periodStart: z
@@ -2332,6 +2349,7 @@ export const CounterCreateInputSchema: z.ZodType<Prisma.CounterCreateInput> = z.
         .optional()
         .nullable(),
     resetZone: z.string().optional().nullable(),
+    resetWeekday: z.number().int().optional().nullable(),
     periodStart: z.coerce.date().optional().nullable(),
     createdAt: z.coerce.date().optional(),
     updatedAt: z.coerce.date().optional(),
@@ -2366,6 +2384,7 @@ export const CounterUncheckedCreateInputSchema: z.ZodType<Prisma.CounterUnchecke
         .optional()
         .nullable(),
     resetZone: z.string().optional().nullable(),
+    resetWeekday: z.number().int().optional().nullable(),
     periodStart: z.coerce.date().optional().nullable(),
     userId: z.string(),
     createdAt: z.coerce.date().optional(),
@@ -2445,6 +2464,10 @@ export const CounterUpdateInputSchema: z.ZodType<Prisma.CounterUpdateInput> = z.
         .nullable(),
     resetZone: z
         .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
+        .optional()
+        .nullable(),
+    resetWeekday: z
+        .union([z.number().int(), z.lazy(() => NullableIntFieldUpdateOperationsInputSchema)])
         .optional()
         .nullable(),
     periodStart: z
@@ -2531,6 +2554,10 @@ export const CounterUncheckedUpdateInputSchema: z.ZodType<Prisma.CounterUnchecke
         .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
         .optional()
         .nullable(),
+    resetWeekday: z
+        .union([z.number().int(), z.lazy(() => NullableIntFieldUpdateOperationsInputSchema)])
+        .optional()
+        .nullable(),
     periodStart: z
         .union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputSchema)])
         .optional()
@@ -2568,6 +2595,7 @@ export const CounterCreateManyInputSchema: z.ZodType<Prisma.CounterCreateManyInp
         .optional()
         .nullable(),
     resetZone: z.string().optional().nullable(),
+    resetWeekday: z.number().int().optional().nullable(),
     periodStart: z.coerce.date().optional().nullable(),
     userId: z.string(),
     createdAt: z.coerce.date().optional(),
@@ -2644,6 +2672,10 @@ export const CounterUpdateManyMutationInputSchema: z.ZodType<Prisma.CounterUpdat
         .nullable(),
     resetZone: z
         .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
+        .optional()
+        .nullable(),
+    resetWeekday: z
+        .union([z.number().int(), z.lazy(() => NullableIntFieldUpdateOperationsInputSchema)])
         .optional()
         .nullable(),
     periodStart: z
@@ -2724,6 +2756,10 @@ export const CounterUncheckedUpdateManyInputSchema: z.ZodType<Prisma.CounterUnch
         .nullable(),
     resetZone: z
         .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
+        .optional()
+        .nullable(),
+    resetWeekday: z
+        .union([z.number().int(), z.lazy(() => NullableIntFieldUpdateOperationsInputSchema)])
         .optional()
         .nullable(),
     periodStart: z
@@ -3892,6 +3928,20 @@ export const EnumResetIntervalNullableFilterSchema: z.ZodType<Prisma.EnumResetIn
         .nullable(),
 });
 
+export const IntNullableFilterSchema: z.ZodType<Prisma.IntNullableFilter> = z.strictObject({
+    equals: z.number().optional().nullable(),
+    in: z.number().array().optional().nullable(),
+    notIn: z.number().array().optional().nullable(),
+    lt: z.number().optional(),
+    lte: z.number().optional(),
+    gt: z.number().optional(),
+    gte: z.number().optional(),
+    not: z
+        .union([z.number(), z.lazy(() => NestedIntNullableFilterSchema)])
+        .optional()
+        .nullable(),
+});
+
 export const DateTimeNullableFilterSchema: z.ZodType<Prisma.DateTimeNullableFilter> = z.strictObject({
     equals: z.coerce.date().optional().nullable(),
     in: z.coerce.date().array().optional().nullable(),
@@ -3986,6 +4036,7 @@ export const CounterCountOrderByAggregateInputSchema: z.ZodType<Prisma.CounterCo
         inviteCode: z.lazy(() => SortOrderSchema).optional(),
         resetInterval: z.lazy(() => SortOrderSchema).optional(),
         resetZone: z.lazy(() => SortOrderSchema).optional(),
+        resetWeekday: z.lazy(() => SortOrderSchema).optional(),
         periodStart: z.lazy(() => SortOrderSchema).optional(),
         userId: z.lazy(() => SortOrderSchema).optional(),
         createdAt: z.lazy(() => SortOrderSchema).optional(),
@@ -3996,6 +4047,7 @@ export const CounterAvgOrderByAggregateInputSchema: z.ZodType<Prisma.CounterAvgO
     count: z.lazy(() => SortOrderSchema).optional(),
     increment: z.lazy(() => SortOrderSchema).optional(),
     goal: z.lazy(() => SortOrderSchema).optional(),
+    resetWeekday: z.lazy(() => SortOrderSchema).optional(),
 });
 
 export const CounterMaxOrderByAggregateInputSchema: z.ZodType<Prisma.CounterMaxOrderByAggregateInput> = z.strictObject({
@@ -4010,6 +4062,7 @@ export const CounterMaxOrderByAggregateInputSchema: z.ZodType<Prisma.CounterMaxO
     inviteCode: z.lazy(() => SortOrderSchema).optional(),
     resetInterval: z.lazy(() => SortOrderSchema).optional(),
     resetZone: z.lazy(() => SortOrderSchema).optional(),
+    resetWeekday: z.lazy(() => SortOrderSchema).optional(),
     periodStart: z.lazy(() => SortOrderSchema).optional(),
     userId: z.lazy(() => SortOrderSchema).optional(),
     createdAt: z.lazy(() => SortOrderSchema).optional(),
@@ -4028,6 +4081,7 @@ export const CounterMinOrderByAggregateInputSchema: z.ZodType<Prisma.CounterMinO
     inviteCode: z.lazy(() => SortOrderSchema).optional(),
     resetInterval: z.lazy(() => SortOrderSchema).optional(),
     resetZone: z.lazy(() => SortOrderSchema).optional(),
+    resetWeekday: z.lazy(() => SortOrderSchema).optional(),
     periodStart: z.lazy(() => SortOrderSchema).optional(),
     userId: z.lazy(() => SortOrderSchema).optional(),
     createdAt: z.lazy(() => SortOrderSchema).optional(),
@@ -4038,6 +4092,7 @@ export const CounterSumOrderByAggregateInputSchema: z.ZodType<Prisma.CounterSumO
     count: z.lazy(() => SortOrderSchema).optional(),
     increment: z.lazy(() => SortOrderSchema).optional(),
     goal: z.lazy(() => SortOrderSchema).optional(),
+    resetWeekday: z.lazy(() => SortOrderSchema).optional(),
 });
 
 export const StringWithAggregatesFilterSchema: z.ZodType<Prisma.StringWithAggregatesFilter> = z.strictObject({
@@ -4263,6 +4318,25 @@ export const EnumResetIntervalNullableWithAggregatesFilterSchema: z.ZodType<Pris
         _min: z.lazy(() => NestedEnumResetIntervalNullableFilterSchema).optional(),
         _max: z.lazy(() => NestedEnumResetIntervalNullableFilterSchema).optional(),
     });
+
+export const IntNullableWithAggregatesFilterSchema: z.ZodType<Prisma.IntNullableWithAggregatesFilter> = z.strictObject({
+    equals: z.number().optional().nullable(),
+    in: z.number().array().optional().nullable(),
+    notIn: z.number().array().optional().nullable(),
+    lt: z.number().optional(),
+    lte: z.number().optional(),
+    gt: z.number().optional(),
+    gte: z.number().optional(),
+    not: z
+        .union([z.number(), z.lazy(() => NestedIntNullableWithAggregatesFilterSchema)])
+        .optional()
+        .nullable(),
+    _count: z.lazy(() => NestedIntNullableFilterSchema).optional(),
+    _avg: z.lazy(() => NestedFloatNullableFilterSchema).optional(),
+    _sum: z.lazy(() => NestedIntNullableFilterSchema).optional(),
+    _min: z.lazy(() => NestedIntNullableFilterSchema).optional(),
+    _max: z.lazy(() => NestedIntNullableFilterSchema).optional(),
+});
 
 export const DateTimeNullableWithAggregatesFilterSchema: z.ZodType<Prisma.DateTimeNullableWithAggregatesFilter> =
     z.strictObject({
@@ -4551,20 +4625,6 @@ export const EnumIdempotencyStatusFilterSchema: z.ZodType<Prisma.EnumIdempotency
         .optional(),
 });
 
-export const IntNullableFilterSchema: z.ZodType<Prisma.IntNullableFilter> = z.strictObject({
-    equals: z.number().optional().nullable(),
-    in: z.number().array().optional().nullable(),
-    notIn: z.number().array().optional().nullable(),
-    lt: z.number().optional(),
-    lte: z.number().optional(),
-    gt: z.number().optional(),
-    gte: z.number().optional(),
-    not: z
-        .union([z.number(), z.lazy(() => NestedIntNullableFilterSchema)])
-        .optional()
-        .nullable(),
-});
-
 export const JsonNullableFilterSchema: z.ZodType<Prisma.JsonNullableFilter> = z.strictObject({
     equals: InputJsonValueSchema.optional(),
     path: z.string().array().optional(),
@@ -4647,25 +4707,6 @@ export const EnumIdempotencyStatusWithAggregatesFilterSchema: z.ZodType<Prisma.E
         _min: z.lazy(() => NestedEnumIdempotencyStatusFilterSchema).optional(),
         _max: z.lazy(() => NestedEnumIdempotencyStatusFilterSchema).optional(),
     });
-
-export const IntNullableWithAggregatesFilterSchema: z.ZodType<Prisma.IntNullableWithAggregatesFilter> = z.strictObject({
-    equals: z.number().optional().nullable(),
-    in: z.number().array().optional().nullable(),
-    notIn: z.number().array().optional().nullable(),
-    lt: z.number().optional(),
-    lte: z.number().optional(),
-    gt: z.number().optional(),
-    gte: z.number().optional(),
-    not: z
-        .union([z.number(), z.lazy(() => NestedIntNullableWithAggregatesFilterSchema)])
-        .optional()
-        .nullable(),
-    _count: z.lazy(() => NestedIntNullableFilterSchema).optional(),
-    _avg: z.lazy(() => NestedFloatNullableFilterSchema).optional(),
-    _sum: z.lazy(() => NestedIntNullableFilterSchema).optional(),
-    _min: z.lazy(() => NestedIntNullableFilterSchema).optional(),
-    _max: z.lazy(() => NestedIntNullableFilterSchema).optional(),
-});
 
 export const JsonNullableWithAggregatesFilterSchema: z.ZodType<Prisma.JsonNullableWithAggregatesFilter> =
     z.strictObject({
@@ -5244,6 +5285,15 @@ export const NullableEnumResetIntervalFieldUpdateOperationsInputSchema: z.ZodTyp
             .lazy(() => ResetIntervalSchema)
             .optional()
             .nullable(),
+    });
+
+export const NullableIntFieldUpdateOperationsInputSchema: z.ZodType<Prisma.NullableIntFieldUpdateOperationsInput> =
+    z.strictObject({
+        set: z.number().optional().nullable(),
+        increment: z.number().optional(),
+        decrement: z.number().optional(),
+        multiply: z.number().optional(),
+        divide: z.number().optional(),
     });
 
 export const NullableDateTimeFieldUpdateOperationsInputSchema: z.ZodType<Prisma.NullableDateTimeFieldUpdateOperationsInput> =
@@ -5889,15 +5939,6 @@ export const UserUpdateOneRequiredWithoutSharedCountersNestedInputSchema: z.ZodT
 export const EnumIdempotencyStatusFieldUpdateOperationsInputSchema: z.ZodType<Prisma.EnumIdempotencyStatusFieldUpdateOperationsInput> =
     z.strictObject({
         set: z.lazy(() => IdempotencyStatusSchema).optional(),
-    });
-
-export const NullableIntFieldUpdateOperationsInputSchema: z.ZodType<Prisma.NullableIntFieldUpdateOperationsInput> =
-    z.strictObject({
-        set: z.number().optional().nullable(),
-        increment: z.number().optional(),
-        decrement: z.number().optional(),
-        multiply: z.number().optional(),
-        divide: z.number().optional(),
     });
 
 export const UserCreateNestedOneWithoutRefreshTokensInputSchema: z.ZodType<Prisma.UserCreateNestedOneWithoutRefreshTokensInput> =
@@ -7210,6 +7251,20 @@ export const NestedEnumResetIntervalNullableFilterSchema: z.ZodType<Prisma.Neste
             .nullable(),
     });
 
+export const NestedIntNullableFilterSchema: z.ZodType<Prisma.NestedIntNullableFilter> = z.strictObject({
+    equals: z.number().optional().nullable(),
+    in: z.number().array().optional().nullable(),
+    notIn: z.number().array().optional().nullable(),
+    lt: z.number().optional(),
+    lte: z.number().optional(),
+    gt: z.number().optional(),
+    gte: z.number().optional(),
+    not: z
+        .union([z.number(), z.lazy(() => NestedIntNullableFilterSchema)])
+        .optional()
+        .nullable(),
+});
+
 export const NestedDateTimeNullableFilterSchema: z.ZodType<Prisma.NestedDateTimeNullableFilter> = z.strictObject({
     equals: z.coerce.date().optional().nullable(),
     in: z.coerce.date().array().optional().nullable(),
@@ -7363,20 +7418,6 @@ export const NestedStringNullableWithAggregatesFilterSchema: z.ZodType<Prisma.Ne
         _max: z.lazy(() => NestedStringNullableFilterSchema).optional(),
     });
 
-export const NestedIntNullableFilterSchema: z.ZodType<Prisma.NestedIntNullableFilter> = z.strictObject({
-    equals: z.number().optional().nullable(),
-    in: z.number().array().optional().nullable(),
-    notIn: z.number().array().optional().nullable(),
-    lt: z.number().optional(),
-    lte: z.number().optional(),
-    gt: z.number().optional(),
-    gte: z.number().optional(),
-    not: z
-        .union([z.number(), z.lazy(() => NestedIntNullableFilterSchema)])
-        .optional()
-        .nullable(),
-});
-
 export const NestedDecimalNullableWithAggregatesFilterSchema: z.ZodType<Prisma.NestedDecimalNullableWithAggregatesFilter> =
     z.strictObject({
         equals: z
@@ -7494,6 +7535,40 @@ export const NestedEnumResetIntervalNullableWithAggregatesFilterSchema: z.ZodTyp
         _min: z.lazy(() => NestedEnumResetIntervalNullableFilterSchema).optional(),
         _max: z.lazy(() => NestedEnumResetIntervalNullableFilterSchema).optional(),
     });
+
+export const NestedIntNullableWithAggregatesFilterSchema: z.ZodType<Prisma.NestedIntNullableWithAggregatesFilter> =
+    z.strictObject({
+        equals: z.number().optional().nullable(),
+        in: z.number().array().optional().nullable(),
+        notIn: z.number().array().optional().nullable(),
+        lt: z.number().optional(),
+        lte: z.number().optional(),
+        gt: z.number().optional(),
+        gte: z.number().optional(),
+        not: z
+            .union([z.number(), z.lazy(() => NestedIntNullableWithAggregatesFilterSchema)])
+            .optional()
+            .nullable(),
+        _count: z.lazy(() => NestedIntNullableFilterSchema).optional(),
+        _avg: z.lazy(() => NestedFloatNullableFilterSchema).optional(),
+        _sum: z.lazy(() => NestedIntNullableFilterSchema).optional(),
+        _min: z.lazy(() => NestedIntNullableFilterSchema).optional(),
+        _max: z.lazy(() => NestedIntNullableFilterSchema).optional(),
+    });
+
+export const NestedFloatNullableFilterSchema: z.ZodType<Prisma.NestedFloatNullableFilter> = z.strictObject({
+    equals: z.number().optional().nullable(),
+    in: z.number().array().optional().nullable(),
+    notIn: z.number().array().optional().nullable(),
+    lt: z.number().optional(),
+    lte: z.number().optional(),
+    gt: z.number().optional(),
+    gte: z.number().optional(),
+    not: z
+        .union([z.number(), z.lazy(() => NestedFloatNullableFilterSchema)])
+        .optional()
+        .nullable(),
+});
 
 export const NestedDateTimeNullableWithAggregatesFilterSchema: z.ZodType<Prisma.NestedDateTimeNullableWithAggregatesFilter> =
     z.strictObject({
@@ -7682,40 +7757,6 @@ export const NestedEnumIdempotencyStatusWithAggregatesFilterSchema: z.ZodType<Pr
         _min: z.lazy(() => NestedEnumIdempotencyStatusFilterSchema).optional(),
         _max: z.lazy(() => NestedEnumIdempotencyStatusFilterSchema).optional(),
     });
-
-export const NestedIntNullableWithAggregatesFilterSchema: z.ZodType<Prisma.NestedIntNullableWithAggregatesFilter> =
-    z.strictObject({
-        equals: z.number().optional().nullable(),
-        in: z.number().array().optional().nullable(),
-        notIn: z.number().array().optional().nullable(),
-        lt: z.number().optional(),
-        lte: z.number().optional(),
-        gt: z.number().optional(),
-        gte: z.number().optional(),
-        not: z
-            .union([z.number(), z.lazy(() => NestedIntNullableWithAggregatesFilterSchema)])
-            .optional()
-            .nullable(),
-        _count: z.lazy(() => NestedIntNullableFilterSchema).optional(),
-        _avg: z.lazy(() => NestedFloatNullableFilterSchema).optional(),
-        _sum: z.lazy(() => NestedIntNullableFilterSchema).optional(),
-        _min: z.lazy(() => NestedIntNullableFilterSchema).optional(),
-        _max: z.lazy(() => NestedIntNullableFilterSchema).optional(),
-    });
-
-export const NestedFloatNullableFilterSchema: z.ZodType<Prisma.NestedFloatNullableFilter> = z.strictObject({
-    equals: z.number().optional().nullable(),
-    in: z.number().array().optional().nullable(),
-    notIn: z.number().array().optional().nullable(),
-    lt: z.number().optional(),
-    lte: z.number().optional(),
-    gt: z.number().optional(),
-    gte: z.number().optional(),
-    not: z
-        .union([z.number(), z.lazy(() => NestedFloatNullableFilterSchema)])
-        .optional()
-        .nullable(),
-});
 
 export const NestedJsonNullableFilterSchema: z.ZodType<Prisma.NestedJsonNullableFilter> = z.strictObject({
     equals: InputJsonValueSchema.optional(),
@@ -8356,6 +8397,7 @@ export const CounterCreateWithoutChangesInputSchema: z.ZodType<Prisma.CounterCre
             .optional()
             .nullable(),
         resetZone: z.string().optional().nullable(),
+        resetWeekday: z.number().int().optional().nullable(),
         periodStart: z.coerce.date().optional().nullable(),
         createdAt: z.coerce.date().optional(),
         updatedAt: z.coerce.date().optional(),
@@ -8390,6 +8432,7 @@ export const CounterUncheckedCreateWithoutChangesInputSchema: z.ZodType<Prisma.C
             .optional()
             .nullable(),
         resetZone: z.string().optional().nullable(),
+        resetWeekday: z.number().int().optional().nullable(),
         periodStart: z.coerce.date().optional().nullable(),
         userId: z.string(),
         createdAt: z.coerce.date().optional(),
@@ -8563,6 +8606,10 @@ export const CounterUpdateWithoutChangesInputSchema: z.ZodType<Prisma.CounterUpd
             .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
             .optional()
             .nullable(),
+        resetWeekday: z
+            .union([z.number().int(), z.lazy(() => NullableIntFieldUpdateOperationsInputSchema)])
+            .optional()
+            .nullable(),
         periodStart: z
             .union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputSchema)])
             .optional()
@@ -8645,6 +8692,10 @@ export const CounterUncheckedUpdateWithoutChangesInputSchema: z.ZodType<Prisma.C
             .nullable(),
         resetZone: z
             .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
+            .optional()
+            .nullable(),
+        resetWeekday: z
+            .union([z.number().int(), z.lazy(() => NullableIntFieldUpdateOperationsInputSchema)])
             .optional()
             .nullable(),
         periodStart: z
@@ -8822,6 +8873,7 @@ export const CounterCreateWithoutActivityInputSchema: z.ZodType<Prisma.CounterCr
             .optional()
             .nullable(),
         resetZone: z.string().optional().nullable(),
+        resetWeekday: z.number().int().optional().nullable(),
         periodStart: z.coerce.date().optional().nullable(),
         createdAt: z.coerce.date().optional(),
         updatedAt: z.coerce.date().optional(),
@@ -8856,6 +8908,7 @@ export const CounterUncheckedCreateWithoutActivityInputSchema: z.ZodType<Prisma.
             .optional()
             .nullable(),
         resetZone: z.string().optional().nullable(),
+        resetWeekday: z.number().int().optional().nullable(),
         periodStart: z.coerce.date().optional().nullable(),
         userId: z.string(),
         createdAt: z.coerce.date().optional(),
@@ -9029,6 +9082,10 @@ export const CounterUpdateWithoutActivityInputSchema: z.ZodType<Prisma.CounterUp
             .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
             .optional()
             .nullable(),
+        resetWeekday: z
+            .union([z.number().int(), z.lazy(() => NullableIntFieldUpdateOperationsInputSchema)])
+            .optional()
+            .nullable(),
         periodStart: z
             .union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputSchema)])
             .optional()
@@ -9111,6 +9168,10 @@ export const CounterUncheckedUpdateWithoutActivityInputSchema: z.ZodType<Prisma.
             .nullable(),
         resetZone: z
             .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
+            .optional()
+            .nullable(),
+        resetWeekday: z
+            .union([z.number().int(), z.lazy(() => NullableIntFieldUpdateOperationsInputSchema)])
             .optional()
             .nullable(),
         periodStart: z
@@ -9287,6 +9348,7 @@ export const CounterCreateWithoutSharesInputSchema: z.ZodType<Prisma.CounterCrea
         .optional()
         .nullable(),
     resetZone: z.string().optional().nullable(),
+    resetWeekday: z.number().int().optional().nullable(),
     periodStart: z.coerce.date().optional().nullable(),
     createdAt: z.coerce.date().optional(),
     updatedAt: z.coerce.date().optional(),
@@ -9321,6 +9383,7 @@ export const CounterUncheckedCreateWithoutSharesInputSchema: z.ZodType<Prisma.Co
             .optional()
             .nullable(),
         resetZone: z.string().optional().nullable(),
+        resetWeekday: z.number().int().optional().nullable(),
         periodStart: z.coerce.date().optional().nullable(),
         userId: z.string(),
         createdAt: z.coerce.date().optional(),
@@ -9492,6 +9555,10 @@ export const CounterUpdateWithoutSharesInputSchema: z.ZodType<Prisma.CounterUpda
         .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
         .optional()
         .nullable(),
+    resetWeekday: z
+        .union([z.number().int(), z.lazy(() => NullableIntFieldUpdateOperationsInputSchema)])
+        .optional()
+        .nullable(),
     periodStart: z
         .union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputSchema)])
         .optional()
@@ -9574,6 +9641,10 @@ export const CounterUncheckedUpdateWithoutSharesInputSchema: z.ZodType<Prisma.Co
             .nullable(),
         resetZone: z
             .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
+            .optional()
+            .nullable(),
+        resetWeekday: z
+            .union([z.number().int(), z.lazy(() => NullableIntFieldUpdateOperationsInputSchema)])
             .optional()
             .nullable(),
         periodStart: z
@@ -10145,6 +10216,7 @@ export const CounterCreateWithoutOwnerInputSchema: z.ZodType<Prisma.CounterCreat
         .optional()
         .nullable(),
     resetZone: z.string().optional().nullable(),
+    resetWeekday: z.number().int().optional().nullable(),
     periodStart: z.coerce.date().optional().nullable(),
     createdAt: z.coerce.date().optional(),
     updatedAt: z.coerce.date().optional(),
@@ -10179,6 +10251,7 @@ export const CounterUncheckedCreateWithoutOwnerInputSchema: z.ZodType<Prisma.Cou
             .optional()
             .nullable(),
         resetZone: z.string().optional().nullable(),
+        resetWeekday: z.number().int().optional().nullable(),
         periodStart: z.coerce.date().optional().nullable(),
         createdAt: z.coerce.date().optional(),
         updatedAt: z.coerce.date().optional(),
@@ -10498,6 +10571,10 @@ export const CounterScalarWhereInputSchema: z.ZodType<Prisma.CounterScalarWhereI
         .nullable(),
     resetZone: z
         .union([z.lazy(() => StringNullableFilterSchema), z.string()])
+        .optional()
+        .nullable(),
+    resetWeekday: z
+        .union([z.lazy(() => IntNullableFilterSchema), z.number()])
         .optional()
         .nullable(),
     periodStart: z
@@ -10935,6 +11012,7 @@ export const CounterCreateManyOwnerInputSchema: z.ZodType<Prisma.CounterCreateMa
         .optional()
         .nullable(),
     resetZone: z.string().optional().nullable(),
+    resetWeekday: z.number().int().optional().nullable(),
     periodStart: z.coerce.date().optional().nullable(),
     createdAt: z.coerce.date().optional(),
     updatedAt: z.coerce.date().optional(),
@@ -11058,6 +11136,10 @@ export const CounterUpdateWithoutOwnerInputSchema: z.ZodType<Prisma.CounterUpdat
         .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
         .optional()
         .nullable(),
+    resetWeekday: z
+        .union([z.number().int(), z.lazy(() => NullableIntFieldUpdateOperationsInputSchema)])
+        .optional()
+        .nullable(),
     periodStart: z
         .union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputSchema)])
         .optional()
@@ -11142,6 +11224,10 @@ export const CounterUncheckedUpdateWithoutOwnerInputSchema: z.ZodType<Prisma.Cou
             .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
             .optional()
             .nullable(),
+        resetWeekday: z
+            .union([z.number().int(), z.lazy(() => NullableIntFieldUpdateOperationsInputSchema)])
+            .optional()
+            .nullable(),
         periodStart: z
             .union([z.coerce.date(), z.lazy(() => NullableDateTimeFieldUpdateOperationsInputSchema)])
             .optional()
@@ -11224,6 +11310,10 @@ export const CounterUncheckedUpdateManyWithoutOwnerInputSchema: z.ZodType<Prisma
             .nullable(),
         resetZone: z
             .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
+            .optional()
+            .nullable(),
+        resetWeekday: z
+            .union([z.number().int(), z.lazy(() => NullableIntFieldUpdateOperationsInputSchema)])
             .optional()
             .nullable(),
         periodStart: z
