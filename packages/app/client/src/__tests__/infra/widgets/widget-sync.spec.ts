@@ -128,6 +128,21 @@ it('retires taps for a removed counter only after an authoritative refresh', asy
     expect(await SyncQueue.get()).toEqual([]);
 });
 
+it('sends a tap from an ended period without adding it to the new count', async () => {
+    const scope = changeSession('alice');
+    const today = Date.parse(new Date().toISOString().slice(0, 10));
+    await CounterStorage.save([
+        { ...counter, resetInterval: 'DAILY', resetZone: 'UTC', periodStart: new Date(today).toISOString() },
+    ]);
+    const late = { ...tap(), at: today - 60_000 };
+    device.pending = [late];
+    await WidgetSync.consume(scope);
+    expect((await CounterStorage.getAll())[0].count).toBe(1);
+    expect((await SyncQueue.get()).map((item) => item.payload)).toEqual([
+        { amount: 0.1, at: new Date(late.at).toISOString() },
+    ]);
+});
+
 it('retains a tap when another device reaches the count limit, then imports it after correction', async () => {
     const scope = changeSession('alice');
     const maximum = 999_999_999.999999;

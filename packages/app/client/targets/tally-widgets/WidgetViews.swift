@@ -4,6 +4,16 @@ import WidgetKit
 
 private let tallyURL = URL(string: "tally://home")!
 private let accent = Color(red: 15 / 255, green: 120 / 255, blue: 153 / 255)
+private let goalReached = Color(red: 74 / 255, green: 222 / 255, blue: 128 / 255)
+private let periods = ["DAILY": "today", "WEEKLY": "this week", "MONTHLY": "this month"]
+
+// The line below the count, for example "of 4 today". The app card uses the same text.
+private struct Progress {
+  let goal: String?
+  let period: String?
+  let reached: Bool
+  var caption: String { [goal.map { "of \($0)" }, period].compactMap { $0 }.joined(separator: " ") }
+}
 
 // Same marks as the app logo (src/components/shared/tally-logo.tsx) in its -180 0 1200 740 viewBox.
 struct TallyMark: Shape {
@@ -56,13 +66,36 @@ struct CounterWidgetView: View {
                 controls(counter, owner: owner)
                   .frame(width: geometry.size.width * 3 / 4)
                 Spacer(minLength: 4)
-                TallyMark().frame(width: 22, height: 22).accessibilityHidden(true)
-                  .frame(maxWidth: .infinity, alignment: .leading)
+                ZStack {
+                  TallyMark().frame(width: 22, height: 22).accessibilityHidden(true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                  if let progress = progress(counter) {
+                    progressLabel(progress).frame(maxWidth: geometry.size.width / 2)
+                  }
+                }
               }
               .frame(width: geometry.size.width, height: geometry.size.height)
             }
           } else if family == .accessoryRectangular {
             header(counter)
+          } else if family == .accessoryCircular, let goal = counter.goal, goal > 0 {
+            // The ring fills as the count reaches the goal.
+            Gauge(value: min(max(counter.count, 0), goal), in: 0...goal) {
+              EmptyView()
+            } currentValueLabel: {
+              VStack(spacing: 0) {
+                Text(counter.title)
+                  .font(.system(size: 9, weight: .semibold))
+                  .lineLimit(1)
+                  .minimumScaleFactor(0.5)
+                value(counter, size: 20)
+              }
+              .padding(.horizontal, 4)
+            }
+            .gaugeStyle(.accessoryCircularCapacity)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(
+              "\(counter.title), \(counter.count.formatted()) of \(goal.formatted())")
           } else if family == .accessoryCircular {
             VStack(spacing: 0) {
               Text(counter.title)
@@ -118,7 +151,15 @@ struct CounterWidgetView: View {
           Spacer(minLength: 4)
           value(counter).frame(maxWidth: .infinity)
           Spacer(minLength: 4)
-          incrementLabel(counter).frame(maxWidth: .infinity, alignment: .leading)
+          // A goal or reset replaces the increment. The buttons still describe the increment.
+          Group {
+            if let progress = progress(counter) {
+              progressLabel(progress)
+            } else {
+              incrementLabel(counter)
+            }
+          }
+          .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(
           width: geometry.size.width - buttonSize - 8, height: geometry.size.height,
@@ -192,14 +233,43 @@ struct CounterWidgetView: View {
     .accessibilityLabel("Increment \(counter.increment.formatted())")
   }
 
-  private func value(_ counter: WidgetCounter) -> some View {
-    let size: CGFloat
+  private func progress(_ counter: WidgetCounter) -> Progress? {
+    let period = counter.resetInterval.flatMap { periods[$0] }
+    guard counter.goal != nil || period != nil else { return nil }
+    return Progress(
+      goal: counter.goal?.formatted(.number.precision(.fractionLength(0...6)).locale(locale)),
+      period: period, reached: counter.goal.map { counter.count >= $0 } ?? false)
+  }
+
+  private func progressLabel(_ progress: Progress) -> some View {
+    let line = { (caption: String) in
+      HStack(spacing: 3) {
+        if progress.reached {
+          Image(systemName: "checkmark").font(.system(size: 11, weight: .bold))
+        }
+        Text(caption).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+      }
+    }
+    return ViewThatFits(in: .horizontal) {
+      line(progress.caption)
+      // A narrow widget drops the period before it makes the text smaller.
+      if let goal = progress.goal, progress.period != nil { line("of \(goal)") }
+      line(progress.caption).minimumScaleFactor(0.6)
+    }
+    .foregroundStyle(progress.reached ? goalReached : Color(white: 181 / 255))
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(progress.reached ? "\(progress.caption), goal reached" : progress.caption)
+  }
+
+  private func value(_ counter: WidgetCounter, size custom: CGFloat? = nil) -> some View {
+    var size: CGFloat
     switch family {
     case .systemSmall: size = 64
     case .accessoryCircular: size = 28
     case .accessoryRectangular: size = lockScreenCountFontSize
     default: size = countFontSize
     }
+    if let custom { size = custom }
     let baseFont = UIFont.monospacedDigitSystemFont(
       ofSize: size, weight: family == .systemSmall ? .semibold : .bold)
     let font = UIFont(

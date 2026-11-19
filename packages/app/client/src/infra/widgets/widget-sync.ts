@@ -1,4 +1,4 @@
-import { addCounterAmount, counterValueSchema } from '@tally/core/client';
+import { addCounterAmount, counterValueSchema, countsInPeriod, rollCounter } from '@tally/core/client';
 import { z } from 'zod';
 
 import { CounterStorage } from '../storage/counter-storage';
@@ -30,7 +30,20 @@ export const WidgetSync = {
         widgetBridge.publish(
             scope.userId || 'guest',
             JSON.stringify(
-                counters.map(({ id, title, count, increment, metric }) => ({ id, title, count, increment, metric })),
+                counters.map(
+                    ({ id, title, count, increment, metric, goal, resetInterval, resetZone, periodStart }) => ({
+                        id,
+                        title,
+                        count,
+                        increment,
+                        metric,
+                        goal: goal ?? null,
+                        resetInterval: resetInterval ?? null,
+                        resetZone: resetZone ?? null,
+                        // The widget reads epoch milliseconds.
+                        periodStart: periodStart ? Date.parse(periodStart) : null,
+                    }),
+                ),
             ),
             widgetReceipts,
         );
@@ -49,7 +62,9 @@ export const WidgetSync = {
         const state = await CounterStorage.getState();
         const pendingIds = new Set(taps.map((tap) => tap.id));
         const receipts = new Set(state.widgetReceipts.filter((id) => pendingIds.has(id)));
-        const counters = state.counters.map((counter) => ({ ...counter }));
+        const now = Date.now();
+        // Apply due resets first, so a tap from an ended period cannot count in the new one.
+        const counters = state.counters.map((counter) => rollCounter({ ...counter }, now));
         const accepted = taps.filter((tap) => {
             const counter = counters.find((item) => item.id === tap.counterId);
             return (
@@ -62,6 +77,11 @@ export const WidgetSync = {
         for (const tap of accepted) {
             if (receipts.has(tap.id)) continue;
             const counter = counters.find((item) => item.id === tap.counterId)!;
+            // The server records this tap in the history, but not in the current count.
+            if (!countsInPeriod(counter, tap.at ?? now)) {
+                receipts.add(tap.id);
+                continue;
+            }
             const count = counterValueSchema.safeParse(addCounterAmount(counter.count, tap.amount));
             // Keep the journal if another device moved the count to its limit.
             if (!count.success) throw new RangeError('Widget changes exceed the counter limit.');

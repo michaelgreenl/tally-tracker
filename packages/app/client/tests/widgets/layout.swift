@@ -60,7 +60,7 @@ struct WidgetLayoutChecks {
     func render(
       _ family: WidgetFamily, title: String = "Water", metric: String?, count: Double = 0,
       width: Double, height: Double, entry: CounterEntry? = nil,
-      dynamicTypeSize: DynamicTypeSize = .large
+      dynamicTypeSize: DynamicTypeSize = .large, goal: Double? = nil, resetInterval: String? = nil
     ) -> Pixels {
       let view = CounterWidgetView(
         entry: entry
@@ -68,7 +68,8 @@ struct WidgetLayoutChecks {
             date: .now, owner: "preview",
             counter:
               WidgetCounter(
-                id: "preview", title: title, count: count, increment: 16.9, metric: metric)),
+                id: "preview", title: title, count: count, increment: 16.9, metric: metric,
+                goal: goal, resetInterval: resetInterval)),
         family: family
       )
       .environment(\.colorScheme, .dark)
@@ -147,6 +148,46 @@ struct WidgetLayoutChecks {
             "Button target must stay compact and inside the widget: \(buttons)")
         }
       }
+    }
+
+    // A goal or reset replaces the increment with one progress line. The count stays centered.
+    for width in [158.0, 182.0, 188.0] {
+      let pixels = render(
+        .systemSmall, title: "Daily water intake", metric: "fl-oz", count: 3, width: width,
+        height: width, goal: 10_000, resetInterval: "MONTHLY")
+      let buttons = pixels.bands(matching: blue)
+      let left = 0..<Int((buttons[0].minX - 6) * 3)
+      let text = pixels.bands(xRange: left, matching: neutral)
+      precondition(
+        text.count == 4 && pixels.bands(xRange: left, matching: cyan).isEmpty,
+        "The progress line must replace the increment on one line: \(text)")
+      precondition(
+        abs(text[2].midY - (text[1].maxY + text[3].minY) / 2) <= 2,
+        "Count must center between the header and the progress line: \(text)")
+    }
+
+    for (width, height) in [(338.0, 158.0), (364.0, 170.0)] {
+      let medium = render(
+        .systemMedium, title: "Pushups", metric: nil, width: width, height: height, goal: 50,
+        resetInterval: "DAILY")
+      let controls = medium.bands(matching: blue).first!
+      let middle = Int(width / 4 * 3)..<Int(width * 3 / 4 * 3)
+      let caption = medium.bands(xRange: middle, matching: neutral).last!
+      precondition(
+        abs(caption.midX - width / 2) <= 1 && caption.minY > controls.maxY
+          && caption.maxY <= height - 8,
+        "The medium progress line must center below the controls: \(caption), \(controls)")
+    }
+
+    // A goal adds a ring at the edge of the one-slot counter.
+    for size in [52.0, 64.0] {
+      let ring = render(
+        .accessoryCircular, title: "Water", metric: nil, count: 2, width: size, height: size,
+        goal: 4
+      ).bands(matching: neutral).reduce(CGRect.null) { $0.union($1) }
+      precondition(
+        ring.minY <= 4 && ring.maxY >= size - 4 && abs(ring.midX - size / 2) <= 1,
+        "A circular goal counter must draw its ring at the edge: \(ring)")
     }
 
     // The one-slot counter has only a fitted name above the count, even when a metric exists.
