@@ -29,14 +29,14 @@ export const post = async (
 ) => {
     const result = await runIdempotentMutation<CounterResponse>(req, async (tx) => {
         const userId = req.user?.id;
-        const { id, title, count, color, metric, increment, goal, resetInterval, resetZone } = req.body;
+        const { id, title, count, color, metric, increment, goal, resetInterval, resetZone, resetWeekday } = req.body;
 
         if (!userId) {
             return { status: BAD_REQUEST, body: { success: false, message: 'Invalid userId' } };
         }
 
         const counter = await counterRepository.post(
-            { id, userId, title, count, color, metric, increment, goal, resetInterval, resetZone },
+            { id, userId, title, count, color, metric, increment, goal, resetInterval, resetZone, resetWeekday },
             tx,
         );
 
@@ -166,14 +166,18 @@ export const put = async (
     const result = await runIdempotentMutation<CounterResponse>(req, async (tx) => {
         const userId = req.user?.id;
         const counterId = req.params.counterId as string;
-        const { title, color, metric, increment, goal, resetInterval, resetZone } = req.body;
+        const { title, color, metric, increment, goal, resetInterval, resetZone, resetWeekday } = req.body;
 
         if (!userId) {
             return { status: BAD_REQUEST, body: { success: false, message: 'Invalid userId' } };
         }
 
         const counter = await counterRepository.put(
-            { counterId, userId, data: { title, color, metric, increment, goal, resetInterval, resetZone } },
+            {
+                counterId,
+                userId,
+                data: { title, color, metric, increment, goal, resetInterval, resetZone, resetWeekday },
+            },
             tx,
         );
 

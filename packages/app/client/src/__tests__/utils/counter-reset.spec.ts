@@ -20,6 +20,15 @@ describe('counter reset periods', () => {
         expect([iso(periodStartAt(interval, zone, at)), iso(nextResetAt(interval, zone, at))]).toEqual([start, next]);
     });
 
+    it('starts a week on the chosen day', () => {
+        // This time is on a Sunday. Weekday 4 is Wednesday.
+        const at = Date.parse('2026-11-22T12:00:00Z');
+        expect([
+            iso(periodStartAt('WEEKLY', 'America/Chicago', at, 4)),
+            iso(nextResetAt('WEEKLY', 'America/Chicago', at, 4)),
+        ]).toEqual(['2026-11-18T06:00:00.000Z', '2026-11-25T06:00:00.000Z']);
+    });
+
     it('puts every time of a year inside one period that starts where the last one ends', () => {
         const failures: string[] = [];
         for (const zone of ['America/Santiago', 'America/Havana', 'Australia/Lord_Howe']) {

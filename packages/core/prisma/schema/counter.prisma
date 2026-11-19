@@ -23,6 +23,8 @@ model Counter {
     // The count returns to zero at the start of each day, week, or month in resetZone.
     resetInterval ResetInterval? @map("reset_interval")
     resetZone     String?        @map("reset_zone") @db.VarChar(64)
+    // The day that starts a weekly period: 1 is Sunday and 7 is Saturday.
+    resetWeekday  Int?           @map("reset_weekday") @db.SmallInt
     // The start of the period that count belongs to.
     periodStart   DateTime?      @map("period_start")
 

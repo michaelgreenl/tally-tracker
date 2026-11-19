@@ -55,6 +55,7 @@ BASIC BASIC
     String invite_code "nullable"
     ResetInterval reset_interval "nullable"
     String reset_zone "nullable"
+    Int reset_weekday "nullable"
     DateTime period_start "nullable"
     String user_id 
     DateTime created_at 

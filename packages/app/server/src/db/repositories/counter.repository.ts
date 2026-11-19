@@ -2,7 +2,7 @@ import prisma from '../prisma.js';
 import { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 
-import { addCounterAmount, countsInPeriod, periodStartAt, rollCounter, withResetRule } from '@tally/core';
+import { addCounterAmount, countsInPeriod, rollCounter, withResetRule } from '@tally/core';
 
 import type {
     ShareStatusType,
@@ -20,6 +20,7 @@ type CounterRow = {
     goal: Prisma.Decimal | null;
     resetInterval: ResetIntervalType | null;
     resetZone: string | null;
+    resetWeekday: number | null;
     periodStart: Date | null;
 };
 
@@ -59,6 +60,7 @@ export const post = async (
         goal,
         resetInterval,
         resetZone,
+        resetWeekday,
     }: {
         id?: string; // Client-generated UUID for optimistic/offline creation
         userId: string;
@@ -70,9 +72,11 @@ export const post = async (
         goal?: number | null;
         resetInterval?: ResetIntervalType | null;
         resetZone?: string | null;
+        resetWeekday?: number | null;
     },
     db: DbClient = prisma,
 ) => {
+    const rule = withResetRule({ count: count ?? 0 }, { resetInterval, resetZone, resetWeekday }, Date.now());
     return db.counter
         .create({
             data: {
@@ -84,10 +88,10 @@ export const post = async (
                 metric,
                 increment,
                 goal,
-                resetInterval,
-                resetZone,
-                periodStart:
-                    resetInterval && resetZone ? new Date(periodStartAt(resetInterval, resetZone, Date.now())) : null,
+                resetInterval: rule.resetInterval,
+                resetZone: rule.resetZone,
+                resetWeekday: rule.resetWeekday,
+                periodStart: rule.periodStart,
             },
         })
         .then(serializeCounter);
@@ -234,7 +238,7 @@ export const put = async (
     {
         counterId,
         userId,
-        data: { resetInterval, resetZone, ...fields },
+        data: { resetInterval, resetZone, resetWeekday, ...fields },
     }: {
         counterId: string;
         userId: string;
@@ -248,14 +252,22 @@ export const put = async (
 
     if (!counter) return null;
 
-    const { count, periodStart } = changesRule
-        ? withResetRule(counter, resetInterval, resetZone, Date.now())
-        : { count: undefined, periodStart: undefined };
+    // A request that does not change the rule leaves these columns as they are.
+    const rule = changesRule
+        ? withResetRule(counter, { resetInterval, resetZone, resetWeekday }, Date.now())
+        : undefined;
 
     return db.counter
         .update({
             where: { id: counterId },
-            data: { ...fields, resetInterval, resetZone, count, periodStart },
+            data: {
+                ...fields,
+                resetInterval: rule?.resetInterval,
+                resetZone: rule?.resetZone,
+                resetWeekday: rule?.resetWeekday,
+                count: rule?.count,
+                periodStart: rule?.periodStart,
+            },
         })
         .then(serializeCounter);
 };

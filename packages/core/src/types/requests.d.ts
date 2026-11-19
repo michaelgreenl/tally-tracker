@@ -67,6 +67,7 @@ export interface CreateCounterRequest {
     goal?: number | null;
     resetInterval?: ResetIntervalType | null;
     resetZone?: string | null;
+    resetWeekday?: number | null;
 }
 
 export interface UpdateCounterRequest {
@@ -75,9 +76,11 @@ export interface UpdateCounterRequest {
     metric?: string | null;
     increment?: number;
     goal?: number | null;
-    // Send both reset fields together. The zone is an IANA name, for example America/Chicago.
+    // Send the interval and the zone together. The zone is an IANA name, for example America/Chicago.
     resetInterval?: ResetIntervalType | null;
     resetZone?: string | null;
+    // The day that starts a weekly period: 1 is Sunday and 7 is Saturday.
+    resetWeekday?: number | null;
 }
 
 export interface IncrementCounterRequest {

@@ -22,7 +22,16 @@ export type ClientUser = Omit<
 
 export type ClientCounter = Omit<
     Counter,
-    'createdAt' | 'updatedAt' | 'color' | 'count' | 'increment' | 'goal' | 'resetInterval' | 'resetZone' | 'periodStart'
+    | 'createdAt'
+    | 'updatedAt'
+    | 'color'
+    | 'count'
+    | 'increment'
+    | 'goal'
+    | 'resetInterval'
+    | 'resetZone'
+    | 'resetWeekday'
+    | 'periodStart'
 > & {
     count: number;
     increment: number;
@@ -31,6 +40,7 @@ export type ClientCounter = Omit<
     goal?: number | null;
     resetInterval?: ResetIntervalType | null;
     resetZone?: string | null;
+    resetWeekday?: number | null;
     // ISO time. The start of the period that count belongs to.
     periodStart?: string | null;
     shares?: CounterShare[];

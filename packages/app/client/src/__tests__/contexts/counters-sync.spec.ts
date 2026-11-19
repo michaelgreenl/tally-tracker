@@ -10,6 +10,8 @@ import { SyncQueue } from '../../infra/sync/sync-queue';
 import { changeSession } from '../../services/session/session-scope';
 import { ApiError } from '../../infra/http/api';
 
+import { periodStartAt } from '@tally/core/client';
+
 import type { ClientCounter, HexColor } from '@tally/core/client';
 import type { Root } from 'react-dom/client';
 
@@ -136,6 +138,30 @@ it('resets a daily count at midnight while the app stays open', async () => {
     } finally {
         vi.useRealTimers();
     }
+});
+
+it('keeps the count when a weekly reset changes to a daily reset', async () => {
+    // The week started 6 days ago, so the old weekly period is older than today.
+    const tomorrow = ((new Date().getUTCDay() + 1) % 7) + 1;
+    const weekly = {
+        ...initial,
+        count: 3,
+        resetInterval: 'WEEKLY' as const,
+        resetZone: 'UTC',
+        resetWeekday: tomorrow,
+        periodStart: new Date(periodStartAt('WEEKLY', 'UTC', Date.now(), tomorrow)).toISOString(),
+    };
+    remote = [weekly];
+    await act(async () => bridge.update());
+    // The change cannot reach the server, so the count on screen is the app's own result.
+    bridge.fetch.mockImplementation(async (_path: string, options: { method: string }) => {
+        if (options.method === 'PUT') throw new Error('Offline');
+        return { success: true, data: { counters: structuredClone(remote) } };
+    });
+    await act(async () => {
+        await state.updateCounter(weekly.id, { resetInterval: 'DAILY' });
+    });
+    expect(state.counters[0]).toMatchObject({ count: 3, resetInterval: 'DAILY' });
 });
 
 it('checks an existing invite with the server instead of rejecting it from a cached Basic quota', async () => {

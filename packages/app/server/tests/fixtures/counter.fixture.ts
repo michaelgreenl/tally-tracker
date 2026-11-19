@@ -12,6 +12,7 @@ type CounterFixture = {
     goal: number | null;
     resetInterval: 'DAILY' | 'WEEKLY' | 'MONTHLY' | null;
     resetZone: string | null;
+    resetWeekday: number | null;
     periodStart: string | null;
     color: string | null;
     type: CounterType;
@@ -41,6 +42,7 @@ export const buildCounter = (overrides: Partial<CounterFixture> = {}): CounterFi
     goal: null,
     resetInterval: null,
     resetZone: null,
+    resetWeekday: null,
     periodStart: null,
     color: null,
     type: 'PERSONAL' as CounterType,
