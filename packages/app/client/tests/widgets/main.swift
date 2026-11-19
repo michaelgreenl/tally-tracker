@@ -120,6 +120,13 @@ try require(
   steps(0, day: 0).nextReset(after: dayOne.addingTimeInterval(60))
     == dayOne.addingTimeInterval(86_400),
   "The next reset must be the next midnight")
+// 2026-01-01 is a Thursday. A week that starts on Wednesday (4) ends six days later.
+try require(
+  WidgetCounter(
+    id: "week", title: "Week", count: 0, increment: 1, metric: nil, resetInterval: "WEEKLY",
+    resetZone: "UTC", resetWeekday: 4, periodStart: dayOne.timeIntervalSince1970 * 1000
+  ).nextReset(after: dayOne.addingTimeInterval(60)) == dayOne.addingTimeInterval(6 * 86_400),
+  "A weekly reset must start on the chosen day")
 try Data("broken".utf8).write(to: directory.appendingPathComponent("widgets.json"))
 do {
   _ = try store.read()
