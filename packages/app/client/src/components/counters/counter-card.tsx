@@ -33,7 +33,6 @@ type CounterCardProps = {
     onEditIncrement: (counter: ClientCounter) => void;
     onEditCount: (counter: ClientCounter) => void;
     onMembers: (counter: ClientCounter) => void;
-    onRemind: (counter: ClientCounter) => void;
     onIncrement: (counterId: string, amount: number) => void;
     onNotice: (message: string) => void;
     canReorder: boolean;
@@ -49,7 +48,6 @@ export function CounterCard({
     onEditIncrement,
     onEditCount,
     onMembers,
-    onRemind,
     onIncrement,
     onNotice,
     canReorder,
@@ -58,7 +56,7 @@ export function CounterCard({
 }: CounterCardProps) {
     const { isPremium, user } = useSession();
     const router = useRouter();
-    const { shareCounter, onlineUserIds, remindersSupported } = useCounters();
+    const { shareCounter, onlineUserIds } = useCounters();
     const [sharing, setSharing] = useState(false);
     const increment = counter.increment ?? 1;
     const progress = counterProgress(counter);
@@ -148,14 +146,12 @@ export function CounterCard({
                                 isOwner={counter.userId === (user?.id ?? 'guest')}
                                 busy={sharing}
                                 canReorder={canReorder}
-                                canRemind={remindersSupported}
                                 onAction={(action) => {
                                     hapticFeedback();
                                     if (action === 'edit') onEdit(counter);
                                     else if (action === 'reset') onReset(counter);
                                     else if (action === 'delete') onDelete(counter);
                                     else if (action === 'reorder') onReorder();
-                                    else if (action === 'reminder') onRemind(counter);
                                     else void share();
                                 }}
                             >

@@ -13,7 +13,6 @@ import { CounterForm } from '../components/counters/counter-form';
 import { CounterValueDialog } from '../components/counters/counter-value-dialog';
 import { CounterList } from '../components/counters/counter-list';
 import { CounterMembersDialog } from '../components/counters/counter-members-dialog';
-import { CounterReminderDialog } from '../components/counters/counter-reminder-dialog';
 import { Dialog } from '../components/shared/dialog';
 import { Snackbar } from '../components/shared/snackbar';
 import { SyncIndicator } from '../components/counters/sync-indicator';
@@ -38,7 +37,6 @@ export default function HomeScreen() {
     const [valueToEdit, setValueToEdit] = useState<{ counter: ClientCounter; field: 'count' | 'increment' } | null>(
         null,
     );
-    const [counterToRemind, setCounterToRemind] = useState<ClientCounter | null>(null);
     const [guestLimitOpen, setGuestLimitOpen] = useState(false);
     const [notice, setNotice] = useState('');
     const [reorderDraft, setReorderDraft] = useState<string[] | null>(null);
@@ -205,7 +203,6 @@ export default function HomeScreen() {
                             onEditIncrement={(counter) => setValueToEdit({ counter, field: 'increment' })}
                             onEditCount={(counter) => setValueToEdit({ counter, field: 'count' })}
                             onMembers={(counter) => setMembersDialog({ counterId: counter.id, openedAt: Date.now() })}
-                            onRemind={setCounterToRemind}
                             onIncrement={(id, amount) => void incrementCounter(id, amount)}
                             onNotice={setNotice}
                             canReorder={counterState.counters.length > 1}
@@ -247,10 +244,6 @@ export default function HomeScreen() {
                 />
 
                 {valueToEdit && <CounterValueDialog {...valueToEdit} onClose={() => setValueToEdit(null)} />}
-
-                {counterToRemind && (
-                    <CounterReminderDialog counter={counterToRemind} onClose={() => setCounterToRemind(null)} />
-                )}
 
                 <CounterMembersDialog
                     counter={counterState.counters.find((counter) => counter.id === membersDialog?.counterId)}

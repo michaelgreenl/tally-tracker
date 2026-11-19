@@ -9,8 +9,7 @@ type CounterMenuProps = PropsWithChildren<{
     isOwner: boolean;
     busy: boolean;
     canReorder: boolean;
-    canRemind: boolean;
-    onAction: (action: 'edit' | 'reset' | 'share' | 'delete' | 'reorder' | 'reminder') => void;
+    onAction: (action: 'edit' | 'reset' | 'share' | 'delete' | 'reorder') => void;
 }>;
 
 export function CounterMenu({
@@ -20,7 +19,6 @@ export function CounterMenu({
     isOwner,
     busy,
     canReorder,
-    canRemind,
     onAction,
     children,
 }: CounterMenuProps) {
@@ -44,16 +42,6 @@ export function CounterMenu({
                     disabled: busy,
                     onPress: () => onAction('share'),
                 },
-                ...(canRemind
-                    ? [
-                          {
-                              id: 'reminder',
-                              label: 'Reminder',
-                              systemImage: 'bell' as const,
-                              onPress: () => onAction('reminder'),
-                          },
-                      ]
-                    : []),
                 {
                     id: 'reorder',
                     label: 'Reorder',

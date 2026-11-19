@@ -8,6 +8,7 @@ import {
     counterGoalSchema,
     nextResetAt,
     resetIntervalSchema,
+    resetWeekdaySchema,
     resetZoneSchema,
     rollCounter,
     withResetRule,
@@ -47,7 +48,7 @@ import type { SyncStatus } from '../infra/sync/sync-manager';
 import type { Reminder } from '../utils/reminders';
 
 type ActionResult = { success: true } | { success: false; message: string };
-type CounterSettings = Pick<UpdateCounterRequest, 'goal' | 'resetInterval'>;
+type CounterSettings = Pick<UpdateCounterRequest, 'goal' | 'resetInterval' | 'resetWeekday'>;
 const GOAL_MESSAGE = 'Enter a positive goal with up to 6 decimal places.';
 const RESET_MESSAGE = 'Choose when the count resets.';
 
@@ -75,6 +76,7 @@ type CounterContextValue = {
         color: HexColor,
         metric?: string,
         settings?: CounterSettings,
+        reminder?: Reminder | null,
     ) => Promise<ActionResult>;
     shareCounter: (
         counterId: string,
@@ -336,13 +338,15 @@ function AccountCounters({ children }: PropsWithChildren) {
         title: string,
         color: HexColor,
         metric = '',
-        { goal = null, resetInterval = null }: CounterSettings = {},
+        { goal = null, resetInterval = null, resetWeekday = null }: CounterSettings = {},
+        reminder: Reminder | null = null,
     ): Promise<ActionResult> {
         const parsedTitle = counterTitleSchema.safeParse(title);
         if (!parsedTitle.success) return fail(parsedTitle.error.issues[0].message);
         if (!counterMetricSchema.safeParse(metric).success) return fail('Metric must be 80 characters or less.');
         if (!counterGoalSchema.safeParse(goal).success) return fail(GOAL_MESSAGE);
         if (!resetIntervalSchema.safeParse(resetInterval).success) return fail(RESET_MESSAGE);
+        if (!resetWeekdaySchema.safeParse(resetWeekday).success) return fail(RESET_MESSAGE);
         const draft: ClientCounter = {
             id: Crypto.randomUUID(),
             title: parsedTitle.data,
@@ -357,9 +361,15 @@ function AccountCounters({ children }: PropsWithChildren) {
         };
         const counter = withResetRule(
             draft,
-            { resetInterval, resetZone: resetInterval && deviceTimeZone() },
+            { resetInterval, resetZone: resetInterval && deviceTimeZone(), resetWeekday },
             Date.now(),
         );
+
+        if (reminder) {
+            // The reminder saves first, so a refused reminder does not leave a counter without it.
+            const reminded = await setReminder(counter.id, reminder, counter);
+            if (!reminded.success) return reminded;
+        }
 
         try {
             await persistMutation(
@@ -373,6 +383,7 @@ function AccountCounters({ children }: PropsWithChildren) {
             );
             return ok();
         } catch (error: unknown) {
+            if (reminder) void setReminder(counter.id, null);
             return fail(getErrorMessage(error, 'Failed to create counter'));
         }
     }
@@ -433,6 +444,7 @@ function AccountCounters({ children }: PropsWithChildren) {
         if (updates.goal !== undefined && !counterGoalSchema.safeParse(updates.goal).success) return fail(GOAL_MESSAGE);
         const changesReset = updates.resetInterval !== undefined;
         if (changesReset && !resetIntervalSchema.safeParse(updates.resetInterval).success) return fail(RESET_MESSAGE);
+        if (!resetWeekdaySchema.optional().safeParse(updates.resetWeekday).success) return fail(RESET_MESSAGE);
         const cleanUpdates = {
             ...updates,
             ...(title ? { title } : {}),
@@ -476,12 +488,18 @@ function AccountCounters({ children }: PropsWithChildren) {
         }
     }
 
-    async function setReminder(counterId: string, reminder: Reminder | null): Promise<ActionResult> {
+    // `draft` is a new counter that is not in the list at this time.
+    async function setReminder(
+        counterId: string,
+        reminder: Reminder | null,
+        draft?: ClientCounter,
+    ): Promise<ActionResult> {
         try {
             if (reminder && !(await ReminderScheduler.allowed())) return fail(REMINDER_PERMISSION_MESSAGE);
             const { [counterId]: _old, ...others } = await savedReminders.current!;
             const next = reminder ? { ...others, [counterId]: reminder } : others;
-            if (reminderRequests(countersRef.current, next).length > REMINDER_LIMIT) {
+            const counters = draft ? [...countersRef.current, draft] : countersRef.current;
+            if (reminderRequests(counters, next).length > REMINDER_LIMIT) {
                 return fail('This is more than iOS allows. Choose fewer days, or turn off another reminder.');
             }
             await ReminderStorage.set(counterId, reminder);
