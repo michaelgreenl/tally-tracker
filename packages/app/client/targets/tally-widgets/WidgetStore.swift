@@ -10,6 +10,8 @@ struct WidgetCounter: Codable, Identifiable, Equatable {
   var goal: Double? = nil
   var resetInterval: String? = nil
   var resetZone: String? = nil
+  // The day that starts a weekly period: 1 is Sunday and 7 is Saturday. nil is Monday.
+  var resetWeekday: Int? = nil
   // Epoch milliseconds. The start of the period that count belongs to.
   var periodStart: Double? = nil
 }
@@ -159,8 +161,11 @@ struct WidgetStore {
   }
 }
 
-// The same rule as packages/core/src/utils/reset.ts. A week starts on Monday. Times are epoch seconds.
+// The same rule as packages/core/src/utils/reset.ts. Times are epoch seconds.
+// `weekStart` is a Calendar weekday: 1 is Sunday and 7 is Saturday.
 enum ResetPeriod {
+  static let monday = 2
+
   private static let utc: Calendar = {
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = TimeZone(identifier: "UTC")!
@@ -188,18 +193,23 @@ enum ResetPeriod {
       [.year, .month, .day, .weekday], from: Date(timeIntervalSince1970: wallTime(zone, at)))
   }
 
-  static func start(_ interval: String, _ zone: TimeZone, _ at: Double) -> Double {
+  static func start(
+    _ interval: String, _ zone: TimeZone, _ at: Double, weekStart: Int = monday
+  ) -> Double {
     let day = date(zone, at)
     switch interval {
     case "MONTHLY": return startOfDay(zone, day.year!, day.month!, 1)
-    // Calendar weekdays start at 1 for Sunday.
-    case "WEEKLY": return startOfDay(zone, day.year!, day.month!, day.day! - (day.weekday! + 5) % 7)
+    case "WEEKLY":
+      return startOfDay(
+        zone, day.year!, day.month!, day.day! - (day.weekday! - weekStart + 7) % 7)
     default: return startOfDay(zone, day.year!, day.month!, day.day!)
     }
   }
 
-  static func next(_ interval: String, _ zone: TimeZone, _ at: Double) -> Double {
-    let day = date(zone, start(interval, zone, at))
+  static func next(
+    _ interval: String, _ zone: TimeZone, _ at: Double, weekStart: Int = monday
+  ) -> Double {
+    let day = date(zone, start(interval, zone, at, weekStart: weekStart))
     if interval == "MONTHLY" { return startOfDay(zone, day.year!, day.month! + 1, 1) }
     return startOfDay(zone, day.year!, day.month!, day.day! + (interval == "WEEKLY" ? 7 : 1))
   }
@@ -211,7 +221,10 @@ extension WidgetCounter {
     guard let interval = resetInterval, let zone = resetZone.flatMap(TimeZone.init(identifier:)),
       let periodStart
     else { return self }
-    let start = ResetPeriod.start(interval, zone, date.timeIntervalSince1970) * 1000
+    let start =
+      ResetPeriod.start(
+        interval, zone, date.timeIntervalSince1970,
+        weekStart: resetWeekday ?? ResetPeriod.monday) * 1000
     guard periodStart < start else { return self }
     var counter = self
     counter.count = 0
@@ -222,6 +235,9 @@ extension WidgetCounter {
   func nextReset(after date: Date) -> Date? {
     guard let interval = resetInterval, let zone = resetZone.flatMap(TimeZone.init(identifier:))
     else { return nil }
-    return Date(timeIntervalSince1970: ResetPeriod.next(interval, zone, date.timeIntervalSince1970))
+    return Date(
+      timeIntervalSince1970: ResetPeriod.next(
+        interval, zone, date.timeIntervalSince1970,
+        weekStart: resetWeekday ?? ResetPeriod.monday))
   }
 }

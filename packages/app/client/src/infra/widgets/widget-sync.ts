@@ -31,7 +31,18 @@ export const WidgetSync = {
             scope.userId || 'guest',
             JSON.stringify(
                 counters.map(
-                    ({ id, title, count, increment, metric, goal, resetInterval, resetZone, periodStart }) => ({
+                    ({
+                        id,
+                        title,
+                        count,
+                        increment,
+                        metric,
+                        goal,
+                        resetInterval,
+                        resetZone,
+                        resetWeekday,
+                        periodStart,
+                    }) => ({
                         id,
                         title,
                         count,
@@ -40,6 +51,7 @@ export const WidgetSync = {
                         goal: goal ?? null,
                         resetInterval: resetInterval ?? null,
                         resetZone: resetZone ?? null,
+                        resetWeekday: resetWeekday ?? null,
                         // The widget reads epoch milliseconds.
                         periodStart: periodStart ? Date.parse(periodStart) : null,
                     }),
