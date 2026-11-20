@@ -10,6 +10,8 @@ private let periods = ["DAILY": "today", "WEEKLY": "this week", "MONTHLY": "this
 // The line below the count, for example "of 4 today". The app card uses the same text.
 private struct Progress {
   let goal: String?
+  // A short form of the goal, for example "10K", for narrow spaces.
+  let compactGoal: String?
   let period: String?
   let reached: Bool
   var caption: String { [goal.map { "of \($0)" }, period].compactMap { $0 }.joined(separator: " ") }
@@ -178,8 +180,10 @@ struct CounterWidgetView: View {
     }
   }
 
-  private func nameAndMetric(_ counter: WidgetCounter) -> some View {
-    let nameOnly = family == .accessoryRectangular && (counter.metric?.isEmpty ?? true)
+  private func nameAndMetric(_ counter: WidgetCounter, showsMetric: Bool = true) -> some View {
+    let metric = showsMetric ? counter.metric.flatMap { $0.isEmpty ? nil : $0 } : nil
+    // A Lock Screen name with no line below it can be larger.
+    let nameOnly = family == .accessoryRectangular && metric == nil && progress(counter) == nil
     let nameSize =
       family == .accessoryRectangular
       ? titleFontSize * (nameOnly ? 1.5 : 1.2) : titleFontSize
@@ -190,7 +194,7 @@ struct CounterWidgetView: View {
         minimumScale: family == .systemSmall ? 0.6 : (family == .accessoryRectangular ? 0.4 : 0.85),
         alignLeading: family == .systemSmall
       )
-      if let metric = counter.metric, !metric.isEmpty {
+      if let metric {
         if family == .systemSmall {
           Text(metric)
             .font(.system(size: 14, weight: .semibold))
@@ -208,11 +212,18 @@ struct CounterWidgetView: View {
   }
 
   private func header(_ counter: WidgetCounter) -> some View {
-    GeometryReader { geometry in
+    let progressLine = progress(counter)
+    return GeometryReader { geometry in
       HStack(alignment: .counterTextCenter, spacing: 8) {
-        nameAndMetric(counter)
-          .frame(maxWidth: .infinity, alignment: .leading)
-          .alignmentGuide(.counterTextCenter) { $0[VerticalAlignment.center] }
+        // When large text leaves no room for three lines, the metric goes first.
+        ViewThatFits(in: .vertical) {
+          lockScreenLabels(counter, progress: progressLine, showsMetric: true)
+          if progressLine != nil {
+            lockScreenLabels(counter, progress: progressLine, showsMetric: false)
+          }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .alignmentGuide(.counterTextCenter) { $0[VerticalAlignment.center] }
         value(counter)
           .frame(maxWidth: geometry.size.width * 0.62)
           .fixedSize(horizontal: true, vertical: false)
@@ -221,6 +232,15 @@ struct CounterWidgetView: View {
       .frame(width: geometry.size.width, height: geometry.size.height, alignment: .leading)
     }
     .padding(.horizontal, 8)
+  }
+
+  private func lockScreenLabels(_ counter: WidgetCounter, progress: Progress?, showsMetric: Bool)
+    -> some View
+  {
+    VStack(alignment: .leading, spacing: 2) {
+      nameAndMetric(counter, showsMetric: showsMetric)
+      if let progress { progressLabel(progress) }
+    }
   }
 
   private func incrementLabel(_ counter: WidgetCounter) -> some View {
@@ -238,27 +258,42 @@ struct CounterWidgetView: View {
     guard counter.goal != nil || period != nil else { return nil }
     return Progress(
       goal: counter.goal?.formatted(.number.precision(.fractionLength(0...6)).locale(locale)),
+      compactGoal: counter.goal?.formatted(.number.notation(.compactName).locale(locale)),
       period: period, reached: counter.goal.map { counter.count >= $0 } ?? false)
   }
 
   private func progressLabel(_ progress: Progress) -> some View {
+    // Lock Screen text follows the system text size, as the name and metric do.
+    let font: Font = isLockScreen ? .footnote.weight(.semibold) : .system(size: 13, weight: .semibold)
+    let checkFont: Font = isLockScreen ? .caption2.weight(.bold) : .system(size: 11, weight: .bold)
     let line = { (caption: String) in
       HStack(spacing: 3) {
         if progress.reached {
-          Image(systemName: "checkmark").font(.system(size: 11, weight: .bold))
+          Image(systemName: "checkmark").font(checkFont)
         }
-        Text(caption).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+        Text(caption).font(font).lineLimit(1)
       }
     }
+    // A narrow widget drops the period, then shortens the goal, before it makes the text smaller.
+    let short = progress.goal.map { "of \($0)" } ?? progress.caption
+    let shortest = progress.compactGoal.map { "of \($0)" } ?? short
     return ViewThatFits(in: .horizontal) {
       line(progress.caption)
-      // A narrow widget drops the period before it makes the text smaller.
-      if let goal = progress.goal, progress.period != nil { line("of \(goal)") }
-      line(progress.caption).minimumScaleFactor(0.6)
+      if short != progress.caption { line(short) }
+      if shortest != short { line(shortest) }
+      line(shortest).minimumScaleFactor(isLockScreen ? 0.4 : 0.6)
     }
-    .foregroundStyle(progress.reached ? goalReached : Color(white: 181 / 255))
+    .foregroundStyle(progressStyle(progress))
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(progress.reached ? "\(progress.caption), goal reached" : progress.caption)
+  }
+
+  // The Lock Screen draws in one tint, so a reached goal shows the check at full brightness.
+  private func progressStyle(_ progress: Progress) -> AnyShapeStyle {
+    if isLockScreen {
+      return AnyShapeStyle(progress.reached ? HierarchicalShapeStyle.primary : .secondary)
+    }
+    return AnyShapeStyle(progress.reached ? goalReached : Color(white: 181 / 255))
   }
 
   private func value(_ counter: WidgetCounter, size custom: CGFloat? = nil) -> some View {

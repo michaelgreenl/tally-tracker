@@ -3,7 +3,7 @@
 Tally includes two WidgetKit widgets on iOS 17 and later:
 
 - **Counter:** Small and medium Home Screen widgets, plus read-only circular and rectangular Lock Screen counters. The circular counter shows its name above the count, without a metric. Choose a counter in Edit Widget. Home Screen buttons use its existing increment for each tap.
-- **Progress:** A counter with a goal or a reset shows a progress line, for example "of 4 today". The small widget shows this line in place of the increment. For a goal, the circular counter also shows a ring. The rectangular counter does not show progress.
+- **Progress:** A counter with a goal or a reset shows a progress line, for example "of 4 today". The small widget shows this line in place of the increment, and the rectangular counter shows it below the name. For a goal, the circular counter also shows a ring. When space is short, the line drops the period and then shortens the goal, for example "of 10K". At large text sizes, the rectangular counter drops the metric to keep the name and the progress line.
 - **Open Tally:** Circular and rectangular Lock Screen shortcuts. They open `tally://home`.
 
 Widget taps work with Tally closed. Open Tally to send those changes to the server. A counter with a reset returns to 0 at the start of its next period, also while Tally is closed. The extension uses the same reset rule as the app and the server. Remote changes reach widgets after the app refreshes. Widgets do not run a separate network or login client. Android and web do not expose these widgets.
@@ -49,7 +49,7 @@ Before release, check these on a signed phone build:
 4. Change the increment in Tally. Confirm the next widget tap uses it.
 5. Test long names, large text, VoiceOver, tinted widgets, and Reduce Motion.
 6. Delete a selected counter, sign out, and switch accounts. Old widgets must not change another account.
-7. Set a goal and a daily reset. Check the progress line and the ring. Close Tally, and check that the count returns to 0 after midnight.
+7. Set a goal and a daily reset. Check the progress line on each size and the ring. Close Tally, and check that the count returns to 0 after midnight.
 8. Use the Lock Screen shortcuts and both counter sizes. Confirm that they open Tally after the system unlock step. Check the selected name and count, plus the rectangular counter's metric. Check redaction while locked.
 
 Automated checks do not prove native appearance.
