@@ -12,12 +12,13 @@ import { useState } from 'react';
 import { useWindowDimensions } from 'react-native';
 
 import { colors } from '../../theme/colors';
+import { MAX_FONT_SCALE } from '../../theme/fonts';
 
 import type { InfoTipProps } from './info-tip';
 
 export function InfoTip({ label, text, testID }: InfoTipProps) {
     const [open, setOpen] = useState(false);
-    const { fontScale } = useWindowDimensions();
+    const fontScale = Math.min(useWindowDimensions().fontScale, MAX_FONT_SCALE);
 
     return (
         <Host matchContents colorScheme='dark' ignoreSafeArea='all'>

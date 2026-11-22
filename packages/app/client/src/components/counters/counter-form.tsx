@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { COUNTER_TITLE_MAX_LENGTH, counterGoalSchema, MONDAY } from '@tally/core/client';
 import { AppState, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Animated, { FadeIn, FadeOut, LinearTransition, ReduceMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors } from '../../theme/colors';
-import { fonts } from '../../theme/fonts';
+import { fonts, MAX_FONT_SCALE } from '../../theme/fonts';
 import { hapticFeedback } from '../../infra/feedback/haptics';
 import { ReminderScheduler } from '../../infra/notifications/reminder-scheduler';
 import { useCounters } from '../../contexts/counter-context';
@@ -47,7 +48,12 @@ const RESET_INFO =
 const GOAL_MESSAGE = 'Enter a positive goal. Use up to 6 decimals.';
 
 type Settings = { title: string; metric: string; goal: string; reset: ResetChoice; resetDay: number };
-type ReminderSettings = { choice: ReminderChoice; weekdays: number[]; time: Date };
+type ReminderSettings = { choice: ReminderChoice; day: number; time: Date };
+
+// A row that shows or hides fades, and the rows below it slide.
+const rowLayout = LinearTransition.duration(220).reduceMotion(ReduceMotion.System);
+const rowEntering = FadeIn.duration(180).delay(80).reduceMotion(ReduceMotion.System);
+const rowExiting = FadeOut.duration(120).reduceMotion(ReduceMotion.System);
 
 const settingsOf = (counter?: ClientCounter): Settings => ({
     title: counter?.title ?? '',
@@ -60,22 +66,22 @@ const settingsOf = (counter?: ClientCounter): Settings => ({
 function reminderSettingsOf(reminder?: Reminder): ReminderSettings {
     const time = new Date();
     time.setHours(reminder?.hour ?? 9, reminder?.minute ?? 0, 0, 0);
-    const days = reminder?.weekdays.length ?? 0;
+    const days = reminder?.weekdays ?? [];
     return {
-        choice: days === 0 ? 'NEVER' : days === 7 ? 'DAILY' : 'WEEKLY',
+        choice: days.length === 0 ? 'NEVER' : days.length === 7 ? 'DAILY' : 'WEEKLY',
         // A new weekly reminder starts with the day of today.
-        weekdays: reminder && days > 0 && days < 7 ? reminder.weekdays : [new Date().getDay() + 1],
+        day: days.length > 0 && days.length < 7 ? days[0] : new Date().getDay() + 1,
         time,
     };
 }
 
-const reminderOf = ({ choice, weekdays, time }: ReminderSettings): Reminder | null =>
+const reminderOf = ({ choice, day, time }: ReminderSettings): Reminder | null =>
     choice === 'NEVER'
         ? null
         : {
               hour: time.getHours(),
               minute: time.getMinutes(),
-              weekdays: choice === 'DAILY' ? DAY_OPTIONS.map((day) => day.value) : weekdays,
+              weekdays: choice === 'DAILY' ? DAY_OPTIONS.map((option) => option.value) : [day],
           };
 
 // The goal as a number, null for no goal, or undefined for text that is not a goal.
@@ -236,14 +242,6 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
             visible={visible}
             loading={loading}
             onDismiss={dismiss}
-            // The height that shows all fields. Change it when the form gains or loses a field.
-            height={
-                (counter ? 484 : 580) +
-                (settings.reset === 'WEEKLY' ? 64 : 0) +
-                (counterState.remindersSupported ? 98 : 0) +
-                (reminder.choice === 'WEEKLY' ? 64 : 0) +
-                (reminder.choice === 'NEVER' ? 0 : 52)
-            }
             footer={
                 counter ? (
                     <View style={{ height: Math.max(16, insets.bottom) }} />
@@ -260,14 +258,21 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
                             ]}
                             testID='counter-form-submit'
                         >
-                            <Text style={styles.primaryText}>{loading ? 'Saving…' : 'Add'}</Text>
+                            <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.primaryText}>
+                                {loading ? 'Saving…' : 'Add'}
+                            </Text>
                         </Pressable>
                     </View>
                 )
             }
         >
             <View style={styles.sheet}>
-                <Text accessibilityRole='header' aria-level={2} style={styles.heading}>
+                <Text
+                    accessibilityRole='header'
+                    aria-level={2}
+                    maxFontSizeMultiplier={MAX_FONT_SCALE}
+                    style={styles.heading}
+                >
                     {counter ? 'Update Counter' : 'New Counter'}
                 </Text>
 
@@ -285,6 +290,7 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
                         onChangeText={(title) => change({ title })}
                         placeholder='Counter name'
                         returnKeyType='done'
+                        maxFontSizeMultiplier={MAX_FONT_SCALE}
                         testID='counter-title'
                         value={settings.title}
                     />
@@ -297,6 +303,7 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
                         placeholder='Unit'
                         maxLength={80}
                         returnKeyType='done'
+                        maxFontSizeMultiplier={MAX_FONT_SCALE}
                         testID='counter-metric'
                     />
 
@@ -310,75 +317,82 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
                         keyboardType='decimal-pad'
                         // iOS shows its own Done bar above this keypad. Done hides the keypad and does not add the counter.
                         returnKeyType='done'
+                        maxFontSizeMultiplier={MAX_FONT_SCALE}
                         onSubmitEditing={Platform.OS === 'ios' ? undefined : textField.onSubmitEditing}
                         testID='counter-goal'
                     />
 
-                    <View style={styles.group}>
+                    <Animated.View layout={rowLayout} style={styles.group}>
                         <View style={styles.labelRow}>
-                            <Text style={styles.label}>Reset</Text>
+                            <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.label}>
+                                Reset
+                            </Text>
                             <InfoTip label='About reset' text={RESET_INFO} testID='counter-reset-info' />
                         </View>
                         <SegmentedControl
                             label='Reset'
-                            selected={[settings.reset]}
+                            selected={settings.reset}
                             options={RESET_OPTIONS}
                             onSelect={(reset) => change({ reset }, true)}
                             disabled={loading}
                             testID='counter-reset'
                         />
                         {settings.reset === 'WEEKLY' && (
-                            <SegmentedControl
-                                label='Reset day'
-                                selected={[settings.resetDay]}
-                                options={DAY_OPTIONS}
-                                onSelect={(resetDay) => change({ resetDay }, true)}
-                                disabled={loading}
-                                testID='counter-reset-day'
-                            />
+                            <Animated.View entering={rowEntering} exiting={rowExiting}>
+                                <SegmentedControl
+                                    label='Reset day'
+                                    selected={settings.resetDay}
+                                    options={DAY_OPTIONS}
+                                    onSelect={(resetDay) => change({ resetDay }, true)}
+                                    disabled={loading}
+                                    testID='counter-reset-day'
+                                />
+                            </Animated.View>
                         )}
-                    </View>
+                    </Animated.View>
 
                     {counterState.remindersSupported && (
-                        <View style={styles.group}>
-                            <Text style={styles.label}>Reminder</Text>
+                        <Animated.View layout={rowLayout} style={styles.group}>
+                            <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.label}>
+                                Reminder
+                            </Text>
                             <SegmentedControl
                                 label='Reminder'
-                                selected={[reminder.choice]}
+                                selected={reminder.choice}
                                 options={REMINDER_OPTIONS}
                                 onSelect={(choice) => void changeReminder({ choice })}
                                 disabled={loading}
                                 testID='counter-reminder'
                             />
                             {reminder.choice === 'WEEKLY' && (
-                                <SegmentedControl
-                                    label='Reminder days'
-                                    multiple
-                                    selected={reminder.weekdays}
-                                    options={DAY_OPTIONS}
-                                    onSelect={(day) => {
-                                        const others = reminder.weekdays.filter((item) => item !== day);
-                                        // A weekly reminder needs one day or more.
-                                        if (!others.length) return;
-                                        void changeReminder({
-                                            weekdays:
-                                                others.length < reminder.weekdays.length ? others : [...others, day],
-                                        });
-                                    }}
-                                    disabled={loading}
-                                    testID='counter-reminder-day'
-                                />
+                                <Animated.View entering={rowEntering} exiting={rowExiting}>
+                                    <SegmentedControl
+                                        label='Reminder day'
+                                        selected={reminder.day}
+                                        options={DAY_OPTIONS}
+                                        onSelect={(day) => void changeReminder({ day })}
+                                        disabled={loading}
+                                        testID='counter-reminder-day'
+                                    />
+                                </Animated.View>
                             )}
                             {reminder.choice !== 'NEVER' && (
-                                <View style={styles.timeRow}>
-                                    <Text style={styles.label}>Time</Text>
+                                <Animated.View
+                                    entering={rowEntering}
+                                    exiting={rowExiting}
+                                    layout={rowLayout}
+                                    style={styles.timeRow}
+                                >
+                                    <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.label}>
+                                        Time
+                                    </Text>
                                     <ReminderTimePicker
                                         value={reminder.time}
                                         onChange={(time) => void changeReminder({ time })}
                                     />
-                                </View>
+                                </Animated.View>
                             )}
-                        </View>
+                        </Animated.View>
                     )}
 
                     {Boolean(errorMessage) && (

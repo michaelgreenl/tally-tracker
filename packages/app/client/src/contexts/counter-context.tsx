@@ -500,7 +500,7 @@ function AccountCounters({ children }: PropsWithChildren) {
             const next = reminder ? { ...others, [counterId]: reminder } : others;
             const counters = draft ? [...countersRef.current, draft] : countersRef.current;
             if (reminderRequests(counters, next).length > REMINDER_LIMIT) {
-                return fail('This is more than iOS allows. Choose fewer days, or turn off another reminder.');
+                return fail('Too many reminders');
             }
             await ReminderStorage.set(counterId, reminder);
             savedReminders.current = Promise.resolve(next);

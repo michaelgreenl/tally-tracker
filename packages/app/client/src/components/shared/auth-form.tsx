@@ -15,7 +15,10 @@ export const FormField = forwardRef<TextInput, TextInputProps & { help?: string;
 
         return (
             <View style={styles.field}>
-                <Text style={styles.label}>{label}</Text>
+                {/* A size limit on the input also limits its label. */}
+                <Text maxFontSizeMultiplier={inputProps.maxFontSizeMultiplier} style={styles.label}>
+                    {label}
+                </Text>
                 <TextInput
                     {...inputProps}
                     accessibilityLabel={label}

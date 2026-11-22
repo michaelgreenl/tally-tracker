@@ -3,6 +3,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { colors } from '../../theme/colors';
+import { MAX_FONT_SCALE } from '../../theme/fonts';
 
 export type InfoTipProps = { label: string; text: string; testID: string };
 
@@ -34,7 +35,9 @@ export function InfoTip({ label, text, testID }: InfoTipProps) {
             </Pressable>
             {open && (
                 <View role='tooltip' style={styles.tip} testID={`${testID}-tip`}>
-                    <Text style={styles.text}>{text}</Text>
+                    <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.text}>
+                        {text}
+                    </Text>
                 </View>
             )}
         </View>

@@ -5,8 +5,8 @@ import type { ReminderTimePickerProps } from './reminder-time-picker';
 
 export function ReminderTimePicker({ value, onChange }: ReminderTimePickerProps) {
     return (
-        // At larger text sizes, the compact picker draws outside its frame and covers the row above it.
-        <Host matchContents colorScheme='dark' modifiers={[dynamicTypeSize({ max: 'accessibility1' })]}>
+        // As the system option rows do, the picker keeps one size at every text size.
+        <Host matchContents colorScheme='dark' modifiers={[dynamicTypeSize('large')]}>
             <DatePicker
                 title='Time'
                 selection={value}

@@ -1,5 +1,5 @@
-import { useId, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useId } from 'react';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors } from '../../theme/colors';
 import { hapticFeedback } from '../../infra/feedback/haptics';
@@ -7,37 +7,26 @@ import webStyles from './segmented-control.module.css';
 
 import type { CSSProperties } from 'react';
 
-type SegmentedControlProps<Value extends string | number> = {
+export type SegmentedControlProps<Value extends string | number> = {
     label: string;
     // `name` is the spoken name of a short label, for example "Monday" for "M".
     options: readonly { value: Value; label: string; name?: string }[];
-    selected: readonly Value[];
-    // Several options can be on at the same time. The default is one option.
-    multiple?: boolean;
+    selected: Value;
     onSelect: (value: Value) => void;
     disabled?: boolean;
     testID: string;
 };
 
-const GAP = 4;
-const PADDING = 6;
-
-// A row of options with equal widths. When the text of the device is too large for one row,
-// the options wrap into equal columns.
+// One choice from a short row of options. iOS uses the system control in segmented-control.ios.tsx.
 export function SegmentedControl<Value extends string | number>({
     label,
     options,
     selected,
-    multiple = false,
     onSelect,
     disabled,
     testID,
 }: SegmentedControlProps<Value>) {
     const name = useId();
-    const { fontScale } = useWindowDimensions();
-    const [width, setWidth] = useState(0);
-    // The width of the widest label at one text size.
-    const [widest, setWidest] = useState({ fontScale, width: 0 });
 
     if (Platform.OS === 'web') {
         // Native inputs supply the arrow key and Space behavior.
@@ -46,7 +35,7 @@ export function SegmentedControl<Value extends string | number>({
                 aria-label={label}
                 className={webStyles.group}
                 data-testid={testID}
-                role={multiple ? 'group' : 'radiogroup'}
+                role='radiogroup'
                 style={
                     {
                         '--columns': options.length,
@@ -64,13 +53,13 @@ export function SegmentedControl<Value extends string | number>({
                     <label className={webStyles.segment} key={option.value}>
                         <input
                             aria-label={option.name}
-                            checked={selected.includes(option.value)}
+                            checked={selected === option.value}
                             className={webStyles.input}
                             data-testid={`${testID}-${option.value}`}
                             disabled={disabled}
                             name={name}
                             onChange={() => onSelect(option.value)}
-                            type={multiple ? 'checkbox' : 'radio'}
+                            type='radio'
                             value={option.value}
                         />
                         <span className={webStyles.text}>{option.label}</span>
@@ -80,95 +69,63 @@ export function SegmentedControl<Value extends string | number>({
         );
     }
 
-    const labelWidth = widest.fontScale === fontScale ? widest.width : 0;
-    const measured = width > 0 && labelWidth > 0;
-    const fit = Math.floor((width + GAP) / (labelWidth + PADDING * 2 + GAP));
-    const rows = Math.ceil(options.length / Math.max(1, Math.min(options.length, fit)));
-    // The fewest columns for these rows keep the rows almost equal, for example 4 + 3 and not 6 + 1.
-    const columns = Math.ceil(options.length / rows);
-    const segmentWidth = Math.floor((width - GAP * (columns - 1)) / columns);
-
     return (
-        <View
-            accessibilityLabel={label}
-            accessibilityRole={multiple ? undefined : 'radiogroup'}
-            style={styles.group}
-            testID={testID}
-        >
-            {/* These hidden labels give the width that each label needs. */}
-            <View accessibilityElementsHidden importantForAccessibility='no-hide-descendants' style={styles.measure}>
-                {options.map((option) => (
-                    <Text
+        <View accessibilityLabel={label} accessibilityRole='radiogroup' style={styles.group} testID={testID}>
+            {options.map((option) => {
+                const on = selected === option.value;
+                return (
+                    <Pressable
                         key={option.value}
-                        onLayout={({ nativeEvent }) => {
-                            const next = Math.ceil(nativeEvent.layout.width);
-                            setWidest((current) =>
-                                current.fontScale === fontScale && current.width >= next
-                                    ? current
-                                    : { fontScale, width: next },
-                            );
+                        accessibilityLabel={option.name}
+                        accessibilityRole='radio'
+                        accessibilityState={{ checked: on, disabled: Boolean(disabled) }}
+                        disabled={disabled}
+                        onPress={() => {
+                            if (on) return;
+                            hapticFeedback();
+                            onSelect(option.value);
                         }}
-                        style={styles.text}
+                        style={({ pressed }) => [
+                            styles.segment,
+                            on && styles.selected,
+                            pressed && !on && styles.pressed,
+                            disabled && styles.disabled,
+                        ]}
+                        testID={`${testID}-${option.value}`}
                     >
-                        {option.label}
-                    </Text>
-                ))}
-            </View>
-            <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)} style={styles.segments}>
-                {options.map((option) => {
-                    const on = selected.includes(option.value);
-                    return (
-                        <Pressable
-                            key={option.value}
-                            accessibilityLabel={option.name}
-                            accessibilityRole={multiple ? 'checkbox' : 'radio'}
-                            accessibilityState={{ checked: on, disabled: Boolean(disabled) }}
-                            disabled={disabled}
-                            onPress={() => {
-                                if (on && !multiple) return;
-                                hapticFeedback();
-                                onSelect(option.value);
-                            }}
-                            style={({ pressed }) => [
-                                styles.segment,
-                                measured ? { width: segmentWidth } : styles.unmeasured,
-                                on && styles.selected,
-                                pressed && !on && styles.pressed,
-                                disabled && styles.disabled,
-                            ]}
-                            testID={`${testID}-${option.value}`}
+                        {/* As on iOS, the control keeps its size at every text size. */}
+                        <Text
+                            allowFontScaling={false}
+                            numberOfLines={1}
+                            style={[styles.text, on && styles.selectedText]}
                         >
-                            <Text numberOfLines={1} style={[styles.text, on && styles.selectedText]}>
-                                {option.label}
-                            </Text>
-                        </Pressable>
-                    );
-                })}
-            </View>
+                            {option.label}
+                        </Text>
+                    </Pressable>
+                );
+            })}
         </View>
     );
 }
 
 const styles = StyleSheet.create({
     group: {
+        flexDirection: 'row',
+        gap: 4,
         padding: 4,
         backgroundColor: colors.input,
         borderWidth: 2,
         borderColor: colors.border,
         borderRadius: 10,
     },
-    measure: { position: 'absolute', flexDirection: 'row', opacity: 0 },
-    segments: { flexDirection: 'row', flexWrap: 'wrap', gap: GAP },
     segment: {
+        flex: 1,
         minHeight: 44,
         alignItems: 'center',
         justifyContent: 'center',
-        paddingVertical: 8,
-        paddingHorizontal: PADDING,
+        paddingHorizontal: 4,
         borderRadius: 6,
     },
-    // Before the first layout, the segments share one row.
-    unmeasured: { flex: 1 },
     selected: { backgroundColor: colors.primary },
     pressed: { backgroundColor: colors.surface },
     disabled: { opacity: 0.65 },
