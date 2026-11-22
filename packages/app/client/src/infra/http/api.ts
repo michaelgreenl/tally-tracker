@@ -1,4 +1,4 @@
-import { OK_NO_CONTENT, REQUEST_TIMEOUT, SERVER_ERROR, UNAUTHORIZED } from '@tally/core/client';
+import { APP_VERSION_HEADER, OK_NO_CONTENT, REQUEST_TIMEOUT, SERVER_ERROR, UNAUTHORIZED } from '@tally/core/client';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
@@ -39,6 +39,8 @@ export const getErrorMessage = (error: unknown, fallback = 'Unknown error') =>
     error instanceof Error && error.message ? error.message : fallback;
 
 const isNative = Platform.OS !== 'web';
+// The version in app.json. The server uses it to protect people who have an older app.
+export const APP_VERSION = Constants.expoConfig?.version;
 const defaultLocal = Platform.OS === 'android' ? 'http://10.0.2.2:3000' : 'http://localhost:3000';
 const configuredUrl = process.env.EXPO_PUBLIC_API_URL || defaultLocal;
 // A phone reaches the development computer at Metro's address, not at localhost. Only development builds have a hostUri.
@@ -128,6 +130,7 @@ async function apiFetch<ResT = unknown, ReqT = unknown>(
         if (accessToken) requestHeaders.Authorization = `Bearer ${accessToken}`;
     }
     if (requiresAuth && sessionScope?.userId) requestHeaders['X-Account-Id'] = sessionScope.userId;
+    if (APP_VERSION) requestHeaders[APP_VERSION_HEADER] = APP_VERSION;
 
     if (sessionScope) assertSession(sessionScope);
     const controller = new AbortController();

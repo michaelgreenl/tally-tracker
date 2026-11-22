@@ -10,6 +10,7 @@ import { loadHapticsSetting } from '../infra/feedback/haptics';
 import { initSentry, withSentry } from '../infra/monitoring/sentry';
 import { SessionProvider, useSession } from '../contexts/session-context';
 import { Snackbar } from '../components/shared/snackbar';
+import { UpdateGate } from '../components/shared/update-gate';
 
 initSentry();
 void loadHapticsSetting();
@@ -70,12 +71,14 @@ function RootLayout() {
                     <meta name='color-scheme' content='dark' />
                 </Head>
             )}
-            <SessionProvider>
-                <CounterProvider>
-                    <Navigator />
-                    <StatusBar style='light' />
-                </CounterProvider>
-            </SessionProvider>
+            <UpdateGate>
+                <SessionProvider>
+                    <CounterProvider>
+                        <Navigator />
+                        <StatusBar style='light' />
+                    </CounterProvider>
+                </SessionProvider>
+            </UpdateGate>
         </ThemeProvider>
     );
 }
