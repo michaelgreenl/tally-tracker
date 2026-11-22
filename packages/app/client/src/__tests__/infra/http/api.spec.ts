@@ -17,7 +17,7 @@ const { fetchMock, tokens, tokenStorage } = vi.hoisted(() => ({
 }));
 
 vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
-vi.mock('expo-constants', () => ({ default: {} }));
+vi.mock('expo-constants', () => ({ default: { expoConfig: { version: '1.2.0' } } }));
 vi.mock('../../../infra/storage/token-storage', () => ({ tokenStorage }));
 
 const jsonResponse = (body: unknown, status = OK) =>
@@ -60,6 +60,7 @@ describe('apiFetch', () => {
                 headers: {
                     Authorization: 'Bearer expired-access-token',
                     'Content-Type': 'application/json',
+                    'X-App-Version': '1.2.0',
                 },
                 method: 'POST',
             }),

@@ -17,7 +17,19 @@ Work happens on `dev`. `main` is the live version.
 7. **Submit.** In App Store Connect, select the build and submit it for App Review.
 8. **Push the tag.** For example, run `git push origin ios/1.0.1-5`.
 
+The web app sends the `X-App-Version` header, and the server must allow it. After a push to `main`, the web app can fail for a few minutes if GitHub Pages is live before Render is. Wait for the Render deploy.
+
 For a server-only release, do only steps 2 and 3. If TestFlight shows a problem, fix it on `dev`. Then start again at step 1.
+
+## Required updates
+
+The app sends its version with each request. The server saves the version of each signed-in device.
+
+To make an old version show the update screen, set `MIN_APP_VERSION` on Render, for example `1.2.0`. The screen has one button, which opens the App Store.
+
+- Set it only after the new version is live in the App Store in each country.
+- Never set it higher than a build that is in App Review. The reviewer would see only the update screen.
+- Versions 1.1.0 and older have no update screen. The setting does not change them.
 
 ## Archive script
 

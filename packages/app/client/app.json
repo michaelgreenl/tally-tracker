@@ -2,7 +2,7 @@
     "expo": {
         "name": "Tally",
         "slug": "tally-tracker",
-        "version": "1.1.0",
+        "version": "1.2.0",
         "orientation": "portrait",
         "icon": "./assets/images/icon.png",
         "scheme": "tally",
@@ -11,6 +11,7 @@
             "bundleIdentifier": "com.tallytracker.app",
             "buildNumber": "5",
             "appleTeamId": "JS8H2Z53Y9",
+            "appStoreUrl": "https://apps.apple.com/app/id6815841261",
             "usesAppleSignIn": true,
             "icon": "./assets/tally.icon"
         },
