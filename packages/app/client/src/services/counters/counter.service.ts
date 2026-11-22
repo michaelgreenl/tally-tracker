@@ -82,6 +82,8 @@ export const CounterService = {
                         resetInterval: counter.resetInterval,
                         resetZone: counter.resetZone,
                         resetWeekday: counter.resetWeekday ?? null,
+                        resetMonthDay: counter.resetMonthDay ?? null,
+                        resetMinute: counter.resetMinute ?? null,
                     }),
                 },
             },

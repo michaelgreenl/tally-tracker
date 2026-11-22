@@ -13,8 +13,9 @@ import { REMINDER_LIMIT_MESSAGE, REMINDER_PERMISSION_MESSAGE } from '../../utils
 import { FieldLabel, FormField } from '../shared/auth-form';
 import { CounterSheet } from './counter-sheet';
 import { InfoTip } from '../shared/info-tip';
-import { ReminderTimePicker } from './reminder-time-picker';
+import { MenuPicker } from '../shared/menu-picker';
 import { SegmentedControl } from '../shared/segmented-control';
+import { TimePicker } from '../shared/time-picker';
 
 import type { ClientCounter, HexColor, ResetIntervalType, UpdateCounterRequest } from '@tally/core/client';
 import type { Reminder } from '../../utils/reminders';
@@ -42,11 +43,22 @@ const DAY_OPTIONS = [
     { value: 7, label: 'S', name: 'Saturday' },
     { value: 1, label: 'S', name: 'Sunday' },
 ];
-const RESET_INFO =
-    'The count returns to 0 at midnight: each day, on the chosen day each week, or on the 1st of each month.';
+const MONTH_DAY_OPTIONS = Array.from({ length: 31 }, (_, index) => ({ value: index + 1, label: String(index + 1) }));
+const RESET_INFO = 'The count goes back to 0 at the reset time.';
+// Android has no time picker or menu picker yet. Its resets stay at midnight and on the 1st.
+const hasPickers = Platform.OS !== 'android';
 
-type Settings = { title: string; metric: string; goal: string; reset: ResetChoice; resetDay: number };
-type ReminderSettings = { choice: ReminderChoice; day: number; time: Date };
+// Times are minutes after midnight.
+type Settings = {
+    title: string;
+    metric: string;
+    goal: string;
+    reset: ResetChoice;
+    resetDay: number;
+    resetMonthDay: number;
+    resetMinute: number;
+};
+type ReminderSettings = { choice: ReminderChoice; day: number; minute: number };
 // An error shows next to the label of its setting. `form` is for the Add button.
 type Field = 'title' | 'metric' | 'goal' | 'reset' | 'reminder' | 'form';
 const FIELD_OF: Record<keyof Settings, Field> = {
@@ -55,6 +67,8 @@ const FIELD_OF: Record<keyof Settings, Field> = {
     goal: 'goal',
     reset: 'reset',
     resetDay: 'reset',
+    resetMonthDay: 'reset',
+    resetMinute: 'reset',
 };
 
 // A row that shows or hides fades, and the rows below it slide.
@@ -68,26 +82,35 @@ const settingsOf = (counter?: ClientCounter): Settings => ({
     goal: String(counter?.goal ?? ''),
     reset: counter?.resetInterval ?? 'NEVER',
     resetDay: counter?.resetWeekday ?? MONDAY,
+    resetMonthDay: counter?.resetMonthDay ?? 1,
+    resetMinute: counter?.resetMinute ?? 0,
 });
 
+// The rule that a save sends. Each interval keeps only the parts that it uses.
+const resetRuleOf = ({ reset, resetDay, resetMonthDay, resetMinute }: Settings) => ({
+    resetInterval: reset === 'NEVER' ? null : reset,
+    resetWeekday: reset === 'WEEKLY' ? resetDay : null,
+    resetMonthDay: reset === 'MONTHLY' ? resetMonthDay : null,
+    resetMinute: reset === 'NEVER' ? null : resetMinute,
+});
+const RESET_KEYS = ['reset', 'resetDay', 'resetMonthDay', 'resetMinute'] as const;
+
 function reminderSettingsOf(reminder?: Reminder): ReminderSettings {
-    const time = new Date();
-    time.setHours(reminder?.hour ?? 9, reminder?.minute ?? 0, 0, 0);
     const days = reminder?.weekdays ?? [];
     return {
         choice: days.length === 0 ? 'NEVER' : days.length === 7 ? 'DAILY' : 'WEEKLY',
         // A new weekly reminder starts with the day of today.
         day: days.length > 0 && days.length < 7 ? days[0] : new Date().getDay() + 1,
-        time,
+        minute: (reminder?.hour ?? 9) * 60 + (reminder?.minute ?? 0),
     };
 }
 
-const reminderOf = ({ choice, day, time }: ReminderSettings): Reminder | null =>
+const reminderOf = ({ choice, day, minute }: ReminderSettings): Reminder | null =>
     choice === 'NEVER'
         ? null
         : {
-              hour: time.getHours(),
-              minute: time.getMinutes(),
+              hour: Math.floor(minute / 60),
+              minute: minute % 60,
               weekdays: choice === 'DAILY' ? DAY_OPTIONS.map((option) => option.value) : [day],
           };
 
@@ -121,6 +144,7 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
     const [loading, setLoading] = useState(false);
     // The settings that the counter has now. A save sends only the settings that differ from these.
     const saved = useRef(settings);
+    const soon = useRef<ReturnType<typeof setTimeout>>(undefined);
 
     const [wasVisible, setWasVisible] = useState(visible);
 
@@ -149,19 +173,15 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
         if (title && title !== last.title) changes.title = title;
         if (metric !== last.metric) changes.metric = metric;
         if (goal !== undefined && goal !== parseGoal(last.goal)) changes.goal = goal;
-        if (next.reset !== last.reset || (next.reset === 'WEEKLY' && next.resetDay !== last.resetDay)) {
-            changes.resetInterval = next.reset === 'NEVER' ? null : next.reset;
-            changes.resetWeekday = next.reset === 'WEEKLY' ? next.resetDay : null;
-        }
+        if (RESET_KEYS.some((key) => next[key] !== last[key])) Object.assign(changes, resetRuleOf(next));
         if (goal === undefined) setError('goal', goalError(next.goal));
         if (!Object.keys(changes).length) return;
 
         saved.current = {
+            ...next,
             title: changes.title ?? last.title,
             metric,
             goal: goal === undefined ? last.goal : next.goal,
-            reset: next.reset,
-            resetDay: next.resetDay,
         };
         const result = await counterState.updateCounter(counter.id, changes);
         if (result.success) return;
@@ -171,8 +191,10 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
     }
 
     // When the sheet or the app closes, an empty name returns to the name from before the sheet opened.
-    const saveOnClose = () =>
+    function saveOnClose() {
+        clearTimeout(soon.current);
         void save(settings.title.trim() ? settings : { ...settings, title: counter?.title ?? '' }, 'title');
+    }
 
     useEffect(() => {
         if (!visible || !counter) return;
@@ -183,12 +205,15 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
     });
 
     // Changes one setting. Its error goes away.
-    function change(patch: Partial<Settings>, saveNow = false) {
+    function change(patch: Partial<Settings>, saves?: 'now' | 'soon') {
         const next = { ...settings, ...patch };
         const field = FIELD_OF[Object.keys(patch)[0] as keyof Settings];
         setSettings(next);
         setError(field);
-        if (saveNow) void save(next, field);
+        clearTimeout(soon.current);
+        if (saves === 'now') void save(next, field);
+        // A time picker sends a change for each step of its wheels. One save follows the last step.
+        if (saves === 'soon') soon.current = setTimeout(() => void save(next, field), 600);
     }
 
     // The reminder of an existing counter saves each change. A new counter saves it with Add.
@@ -226,11 +251,7 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
             settings.title,
             '#000000' as HexColor,
             settings.metric,
-            {
-                goal,
-                resetInterval: settings.reset === 'NEVER' ? null : settings.reset,
-                resetWeekday: settings.reset === 'WEEKLY' ? settings.resetDay : null,
-            },
+            { goal, ...resetRuleOf(settings) },
             reminderOf(reminder),
         );
         setLoading(false);
@@ -364,7 +385,7 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
                             label='Reset'
                             selected={settings.reset}
                             options={RESET_OPTIONS}
-                            onSelect={(reset) => change({ reset }, true)}
+                            onSelect={(reset) => change({ reset }, 'now')}
                             disabled={loading}
                             testID='counter-reset'
                         />
@@ -374,9 +395,41 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
                                     label='Reset day'
                                     selected={settings.resetDay}
                                     options={DAY_OPTIONS}
-                                    onSelect={(resetDay) => change({ resetDay }, true)}
+                                    onSelect={(resetDay) => change({ resetDay }, 'now')}
                                     disabled={loading}
                                     testID='counter-reset-day'
+                                />
+                            </Animated.View>
+                        )}
+                        {settings.reset === 'MONTHLY' && hasPickers && (
+                            <Animated.View entering={rowEntering} exiting={rowExiting} style={styles.pickerRow}>
+                                <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.label}>
+                                    Day
+                                </Text>
+                                <MenuPicker
+                                    label='Reset day of the month'
+                                    selected={settings.resetMonthDay}
+                                    options={MONTH_DAY_OPTIONS}
+                                    onSelect={(resetMonthDay) => change({ resetMonthDay }, 'now')}
+                                    testID='counter-reset-month-day'
+                                />
+                            </Animated.View>
+                        )}
+                        {settings.reset !== 'NEVER' && hasPickers && (
+                            <Animated.View
+                                entering={rowEntering}
+                                exiting={rowExiting}
+                                layout={rowLayout}
+                                style={styles.pickerRow}
+                            >
+                                <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.label}>
+                                    Time
+                                </Text>
+                                <TimePicker
+                                    label='Reset time'
+                                    minute={settings.resetMinute}
+                                    onChange={(resetMinute) => change({ resetMinute }, 'soon')}
+                                    testID='counter-reset-time'
                                 />
                             </Animated.View>
                         )}
@@ -421,14 +474,16 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
                                     entering={rowEntering}
                                     exiting={rowExiting}
                                     layout={rowLayout}
-                                    style={styles.timeRow}
+                                    style={styles.pickerRow}
                                 >
                                     <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.label}>
                                         Time
                                     </Text>
-                                    <ReminderTimePicker
-                                        value={reminder.time}
-                                        onChange={(time) => void changeReminder({ time })}
+                                    <TimePicker
+                                        label='Reminder time'
+                                        minute={reminder.minute}
+                                        onChange={(minute) => void changeReminder({ minute })}
+                                        testID='counter-reminder-time'
                                     />
                                 </Animated.View>
                             )}
@@ -462,8 +517,9 @@ const styles = StyleSheet.create({
     // The row sits above the control below it, so the information bubble can cover that control.
     labelRow: { zIndex: 1, marginBottom: 0 },
     label: { color: colors.text, fontSize: 14, fontWeight: '600' },
-    timeRow: {
-        minHeight: 44,
+    // A label with a picker at the end of the row.
+    pickerRow: {
+        minHeight: 36,
         flexDirection: 'row',
         flexWrap: 'wrap',
         alignItems: 'center',
