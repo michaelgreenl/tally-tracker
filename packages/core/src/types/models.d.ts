@@ -54,5 +54,7 @@ export type CounterMember = {
     id: string;
     username: string | null;
     isOwner: boolean;
+    // True when a signed-in device of this member has an app that does not show resets.
+    needsUpdate: boolean;
     lastAction: { amount: number; at: string } | null;
 };

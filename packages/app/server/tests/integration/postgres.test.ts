@@ -756,6 +756,70 @@ describe('PostgreSQL integration', () => {
         expect(await versionOf(refreshed.body.data.refreshToken)).toBe('1.3.0');
     });
 
+    it('keeps an older app out of a shared counter that has a reset', async () => {
+        const owner = await sharingAccount('PREMIUM');
+        const member = await sharingAccount('BASIC');
+        const created = await request(app)
+            .post('/counters')
+            .set('Authorization', owner.authorization)
+            .send({ title: 'Team water', resetInterval: 'DAILY', resetZone: 'UTC' })
+            .expect(201);
+        const shared = await request(app)
+            .post(`/counters/${created.body.data.counter.id}/share`)
+            .set('Authorization', owner.authorization)
+            .expect(200);
+        const join = () =>
+            request(app)
+                .post('/counters/join')
+                .set('Authorization', member.authorization)
+                .send({ inviteCode: shared.body.data.counter.inviteCode });
+
+        // Versions 1.1.0 and older send no version. They show this message in their alert.
+        const refused = await join().expect(409);
+        expect(refused.body.message).toBe('Update Tally to join this counter.');
+        await join().set('X-App-Version', '1.2.0').expect(201);
+    });
+
+    it('starts a reset on a shared counter only when each member has an updated app on each device', async () => {
+        const owner = await sharingAccount('PREMIUM');
+        const member = await sharingAccount('BASIC');
+        const created = await request(app)
+            .post('/counters')
+            .set('Authorization', owner.authorization)
+            .send({ title: 'Team water' })
+            .expect(201);
+        const counterId = created.body.data.counter.id as string;
+        const shared = await request(app)
+            .post(`/counters/${counterId}/share`)
+            .set('Authorization', owner.authorization)
+            .expect(200);
+        await request(app)
+            .post('/counters/join')
+            .set('Authorization', member.authorization)
+            .send({ inviteCode: shared.body.data.counter.inviteCode })
+            .expect(201);
+        const setRule = () =>
+            request(app)
+                .put(`/counters/update/${counterId}`)
+                .set('Authorization', owner.authorization)
+                .send({ resetInterval: 'DAILY', resetZone: 'UTC' });
+        const update = (userId: string) =>
+            prisma.refreshToken.updateMany({ where: { userId }, data: { appVersion: '1.2.0' } });
+
+        // No device has reported a version, as with versions 1.1.0 and older.
+        expect((await setRule().expect(409)).body.message).toBe('A member needs to update Tally');
+        await update(member.id);
+        expect((await setRule().expect(409)).body.message).toBe('Update Tally on your other devices');
+        const members = await request(app)
+            .get(`/counters/${counterId}/members`)
+            .set('Authorization', owner.authorization)
+            .expect(200);
+        expect(members.body.data.map((item: { needsUpdate: boolean }) => item.needsUpdate)).toEqual([true, false]);
+
+        await update(owner.id);
+        expect((await setRule().expect(200)).body.data.counter.resetInterval).toBe('DAILY');
+    });
+
     it('persists decimal settings and keeps concurrent shared taps exact and idempotent', async () => {
         const owner = await sharingAccount('PREMIUM');
         const member = await sharingAccount('BASIC');

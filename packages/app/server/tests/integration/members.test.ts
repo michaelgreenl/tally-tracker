@@ -139,11 +139,18 @@ it('exposes only accepted members and their latest action on this counter, witho
         request(app).get(`/counters/${counter.id}/members`).set('Authorization', authorization);
     const before = (await read(member.authorization)).body.data as CounterMember[];
     expect(before).toEqual([
-        { id: owner.id, username: 'Owner_name', isOwner: true, lastAction: { amount: 1, at: expect.any(String) } },
+        {
+            id: owner.id,
+            username: 'Owner_name',
+            isOwner: true,
+            needsUpdate: true,
+            lastAction: { amount: 1, at: expect.any(String) },
+        },
         {
             id: member.id,
             username: 'Member_name',
             isOwner: false,
+            needsUpdate: true,
             lastAction: { amount: -0.5, at: expect.any(String) },
         },
     ]);
