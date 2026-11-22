@@ -331,6 +331,38 @@ describe('Counter sheet', () => {
         periodStartsAt(6, 15);
     });
 
+    it('keeps Reset off on a shared counter while a member has an older app', () => {
+        const user = {
+            id: 'owner-user',
+            username: 'owner',
+            email: 'owner@example.com',
+            tier: 'PREMIUM',
+            emailVerified: true,
+        };
+        const counter = {
+            id: crypto.randomUUID(),
+            userId: user.id,
+            title: 'Team water',
+            count: 0,
+            type: 'SHARED',
+            inviteCode: 'invite',
+            color: '#000000',
+        };
+        const member = { id: 'member-user', username: 'Sam', isOwner: false, needsUpdate: true, lastAction: null };
+        cy.intercept('GET', '**/users/check-auth', { body: { success: true, data: { user } } });
+        cy.intercept('GET', '**/counters', { body: { success: true, data: { counters: [counter] } } });
+        cy.intercept('GET', `**/counters/${counter.id}/members`, { body: { success: true, data: [member] } });
+        cy.visit('/home', {
+            onBeforeLoad(win) {
+                win.localStorage.setItem('auth_user_profile', JSON.stringify(user));
+            },
+        });
+        cy.get(`[data-testid="counter-${counter.id}-menu"]`).click();
+        cy.get(`[data-testid="counter-${counter.id}-edit"]`).click();
+        cy.get('[data-testid="counter-reset-error"]').should('be.visible');
+        cy.get('[data-testid="counter-reset-DAILY"]').should('be.disabled');
+    });
+
     it('saves a new name when the field loses focus, and restores the first name when the sheet closes empty', () => {
         const savedTitle = (title: string) =>
             cy.window().should((win) => {
