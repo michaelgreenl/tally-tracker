@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import request from 'supertest';
 import app from '../../src/app.js';
 
@@ -11,4 +11,12 @@ it.each([
 
     expect(response.status).toBe(status);
     expect(response.body).toEqual({ success: false, message: 'Invalid request.' });
+});
+
+it('publishes the minimum app version from the environment', async () => {
+    vi.stubEnv('MIN_APP_VERSION', '1.2.0');
+    const response = await request(app).get('/health/app');
+    vi.unstubAllEnvs();
+
+    expect(response.body.data).toEqual({ minimumVersion: '1.2.0' });
 });

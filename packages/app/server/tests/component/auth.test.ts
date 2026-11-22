@@ -98,6 +98,16 @@ describe('Auth Routes', () => {
             expect(res.headers['access-control-allow-credentials']).toBe('true');
         });
 
+        it('lets a browser send the app version header', async () => {
+            const res = await request(app)
+                .options('/users/login')
+                .set('Origin', 'http://localhost:8081')
+                .set('Access-Control-Request-Method', 'POST')
+                .set('Access-Control-Request-Headers', 'X-App-Version');
+
+            expect(res.headers['access-control-allow-headers']).toContain('X-App-Version');
+        });
+
         it('rejects private-network browser origins in production', async () => {
             vi.stubEnv('NODE_ENV', 'production');
 
@@ -259,7 +269,7 @@ describe('Auth Routes', () => {
             expect(res.status).toBe(OK);
             expect(res.body.data.accessToken).toBeDefined();
             expect(res.body.data.refreshToken).toBe(NEW_REFRESH_TOKEN_ID);
-            expect(tokenRepository.rotate).toHaveBeenCalledWith(oldToken.id, expect.any(Date), undefined);
+            expect(tokenRepository.rotate).toHaveBeenCalledWith(oldToken.id, expect.any(Date), undefined, null);
         });
 
         it('should return 401 when the refresh credential is rejected', async () => {

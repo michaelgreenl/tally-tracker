@@ -108,6 +108,7 @@ BASIC BASIC
     String id "PK"
     String user_id 
     String session_id 
+    String app_version "nullable"
     DateTime expires_at 
     DateTime created_at 
     DateTime rotated_at "nullable"

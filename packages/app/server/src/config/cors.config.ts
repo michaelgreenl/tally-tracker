@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { APP_VERSION_HEADER } from '@tally/core';
 
 const getAllowedOrigins = () => {
     const { FRONTEND_URL } = process.env;
@@ -33,7 +34,14 @@ export const expressCorsOpts = {
     credentials: true,
     origin: corsOrigin,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'X-Requested-With', 'X-Idempotency-Key', 'X-Account-Id', 'Authorization'],
+    allowedHeaders: [
+        'Content-Type',
+        'X-Requested-With',
+        'X-Idempotency-Key',
+        'X-Account-Id',
+        APP_VERSION_HEADER,
+        'Authorization',
+    ],
 };
 
 export const socketCorsOpts = {

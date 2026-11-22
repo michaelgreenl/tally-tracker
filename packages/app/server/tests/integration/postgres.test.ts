@@ -729,6 +729,33 @@ describe('PostgreSQL integration', () => {
         });
     });
 
+    it('records the app version that a device session reports', async () => {
+        const email = `version.${randomUUID()}@example.com`;
+        const password = 'Integration-password1';
+        await request(app).post('/users').send({ email, password }).expect(201);
+        const login = await request(app)
+            .post('/users/login')
+            .set('X-App-Version', '1.2.0')
+            .send({ email, password, rememberMe: true })
+            .expect(200);
+        const { accessToken, refreshToken } = login.body.data;
+        const versionOf = async (id: string) =>
+            (await prisma.refreshToken.findUniqueOrThrow({ where: { id } })).appVersion;
+        expect(await versionOf(refreshToken)).toBe('1.2.0');
+
+        // An updated app reports its new version when it starts.
+        await request(app)
+            .get('/users/check-auth')
+            .set('Authorization', `Bearer ${accessToken}`)
+            .set('X-App-Version', '1.3.0')
+            .expect(200);
+        expect(await versionOf(refreshToken)).toBe('1.3.0');
+
+        // A refresh without the header keeps the last version.
+        const refreshed = await request(app).post('/users/refresh').send({ refreshToken }).expect(200);
+        expect(await versionOf(refreshed.body.data.refreshToken)).toBe('1.3.0');
+    });
+
     it('persists decimal settings and keeps concurrent shared taps exact and idempotent', async () => {
         const owner = await sharingAccount('PREMIUM');
         const member = await sharingAccount('BASIC');

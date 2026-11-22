@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { appVersionSchema } from '@tally/core';
 
 export function validateEnvironment(env: Record<string, string | undefined> = process.env) {
     if (env.NODE_ENV && !['development', 'test', 'production'].includes(env.NODE_ENV)) {
@@ -45,6 +46,7 @@ export function validateEnvironment(env: Record<string, string | undefined> = pr
             REVENUECAT_SECRET_API_KEY: billing ? z.string().trim().min(1) : z.string().optional(),
             REVENUECAT_WEBHOOK_SECRET: billing ? secret : z.string().optional(),
             REVENUECAT_ALLOW_SANDBOX: z.enum(['true', 'false']).optional(),
+            MIN_APP_VERSION: appVersionSchema.or(z.literal('')).optional(),
         })
         .refine((value) => value.JWT_SECRET !== value.EMAIL_OTP_SECRET, { path: ['EMAIL_OTP_SECRET'] })
         .safeParse(env);
