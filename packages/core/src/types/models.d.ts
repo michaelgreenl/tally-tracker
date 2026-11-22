@@ -31,6 +31,8 @@ export type ClientCounter = Omit<
     | 'resetInterval'
     | 'resetZone'
     | 'resetWeekday'
+    | 'resetMonthDay'
+    | 'resetMinute'
     | 'periodStart'
 > & {
     count: number;
@@ -41,6 +43,8 @@ export type ClientCounter = Omit<
     resetInterval?: ResetIntervalType | null;
     resetZone?: string | null;
     resetWeekday?: number | null;
+    resetMonthDay?: number | null;
+    resetMinute?: number | null;
     // ISO time. The start of the period that count belongs to.
     periodStart?: string | null;
     shares?: CounterShare[];

@@ -695,6 +695,40 @@ describe('PostgreSQL integration', () => {
         expect(updated.body.data.counter).toMatchObject({ resetWeekday: 2, periodStart: start(2) });
     });
 
+    it('starts a period at the chosen time, and a monthly period on the chosen day', async () => {
+        const account = await sharingAccount('BASIC');
+        // The reset time is the current minute, so the period of today started at the start of this minute.
+        const minuteStart = new Date().setUTCSeconds(0, 0);
+        const resetMinute = Math.floor((minuteStart % 86_400_000) / 60_000);
+        const created = await request(app)
+            .post('/counters')
+            .set('Authorization', account.authorization)
+            .send({ title: 'Runs', resetInterval: 'DAILY', resetZone: 'UTC', resetMinute })
+            .expect(201);
+        expect(created.body.data.counter).toMatchObject({
+            resetMinute,
+            periodStart: new Date(minuteStart).toISOString(),
+        });
+
+        // Day 31 is the last day in a shorter month. The period started in this month or in the month before.
+        const now = new Date(minuteStart);
+        const startIn = (month: number) => {
+            const lastDay = new Date(Date.UTC(now.getUTCFullYear(), month + 1, 0)).getUTCDate();
+            return Date.UTC(now.getUTCFullYear(), month, Math.min(31, lastDay), 0, resetMinute);
+        };
+        const thisMonth = startIn(now.getUTCMonth());
+        const monthStart = thisMonth <= minuteStart ? thisMonth : startIn(now.getUTCMonth() - 1);
+        const updated = await request(app)
+            .put(`/counters/update/${created.body.data.counter.id}`)
+            .set('Authorization', account.authorization)
+            .send({ resetInterval: 'MONTHLY', resetZone: 'UTC', resetMonthDay: 31, resetMinute })
+            .expect(200);
+        expect(updated.body.data.counter).toMatchObject({
+            resetMonthDay: 31,
+            periodStart: new Date(monthStart).toISOString(),
+        });
+    });
+
     it('persists decimal settings and keeps concurrent shared taps exact and idempotent', async () => {
         const owner = await sharingAccount('PREMIUM');
         const member = await sharingAccount('BASIC');

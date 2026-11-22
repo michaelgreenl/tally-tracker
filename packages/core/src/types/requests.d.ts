@@ -68,6 +68,8 @@ export interface CreateCounterRequest {
     resetInterval?: ResetIntervalType | null;
     resetZone?: string | null;
     resetWeekday?: number | null;
+    resetMonthDay?: number | null;
+    resetMinute?: number | null;
 }
 
 export interface UpdateCounterRequest {
@@ -81,6 +83,10 @@ export interface UpdateCounterRequest {
     resetZone?: string | null;
     // The day that starts a weekly period: 1 is Sunday and 7 is Saturday.
     resetWeekday?: number | null;
+    // The day of the month that starts a monthly period, 1 to 31. A shorter month uses its last day.
+    resetMonthDay?: number | null;
+    // The time of day of the reset, in minutes after midnight.
+    resetMinute?: number | null;
 }
 
 export interface IncrementCounterRequest {

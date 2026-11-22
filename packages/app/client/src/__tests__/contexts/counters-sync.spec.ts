@@ -149,7 +149,9 @@ it('keeps the count when a weekly reset changes to a daily reset', async () => {
         resetInterval: 'WEEKLY' as const,
         resetZone: 'UTC',
         resetWeekday: tomorrow,
-        periodStart: new Date(periodStartAt('WEEKLY', 'UTC', Date.now(), tomorrow)).toISOString(),
+        periodStart: new Date(
+            periodStartAt({ resetInterval: 'WEEKLY', resetZone: 'UTC', resetWeekday: tomorrow }, Date.now()),
+        ).toISOString(),
     };
     remote = [weekly];
     await act(async () => bridge.update());
