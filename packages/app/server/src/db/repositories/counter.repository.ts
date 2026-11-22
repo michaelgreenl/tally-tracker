@@ -9,6 +9,7 @@ import type {
     CounterTypeType as CounterType,
     CounterMember,
     ResetIntervalType,
+    ResetRule,
     UpdateCounterRequest,
 } from '@tally/core';
 
@@ -21,6 +22,8 @@ type CounterRow = {
     resetInterval: ResetIntervalType | null;
     resetZone: string | null;
     resetWeekday: number | null;
+    resetMonthDay: number | null;
+    resetMinute: number | null;
     periodStart: Date | null;
 };
 
@@ -58,10 +61,8 @@ export const post = async (
         metric,
         increment,
         goal,
-        resetInterval,
-        resetZone,
-        resetWeekday,
-    }: {
+        ...resetRule
+    }: ResetRule & {
         id?: string; // Client-generated UUID for optimistic/offline creation
         userId: string;
         title: string;
@@ -70,13 +71,10 @@ export const post = async (
         metric?: string | null;
         increment?: number;
         goal?: number | null;
-        resetInterval?: ResetIntervalType | null;
-        resetZone?: string | null;
-        resetWeekday?: number | null;
     },
     db: DbClient = prisma,
 ) => {
-    const rule = withResetRule({ count: count ?? 0 }, { resetInterval, resetZone, resetWeekday }, Date.now());
+    const rule = withResetRule({ count: count ?? 0 }, resetRule, Date.now());
     return db.counter
         .create({
             data: {
@@ -91,6 +89,8 @@ export const post = async (
                 resetInterval: rule.resetInterval,
                 resetZone: rule.resetZone,
                 resetWeekday: rule.resetWeekday,
+                resetMonthDay: rule.resetMonthDay,
+                resetMinute: rule.resetMinute,
                 periodStart: rule.periodStart,
             },
         })
@@ -238,7 +238,7 @@ export const put = async (
     {
         counterId,
         userId,
-        data: { resetInterval, resetZone, resetWeekday, ...fields },
+        data: { resetInterval, resetZone, resetWeekday, resetMonthDay, resetMinute, ...fields },
     }: {
         counterId: string;
         userId: string;
@@ -254,7 +254,7 @@ export const put = async (
 
     // A request that does not change the rule leaves these columns as they are.
     const rule = changesRule
-        ? withResetRule(counter, { resetInterval, resetZone, resetWeekday }, Date.now())
+        ? withResetRule(counter, { resetInterval, resetZone, resetWeekday, resetMonthDay, resetMinute }, Date.now())
         : undefined;
 
     return db.counter
@@ -265,6 +265,8 @@ export const put = async (
                 resetInterval: rule?.resetInterval,
                 resetZone: rule?.resetZone,
                 resetWeekday: rule?.resetWeekday,
+                resetMonthDay: rule?.resetMonthDay,
+                resetMinute: rule?.resetMinute,
                 count: rule?.count,
                 periodStart: rule?.periodStart,
             },

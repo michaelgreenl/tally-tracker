@@ -6,6 +6,7 @@ import {
     counterIncrementSchema,
     counterMetricSchema,
     counterGoalSchema,
+    hasResetRule,
     nextResetAt,
     resetIntervalSchema,
     resetWeekdaySchema,
@@ -216,11 +217,7 @@ function AccountCounters({ children }: PropsWithChildren) {
     useEffect(() => {
         const now = Date.now();
         const next = Math.min(
-            ...counters.map((counter) =>
-                counter.resetInterval && counter.resetZone
-                    ? nextResetAt(counter.resetInterval, counter.resetZone, now, counter.resetWeekday ?? undefined)
-                    : Infinity,
-            ),
+            ...counters.map((counter) => (hasResetRule(counter) ? nextResetAt(counter, now) : Infinity)),
         );
         if (next === Infinity) return;
         // Timers stop in the background. The app refreshes again when it becomes active.

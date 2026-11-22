@@ -56,6 +56,8 @@ BASIC BASIC
     ResetInterval reset_interval "nullable"
     String reset_zone "nullable"
     Int reset_weekday "nullable"
+    Int reset_month_day "nullable"
+    Int reset_minute "nullable"
     DateTime period_start "nullable"
     String user_id 
     DateTime created_at 

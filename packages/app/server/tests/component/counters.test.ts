@@ -269,6 +269,9 @@ describe('Counter Routes', () => {
             { resetInterval: 'DAILY', resetZone: 'Mars/Olympus_Mons' },
             { resetWeekday: 4 },
             { resetInterval: 'WEEKLY', resetZone: 'UTC', resetWeekday: 8 },
+            { resetMinute: 60 },
+            { resetInterval: 'DAILY', resetZone: 'UTC', resetMinute: 1440 },
+            { resetInterval: 'MONTHLY', resetZone: 'UTC', resetMonthDay: 32 },
         ])('rejects invalid counter settings: %j', async (body) => {
             const response = await request(app).put(`/counters/update/${TEST_COUNTER_ID}`).send(body);
             expect(response.status).toBe(UNPROCESSABLE_ENTITY);
