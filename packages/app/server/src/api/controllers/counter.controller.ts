@@ -1,8 +1,19 @@
-import { OK, CREATED, BAD_REQUEST, FORBIDDEN, NOT_FOUND, CONFLICT } from '@tally/core';
+import {
+    OK,
+    CREATED,
+    BAD_REQUEST,
+    FORBIDDEN,
+    NOT_FOUND,
+    CONFLICT,
+    JOIN_NEEDS_UPDATE_MESSAGE,
+    supportsResets,
+    updateNeededMessage,
+} from '@tally/core';
 import * as counterRepository from '../../db/repositories/counter.repository.js';
 import * as userRepository from '../../db/repositories/user.repository.js';
 import { runIdempotentMutation } from '../../services/idempotency.service.js';
 import { getOnlineParticipants } from '../../socket/presence.js';
+import { appVersionOf } from '../../util/app-version.util.js';
 
 import type { Request, Response } from 'express';
 import type { ShareStatusType } from '@tally/core';
@@ -172,6 +183,15 @@ export const put = async (
             return { status: BAD_REQUEST, body: { success: false, message: 'Invalid userId' } };
         }
 
+        if (resetRule.resetInterval) {
+            // Members with an older app would see the reset with no explanation.
+            const blockers = await counterRepository.resetBlockers({ counterId, userId }, tx);
+            if (blockers.length) {
+                const others = blockers.filter((member) => member.id !== userId).map((member) => member.username);
+                return { status: CONFLICT, body: { success: false, message: updateNeededMessage(others) } };
+            }
+        }
+
         const counter = await counterRepository.put(
             {
                 counterId,
@@ -295,6 +315,11 @@ export const join = async (
 
         if (share && share.status === ('ACCEPTED' as ShareStatusType)) {
             return { status: OK, body: { success: true, message: 'Already joined', data: { counter } } };
+        }
+
+        // An older app shows this message in its join alert.
+        if (counter.resetInterval && !supportsResets(appVersionOf(req))) {
+            return { status: CONFLICT, body: { success: false, message: JOIN_NEEDS_UPDATE_MESSAGE } };
         }
 
         const user = await userRepository.getUserTierById(userId, tx);

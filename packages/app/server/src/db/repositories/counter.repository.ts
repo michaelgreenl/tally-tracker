@@ -2,7 +2,7 @@ import prisma from '../prisma.js';
 import { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 
-import { addCounterAmount, countsInPeriod, rollCounter, withResetRule } from '@tally/core';
+import { addCounterAmount, countsInPeriod, rollCounter, supportsResets, withResetRule } from '@tally/core';
 
 import type {
     ShareStatusType,
@@ -205,6 +205,43 @@ export const getSharedParticipantIds = async (userId: string) => {
     ];
 };
 
+// The users who are signed in on a device with an app that does not show resets.
+const usersBehind = async (userIds: string[], db: DbClient = prisma) => {
+    const sessions = await db.refreshToken.findMany({
+        where: { userId: { in: userIds }, rotatedAt: null, expiresAt: { gt: new Date() } },
+        select: { userId: true, appVersion: true },
+    });
+    return new Set(sessions.filter((session) => !supportsResets(session.appVersion)).map((session) => session.userId));
+};
+
+// The members whose devices stop the first reset rule of a shared counter. Empty when the rule can start.
+// A counter that has a rule can change it or remove it: its members have that rule now.
+export const resetBlockers = async (
+    { counterId, userId }: { counterId: string; userId: string },
+    db: DbClient = prisma,
+) => {
+    await lockCounter(counterId, db);
+    const counter = await db.counter.findFirst({
+        where: {
+            id: counterId,
+            type: 'SHARED',
+            resetInterval: null,
+            OR: [{ userId }, { shares: { some: { userId, status: 'ACCEPTED' } } }],
+        },
+        select: {
+            owner: { select: { id: true, username: true } },
+            shares: { where: { status: 'ACCEPTED' }, select: { user: { select: { id: true, username: true } } } },
+        },
+    });
+    if (!counter) return [];
+    const members = [counter.owner, ...counter.shares.map((share) => share.user)];
+    const behind = await usersBehind(
+        members.map((member) => member.id),
+        db,
+    );
+    return members.filter((member) => behind.has(member.id));
+};
+
 export const getMembers = async (counterId: string, userId: string): Promise<CounterMember[] | null> => {
     const counter = await prisma.counter.findFirst({
         where: {
@@ -224,11 +261,14 @@ export const getMembers = async (counterId: string, userId: string): Promise<Cou
     });
     if (!counter) return null;
     const actions = new Map(counter.activity.map((action) => [action.userId, action]));
-    return [counter.owner, ...counter.shares.map((share) => share.user)].map((member) => {
+    const members = [counter.owner, ...counter.shares.map((share) => share.user)];
+    const behind = await usersBehind(members.map((member) => member.id));
+    return members.map((member) => {
         const action = actions.get(member.id);
         return {
             ...member,
             isOwner: member.id === counter.owner.id,
+            needsUpdate: behind.has(member.id),
             lastAction: action ? { amount: Number(action.amount), at: action.at.toISOString() } : null,
         };
     });
