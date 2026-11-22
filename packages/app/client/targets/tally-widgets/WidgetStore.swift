@@ -12,6 +12,10 @@ struct WidgetCounter: Codable, Identifiable, Equatable {
   var resetZone: String? = nil
   // The day that starts a weekly period: 1 is Sunday and 7 is Saturday. nil is Monday.
   var resetWeekday: Int? = nil
+  // The day of the month that starts a monthly period. nil is the 1st.
+  var resetMonthDay: Int? = nil
+  // The time of day of the reset, in minutes after midnight. nil is midnight.
+  var resetMinute: Int? = nil
   // Epoch milliseconds. The start of the period that count belongs to.
   var periodStart: Double? = nil
 }
@@ -162,10 +166,18 @@ struct WidgetStore {
 }
 
 // The same rule as packages/core/src/utils/reset.ts. Times are epoch seconds.
-// `weekStart` is a Calendar weekday: 1 is Sunday and 7 is Saturday.
-enum ResetPeriod {
-  static let monday = 2
+struct ResetRule {
+  let interval: String
+  let zone: TimeZone
+  // The day that starts a weekly period. A Calendar weekday: 1 is Sunday and 7 is Saturday.
+  var weekStart = 2
+  // The day of the month that starts a monthly period. A shorter month uses its last day.
+  var monthDay = 1
+  // The time of day of the reset, in minutes after midnight.
+  var minute = 0
+}
 
+enum ResetPeriod {
   private static let utc: Calendar = {
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = TimeZone(identifier: "UTC")!
@@ -177,54 +189,62 @@ enum ResetPeriod {
     at + Double(zone.secondsFromGMT(for: Date(timeIntervalSince1970: at)))
   }
 
-  private static func startOfDay(_ zone: TimeZone, _ year: Int, _ month: Int, _ day: Int) -> Double {
-    let midnight = utc.date(from: DateComponents(year: year, month: month, day: day))!
+  // The instant at which the wall clock in the zone shows this date and time of day.
+  private static func wallInstant(
+    _ zone: TimeZone, _ year: Int, _ month: Int, _ day: Int, _ minute: Int
+  ) -> Double {
+    let wall = utc.date(from: DateComponents(year: year, month: month, day: day, minute: minute))!
       .timeIntervalSince1970
     // A zone is at most 12 hours behind UTC and 14 hours ahead. Read its offset at both ends of that range.
-    let candidates = [midnight - 14 * 3600, midnight + 12 * 3600].map {
-      midnight - (wallTime(zone, $0) - $0)
-    }
-    // Some zones skip midnight when clocks go forward. That day starts at the clock change.
-    return candidates.filter { wallTime(zone, $0) == midnight }.min() ?? candidates.max()!
+    let candidates = [wall - 14 * 3600, wall + 12 * 3600].map { wall - (wallTime(zone, $0) - $0) }
+    // Clocks that go forward skip some times. A skipped time moves forward by the length of the skip.
+    return candidates.filter { wallTime(zone, $0) == wall }.min() ?? candidates.max()!
   }
 
-  private static func date(_ zone: TimeZone, _ at: Double) -> DateComponents {
-    utc.dateComponents(
-      [.year, .month, .day, .weekday], from: Date(timeIntervalSince1970: wallTime(zone, at)))
+  private static func daysInMonth(_ year: Int, _ month: Int) -> Int {
+    // Day 0 of the next month is the last day of this month.
+    utc.component(.day, from: utc.date(from: DateComponents(year: year, month: month + 1, day: 0))!)
   }
 
-  static func start(
-    _ interval: String, _ zone: TimeZone, _ at: Double, weekStart: Int = monday
-  ) -> Double {
-    let day = date(zone, at)
-    switch interval {
-    case "MONTHLY": return startOfDay(zone, day.year!, day.month!, 1)
+  // The start of a period. Shift 0 is the period that starts on the day, in the week, or in the month of this date.
+  private static func start(_ rule: ResetRule, _ day: DateComponents, shift: Int) -> Double {
+    switch rule.interval {
+    case "MONTHLY":
+      let month = day.month! + shift
+      let monthDay = min(rule.monthDay, daysInMonth(day.year!, month))
+      return wallInstant(rule.zone, day.year!, month, monthDay, rule.minute)
     case "WEEKLY":
-      return startOfDay(
-        zone, day.year!, day.month!, day.day! - (day.weekday! - weekStart + 7) % 7)
-    default: return startOfDay(zone, day.year!, day.month!, day.day!)
+      let first = day.day! - (day.weekday! - rule.weekStart + 7) % 7
+      return wallInstant(rule.zone, day.year!, day.month!, first + 7 * shift, rule.minute)
+    default:
+      return wallInstant(rule.zone, day.year!, day.month!, day.day! + shift, rule.minute)
     }
   }
 
-  static func next(
-    _ interval: String, _ zone: TimeZone, _ at: Double, weekStart: Int = monday
-  ) -> Double {
-    let day = date(zone, start(interval, zone, at, weekStart: weekStart))
-    if interval == "MONTHLY" { return startOfDay(zone, day.year!, day.month! + 1, 1) }
-    return startOfDay(zone, day.year!, day.month!, day.day! + (interval == "WEEKLY" ? 7 : 1))
+  // The period that contains `at`: its start, and the start of the next period.
+  static func period(_ rule: ResetRule, _ at: Double) -> (start: Double, next: Double) {
+    let day = utc.dateComponents(
+      [.year, .month, .day, .weekday], from: Date(timeIntervalSince1970: wallTime(rule.zone, at)))
+    var shift = 0
+    // The period of this date starts after `at` when the reset time of the date is still to come.
+    while start(rule, day, shift: shift) > at { shift -= 1 }
+    return (start(rule, day, shift: shift), start(rule, day, shift: shift + 1))
   }
 }
 
 extension WidgetCounter {
+  private var resetRule: ResetRule? {
+    guard let interval = resetInterval, let zone = resetZone.flatMap(TimeZone.init(identifier:))
+    else { return nil }
+    return ResetRule(
+      interval: interval, zone: zone, weekStart: resetWeekday ?? 2, monthDay: resetMonthDay ?? 1,
+      minute: resetMinute ?? 0)
+  }
+
   // The same rule as rollCounter in packages/core/src/utils/reset.ts.
   func rolled(at date: Date) -> WidgetCounter {
-    guard let interval = resetInterval, let zone = resetZone.flatMap(TimeZone.init(identifier:)),
-      let periodStart
-    else { return self }
-    let start =
-      ResetPeriod.start(
-        interval, zone, date.timeIntervalSince1970,
-        weekStart: resetWeekday ?? ResetPeriod.monday) * 1000
+    guard let rule = resetRule, let periodStart else { return self }
+    let start = ResetPeriod.period(rule, date.timeIntervalSince1970).start * 1000
     guard periodStart < start else { return self }
     var counter = self
     counter.count = 0
@@ -233,11 +253,8 @@ extension WidgetCounter {
   }
 
   func nextReset(after date: Date) -> Date? {
-    guard let interval = resetInterval, let zone = resetZone.flatMap(TimeZone.init(identifier:))
-    else { return nil }
-    return Date(
-      timeIntervalSince1970: ResetPeriod.next(
-        interval, zone, date.timeIntervalSince1970,
-        weekStart: resetWeekday ?? ResetPeriod.monday))
+    resetRule.map {
+      Date(timeIntervalSince1970: ResetPeriod.period($0, date.timeIntervalSince1970).next)
+    }
   }
 }

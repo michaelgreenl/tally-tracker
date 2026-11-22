@@ -127,6 +127,15 @@ try require(
     resetZone: "UTC", resetWeekday: 4, periodStart: dayOne.timeIntervalSince1970 * 1000
   ).nextReset(after: dayOne.addingTimeInterval(60)) == dayOne.addingTimeInterval(6 * 86_400),
   "A weekly reset must start on the chosen day")
+// Day 31 at 10:00. February has no day 31, so the period after January 31 starts on February 28.
+try require(
+  WidgetCounter(
+    id: "month", title: "Month", count: 0, increment: 1, metric: nil, resetInterval: "MONTHLY",
+    resetZone: "UTC", resetMonthDay: 31, resetMinute: 600,
+    periodStart: dayOne.timeIntervalSince1970 * 1000
+  ).nextReset(after: dayOne.addingTimeInterval(31 * 86_400))
+    == dayOne.addingTimeInterval(58 * 86_400 + 36_000),
+  "A monthly reset must use the chosen day and time, and the last day of a shorter month")
 try Data("broken".utf8).write(to: directory.appendingPathComponent("widgets.json"))
 do {
   _ = try store.read()
