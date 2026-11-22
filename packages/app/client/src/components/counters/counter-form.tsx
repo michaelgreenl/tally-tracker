@@ -9,11 +9,10 @@ import { fonts, MAX_FONT_SCALE } from '../../theme/fonts';
 import { hapticFeedback } from '../../infra/feedback/haptics';
 import { ReminderScheduler } from '../../infra/notifications/reminder-scheduler';
 import { useCounters } from '../../contexts/counter-context';
-import { REMINDER_PERMISSION_MESSAGE } from '../../utils/reminders';
-import { FormField } from '../shared/auth-form';
+import { REMINDER_LIMIT_MESSAGE, REMINDER_PERMISSION_MESSAGE } from '../../utils/reminders';
+import { FieldLabel, FormField } from '../shared/auth-form';
 import { CounterSheet } from './counter-sheet';
 import { InfoTip } from '../shared/info-tip';
-import { MessageText } from '../shared/message-text';
 import { ReminderTimePicker } from './reminder-time-picker';
 import { SegmentedControl } from '../shared/segmented-control';
 
@@ -45,10 +44,18 @@ const DAY_OPTIONS = [
 ];
 const RESET_INFO =
     'The count returns to 0 at midnight: each day, on the chosen day each week, or on the 1st of each month.';
-const GOAL_MESSAGE = 'Enter a positive goal. Use up to 6 decimals.';
 
 type Settings = { title: string; metric: string; goal: string; reset: ResetChoice; resetDay: number };
 type ReminderSettings = { choice: ReminderChoice; day: number; time: Date };
+// An error shows next to the label of its setting. `form` is for the Add button.
+type Field = 'title' | 'metric' | 'goal' | 'reset' | 'reminder' | 'form';
+const FIELD_OF: Record<keyof Settings, Field> = {
+    title: 'title',
+    metric: 'metric',
+    goal: 'goal',
+    reset: 'reset',
+    resetDay: 'reset',
+};
 
 // A row that shows or hides fades, and the rows below it slide.
 const rowLayout = LinearTransition.duration(220).reduceMotion(ReduceMotion.System);
@@ -84,6 +91,9 @@ const reminderOf = ({ choice, day, time }: ReminderSettings): Reminder | null =>
               weekdays: choice === 'DAILY' ? DAY_OPTIONS.map((option) => option.value) : [day],
           };
 
+const goalError = (text: string) =>
+    /^\d*[.,]\d{7,}$/.test(text.trim()) ? 'Use up to 6 decimals' : 'Use a number above 0';
+
 // The goal as a number, null for no goal, or undefined for text that is not a goal.
 function parseGoal(text: string) {
     const value = text.trim().replace(',', '.');
@@ -106,9 +116,9 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
     // A reminder stays on this device. It does not go to the server with the other settings.
     const savedReminder = counter && counterState.reminders[counter.id];
     const [reminder, setReminder] = useState(() => reminderSettingsOf(savedReminder));
-    const [errorMessage, setErrorMessage] = useState('');
+    const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
+    const setError = (field: Field, message = '') => setErrors((current) => ({ ...current, [field]: message }));
     const [loading, setLoading] = useState(false);
-    const scrollRef = useRef<ScrollView>(null);
     // The settings that the counter has now. A save sends only the settings that differ from these.
     const saved = useRef(settings);
 
@@ -119,7 +129,7 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
         if (visible) {
             setSettings(settingsOf(counter));
             setReminder(reminderSettingsOf(savedReminder));
-            setErrorMessage('');
+            setErrors({});
         }
     }
 
@@ -127,13 +137,9 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
         if (visible) saved.current = settingsOf(counter);
     }, [visible, counter]);
 
-    useEffect(() => {
-        // The error shows below the fields. Scroll so that it is visible.
-        if (errorMessage) scrollRef.current?.scrollToEnd();
-    }, [errorMessage]);
-
     // An existing counter saves each change. An empty name and an invalid goal are not saved.
-    async function save(next: Settings) {
+    // A failure shows next to `field`, the setting that the user changed.
+    async function save(next: Settings, field: Field) {
         if (!counter) return;
         const last = saved.current;
         const title = next.title.trim();
@@ -147,7 +153,7 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
             changes.resetInterval = next.reset === 'NEVER' ? null : next.reset;
             changes.resetWeekday = next.reset === 'WEEKLY' ? next.resetDay : null;
         }
-        setErrorMessage(goal === undefined ? GOAL_MESSAGE : '');
+        if (goal === undefined) setError('goal', goalError(next.goal));
         if (!Object.keys(changes).length) return;
 
         saved.current = {
@@ -158,16 +164,15 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
             resetDay: next.resetDay,
         };
         const result = await counterState.updateCounter(counter.id, changes);
-        if (!result.success) {
-            // The next save sends these changes again.
-            saved.current = last;
-            setErrorMessage(result.message);
-        }
+        if (result.success) return;
+        // The next save sends these changes again.
+        saved.current = last;
+        setError(field, result.message);
     }
 
     // When the sheet or the app closes, an empty name returns to the name from before the sheet opened.
     const saveOnClose = () =>
-        void save(settings.title.trim() ? settings : { ...settings, title: counter?.title ?? '' });
+        void save(settings.title.trim() ? settings : { ...settings, title: counter?.title ?? '' }, 'title');
 
     useEffect(() => {
         if (!visible || !counter) return;
@@ -177,10 +182,13 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
         return () => subscription.remove();
     });
 
+    // Changes one setting. Its error goes away.
     function change(patch: Partial<Settings>, saveNow = false) {
         const next = { ...settings, ...patch };
+        const field = FIELD_OF[Object.keys(patch)[0] as keyof Settings];
         setSettings(next);
-        if (saveNow) void save(next);
+        setError(field);
+        if (saveNow) void save(next, field);
     }
 
     // The reminder of an existing counter saves each change. A new counter saves it with Add.
@@ -188,10 +196,12 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
         const last = reminder;
         const next = { ...reminder, ...patch };
         setReminder(next);
+        setError('reminder');
         if (!counter) return;
         const result = await counterState.setReminder(counter.id, reminderOf(next));
-        if (!result.success) setReminder(last);
-        setErrorMessage(result.success ? '' : result.message);
+        if (result.success) return;
+        setReminder(last);
+        setError('reminder', result.message);
     }
 
     function dismiss() {
@@ -203,14 +213,15 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
     async function add() {
         if (loading) return;
         const goal = parseGoal(settings.goal);
-        if (!settings.title.trim() || goal === undefined) {
-            setErrorMessage(settings.title.trim() ? GOAL_MESSAGE : 'Name is required.');
+        const title = settings.title.trim() ? '' : 'Required';
+        if (title || goal === undefined) {
+            setErrors({ title, goal: goal === undefined ? goalError(settings.goal) : '' });
             return;
         }
 
         hapticFeedback();
         setLoading(true);
-        setErrorMessage('');
+        setErrors({});
         const result = await counterState.createCounter(
             settings.title,
             '#000000' as HexColor,
@@ -225,7 +236,8 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
         setLoading(false);
 
         if (!result.success) {
-            setErrorMessage(result.message);
+            const aboutReminder = [REMINDER_PERMISSION_MESSAGE, REMINDER_LIMIT_MESSAGE].includes(result.message);
+            setError(aboutReminder ? 'reminder' : 'form', result.message);
             return;
         }
 
@@ -233,9 +245,10 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
     }
 
     // A text field of an existing counter saves when the keyboard leaves it. A new counter uses Add.
-    const textField = counter
-        ? { onBlur: () => void save(settings) }
-        : { onSubmitEditing: () => void add(), editable: !loading };
+    const textField = (field: Field) =>
+        counter
+            ? { onBlur: () => void save(settings, field) }
+            : { onSubmitEditing: () => void add(), editable: !loading };
 
     return (
         <CounterSheet
@@ -247,6 +260,18 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
                     <View style={{ height: Math.max(16, insets.bottom) }} />
                 ) : (
                     <View style={[styles.actions, { paddingBottom: Math.max(16, insets.bottom) }]}>
+                        {Boolean(errors.form) && (
+                            <Text
+                                accessibilityLiveRegion='polite'
+                                accessibilityRole='alert'
+                                maxFontSizeMultiplier={MAX_FONT_SCALE}
+                                numberOfLines={2}
+                                style={styles.formError}
+                                testID='counter-form-error'
+                            >
+                                {errors.form}
+                            </Text>
+                        )}
                         <Pressable
                             accessibilityRole='button'
                             disabled={loading}
@@ -277,15 +302,15 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
                 </Text>
 
                 <ScrollView
-                    ref={scrollRef}
                     contentContainerStyle={styles.form}
                     keyboardShouldPersistTaps='handled'
                     keyboardDismissMode={Platform.select({ ios: 'interactive', android: 'on-drag', default: 'none' })}
                     testID='counter-form-scroll'
                 >
                     <FormField
-                        {...textField}
+                        {...textField('title')}
                         label='Name'
+                        error={errors.title}
                         maxLength={COUNTER_TITLE_MAX_LENGTH}
                         onChangeText={(title) => change({ title })}
                         placeholder='Counter name'
@@ -296,8 +321,9 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
                     />
 
                     <FormField
-                        {...textField}
+                        {...textField('metric')}
                         label='Metric'
+                        error={errors.metric}
                         value={settings.metric}
                         onChangeText={(metric) => change({ metric })}
                         placeholder='Unit'
@@ -308,27 +334,32 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
                     />
 
                     <FormField
-                        {...textField}
+                        {...textField('goal')}
                         label='Goal'
+                        error={errors.goal}
                         value={settings.goal}
-                        onChangeText={(goal) => change({ goal })}
+                        // The largest count has 9 digits before the decimal point.
+                        onChangeText={(goal) => !/^\d{10}/.test(goal.trim()) && change({ goal })}
                         placeholder='Number to reach'
                         inputMode='decimal'
                         keyboardType='decimal-pad'
                         // iOS shows its own Done bar above this keypad. Done hides the keypad and does not add the counter.
                         returnKeyType='done'
                         maxFontSizeMultiplier={MAX_FONT_SCALE}
-                        onSubmitEditing={Platform.OS === 'ios' ? undefined : textField.onSubmitEditing}
+                        onSubmitEditing={Platform.OS === 'ios' ? undefined : textField('goal').onSubmitEditing}
                         testID='counter-goal'
                     />
 
                     <Animated.View layout={rowLayout} style={styles.group}>
-                        <View style={styles.labelRow}>
-                            <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.label}>
-                                Reset
-                            </Text>
+                        <FieldLabel
+                            label='Reset'
+                            error={errors.reset}
+                            maxFontSizeMultiplier={MAX_FONT_SCALE}
+                            style={styles.labelRow}
+                            testID='counter-reset-error'
+                        >
                             <InfoTip label='About reset' text={RESET_INFO} testID='counter-reset-info' />
-                        </View>
+                        </FieldLabel>
                         <SegmentedControl
                             label='Reset'
                             selected={settings.reset}
@@ -353,9 +384,18 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
 
                     {counterState.remindersSupported && (
                         <Animated.View layout={rowLayout} style={styles.group}>
-                            <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.label}>
-                                Reminder
-                            </Text>
+                            <FieldLabel
+                                label='Reminder'
+                                error={errors.reminder}
+                                onErrorPress={
+                                    errors.reminder === REMINDER_PERMISSION_MESSAGE
+                                        ? () => void ReminderScheduler.openSettings()
+                                        : undefined
+                                }
+                                maxFontSizeMultiplier={MAX_FONT_SCALE}
+                                style={styles.labelRow}
+                                testID='counter-reminder-error'
+                            />
                             <SegmentedControl
                                 label='Reminder'
                                 selected={reminder.choice}
@@ -394,27 +434,6 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
                             )}
                         </Animated.View>
                     )}
-
-                    {Boolean(errorMessage) && (
-                        <View
-                            accessibilityLiveRegion='polite'
-                            accessibilityRole='alert'
-                            style={styles.errorBox}
-                            testID='counter-form-error'
-                        >
-                            <MessageText style={styles.errorText}>{errorMessage}</MessageText>
-                            {errorMessage === REMINDER_PERMISSION_MESSAGE && (
-                                <Pressable
-                                    accessibilityRole='button'
-                                    onPress={() => void ReminderScheduler.openSettings()}
-                                    style={styles.settingsButton}
-                                    testID='counter-reminder-settings'
-                                >
-                                    <Text style={styles.settingsText}>Open Settings</Text>
-                                </Pressable>
-                            )}
-                        </View>
-                    )}
                 </ScrollView>
             </View>
         </CounterSheet>
@@ -441,7 +460,7 @@ const styles = StyleSheet.create({
     // A setting with more than one control.
     group: { gap: 7, marginBottom: 18 },
     // The row sits above the control below it, so the information bubble can cover that control.
-    labelRow: { zIndex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
+    labelRow: { zIndex: 1, marginBottom: 0 },
     label: { color: colors.text, fontSize: 14, fontWeight: '600' },
     timeRow: {
         minHeight: 44,
@@ -451,21 +470,12 @@ const styles = StyleSheet.create({
         justifyContent: 'space-between',
         gap: 8,
     },
-    errorBox: {
-        padding: 12,
-        marginTop: 8,
-        backgroundColor: colors.dangerSurface,
-        borderRadius: 8,
-    },
-    errorText: {
-        color: colors.danger,
-        fontSize: 14,
-    },
-    settingsButton: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
-    settingsText: { color: colors.link, fontSize: 15, fontWeight: '600' },
+    formError: { flex: 1, color: colors.danger, fontSize: 13, fontWeight: '600' },
     actions: {
         flexDirection: 'row',
+        alignItems: 'center',
         justifyContent: 'flex-end',
+        gap: 12,
         paddingHorizontal: 22,
         paddingTop: 12,
     },
