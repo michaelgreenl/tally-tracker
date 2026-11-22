@@ -6,7 +6,8 @@ const get = async (id: string) =>
         where: { id },
     });
 
-export const rotate = async (id: string, expiresAt: Date, expectedUserId?: string) => {
+// `appVersion` is the version that the refresh request reports. Without one, the session keeps its last version.
+export const rotate = async (id: string, expiresAt: Date, expectedUserId?: string, appVersion?: string | null) => {
     const initial = await get(id);
     if (!initial || (expectedUserId && initial.userId !== expectedUserId)) return null;
     return withLockedUser(initial.userId, async (user, tx) => {
@@ -25,11 +26,22 @@ export const rotate = async (id: string, expiresAt: Date, expectedUserId?: strin
                 : null;
         }
         const replacement = await tx.refreshToken.create({
-            data: { userId: user.id, sessionId: token.sessionId, expiresAt },
+            data: {
+                userId: user.id,
+                sessionId: token.sessionId,
+                expiresAt,
+                appVersion: appVersion ?? token.appVersion,
+            },
         });
         await tx.refreshToken.update({ where: { id }, data: { rotatedAt: now, replacementId: replacement.id } });
         return { user, token: replacement };
     });
+};
+
+// Saves the app version that a device session reports when the app starts.
+export const reportAppVersion = async (userId: string, sessionId: string, appVersion: string | null) => {
+    if (!appVersion) return;
+    await prisma.refreshToken.updateMany({ where: { userId, sessionId, rotatedAt: null }, data: { appVersion } });
 };
 
 export const revokeSession = async (

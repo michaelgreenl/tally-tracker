@@ -10,6 +10,7 @@ import {
 } from '../../config/cookie.config.js';
 import { captureServerError } from '../../monitoring/sentry.js';
 import { issueEmailOtp } from '../../services/email-otp.service.js';
+import { appVersionOf } from '../../util/app-version.util.js';
 import jwt from '../../util/jwt.util.js';
 import { hashPassword, verifyPassword } from '../../util/password.util.js';
 import { Prisma } from '@prisma/client';
@@ -65,6 +66,8 @@ export const checkAuth = async (req: Request, res: Response<AuthResponse>) => {
     if (!user) {
         return res.status(NOT_FOUND).json({ success: false, message: 'User not found' });
     }
+    // The app calls this when it starts, so an updated app reports its new version here.
+    await tokenRepository.reportAppVersion(userId, req.user!.sessionId, appVersionOf(req));
 
     res.json({
         success: true,
@@ -151,6 +154,7 @@ export const sendSession = async (user: User, rememberMe: boolean | undefined, r
             data: {
                 userId: user.id,
                 expiresAt: new Date(Date.now() + (rememberMe ? REFRESH_TOKEN_TTL : 24 * 60 * 60 * 1000)),
+                appVersion: appVersionOf(res.req),
             },
         });
         const accessToken = jwt.sign(
@@ -194,6 +198,7 @@ export const refresh = async (
         refreshTokenId,
         new Date(Date.now() + REFRESH_TOKEN_TTL),
         req.get('X-Account-Id'),
+        appVersionOf(req),
     );
     if (!rotated) {
         return res.status(UNAUTHORIZED).json({ success: false, message: 'Invalid or expired refresh token' });

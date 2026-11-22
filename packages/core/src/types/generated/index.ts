@@ -141,6 +141,7 @@ export const RefreshTokenScalarFieldEnumSchema = z.enum([
     'id',
     'userId',
     'sessionId',
+    'appVersion',
     'expiresAt',
     'createdAt',
     'rotatedAt',
@@ -334,6 +335,7 @@ export const RefreshTokenSchema = z.object({
     id: z.uuid(),
     userId: z.string(),
     sessionId: z.uuid(),
+    appVersion: z.string().nullable(),
     expiresAt: z.coerce.date(),
     createdAt: z.coerce.date(),
     rotatedAt: z.coerce.date().nullable(),
@@ -587,6 +589,7 @@ export const RefreshTokenSelectSchema: z.ZodType<Prisma.RefreshTokenSelect> = z
         id: z.boolean().optional(),
         userId: z.boolean().optional(),
         sessionId: z.boolean().optional(),
+        appVersion: z.boolean().optional(),
         expiresAt: z.boolean().optional(),
         createdAt: z.boolean().optional(),
         rotatedAt: z.boolean().optional(),
@@ -1656,6 +1659,10 @@ export const RefreshTokenWhereInputSchema: z.ZodType<Prisma.RefreshTokenWhereInp
     id: z.union([z.lazy(() => StringFilterSchema), z.string()]).optional(),
     userId: z.union([z.lazy(() => UuidFilterSchema), z.string()]).optional(),
     sessionId: z.union([z.lazy(() => UuidFilterSchema), z.string()]).optional(),
+    appVersion: z
+        .union([z.lazy(() => StringNullableFilterSchema), z.string()])
+        .optional()
+        .nullable(),
     expiresAt: z.union([z.lazy(() => DateTimeFilterSchema), z.coerce.date()]).optional(),
     createdAt: z.union([z.lazy(() => DateTimeFilterSchema), z.coerce.date()]).optional(),
     rotatedAt: z
@@ -1674,6 +1681,7 @@ export const RefreshTokenOrderByWithRelationInputSchema: z.ZodType<Prisma.Refres
         id: z.lazy(() => SortOrderSchema).optional(),
         userId: z.lazy(() => SortOrderSchema).optional(),
         sessionId: z.lazy(() => SortOrderSchema).optional(),
+        appVersion: z.union([z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema)]).optional(),
         expiresAt: z.lazy(() => SortOrderSchema).optional(),
         createdAt: z.lazy(() => SortOrderSchema).optional(),
         rotatedAt: z.union([z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema)]).optional(),
@@ -1700,6 +1708,10 @@ export const RefreshTokenWhereUniqueInputSchema: z.ZodType<Prisma.RefreshTokenWh
                 .optional(),
             userId: z.union([z.lazy(() => UuidFilterSchema), z.string()]).optional(),
             sessionId: z.union([z.lazy(() => UuidFilterSchema), z.uuid()]).optional(),
+            appVersion: z
+                .union([z.lazy(() => StringNullableFilterSchema), z.string()])
+                .optional()
+                .nullable(),
             expiresAt: z.union([z.lazy(() => DateTimeFilterSchema), z.coerce.date()]).optional(),
             createdAt: z.union([z.lazy(() => DateTimeFilterSchema), z.coerce.date()]).optional(),
             rotatedAt: z
@@ -1721,6 +1733,7 @@ export const RefreshTokenOrderByWithAggregationInputSchema: z.ZodType<Prisma.Ref
         id: z.lazy(() => SortOrderSchema).optional(),
         userId: z.lazy(() => SortOrderSchema).optional(),
         sessionId: z.lazy(() => SortOrderSchema).optional(),
+        appVersion: z.union([z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema)]).optional(),
         expiresAt: z.lazy(() => SortOrderSchema).optional(),
         createdAt: z.lazy(() => SortOrderSchema).optional(),
         rotatedAt: z.union([z.lazy(() => SortOrderSchema), z.lazy(() => SortOrderInputSchema)]).optional(),
@@ -1751,6 +1764,10 @@ export const RefreshTokenScalarWhereWithAggregatesInputSchema: z.ZodType<Prisma.
         id: z.union([z.lazy(() => StringWithAggregatesFilterSchema), z.string()]).optional(),
         userId: z.union([z.lazy(() => UuidWithAggregatesFilterSchema), z.string()]).optional(),
         sessionId: z.union([z.lazy(() => UuidWithAggregatesFilterSchema), z.string()]).optional(),
+        appVersion: z
+            .union([z.lazy(() => StringNullableWithAggregatesFilterSchema), z.string()])
+            .optional()
+            .nullable(),
         expiresAt: z.union([z.lazy(() => DateTimeWithAggregatesFilterSchema), z.coerce.date()]).optional(),
         createdAt: z.union([z.lazy(() => DateTimeWithAggregatesFilterSchema), z.coerce.date()]).optional(),
         rotatedAt: z
@@ -3275,6 +3292,7 @@ export const IdempotencyLogUncheckedUpdateManyInputSchema: z.ZodType<Prisma.Idem
 export const RefreshTokenCreateInputSchema: z.ZodType<Prisma.RefreshTokenCreateInput> = z.strictObject({
     id: z.uuid().optional(),
     sessionId: z.uuid().optional(),
+    appVersion: z.string().optional().nullable(),
     expiresAt: z.coerce.date(),
     createdAt: z.coerce.date().optional(),
     rotatedAt: z.coerce.date().optional().nullable(),
@@ -3287,6 +3305,7 @@ export const RefreshTokenUncheckedCreateInputSchema: z.ZodType<Prisma.RefreshTok
         id: z.uuid().optional(),
         userId: z.string(),
         sessionId: z.uuid().optional(),
+        appVersion: z.string().optional().nullable(),
         expiresAt: z.coerce.date(),
         createdAt: z.coerce.date().optional(),
         rotatedAt: z.coerce.date().optional().nullable(),
@@ -3296,6 +3315,10 @@ export const RefreshTokenUncheckedCreateInputSchema: z.ZodType<Prisma.RefreshTok
 export const RefreshTokenUpdateInputSchema: z.ZodType<Prisma.RefreshTokenUpdateInput> = z.strictObject({
     id: z.union([z.uuid(), z.lazy(() => StringFieldUpdateOperationsInputSchema)]).optional(),
     sessionId: z.union([z.uuid(), z.lazy(() => StringFieldUpdateOperationsInputSchema)]).optional(),
+    appVersion: z
+        .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
+        .optional()
+        .nullable(),
     expiresAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputSchema)]).optional(),
     createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputSchema)]).optional(),
     rotatedAt: z
@@ -3314,6 +3337,10 @@ export const RefreshTokenUncheckedUpdateInputSchema: z.ZodType<Prisma.RefreshTok
         id: z.union([z.uuid(), z.lazy(() => StringFieldUpdateOperationsInputSchema)]).optional(),
         userId: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputSchema)]).optional(),
         sessionId: z.union([z.uuid(), z.lazy(() => StringFieldUpdateOperationsInputSchema)]).optional(),
+        appVersion: z
+            .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
+            .optional()
+            .nullable(),
         expiresAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputSchema)]).optional(),
         createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputSchema)]).optional(),
         rotatedAt: z
@@ -3330,6 +3357,7 @@ export const RefreshTokenCreateManyInputSchema: z.ZodType<Prisma.RefreshTokenCre
     id: z.uuid().optional(),
     userId: z.string(),
     sessionId: z.uuid().optional(),
+    appVersion: z.string().optional().nullable(),
     expiresAt: z.coerce.date(),
     createdAt: z.coerce.date().optional(),
     rotatedAt: z.coerce.date().optional().nullable(),
@@ -3340,6 +3368,10 @@ export const RefreshTokenUpdateManyMutationInputSchema: z.ZodType<Prisma.Refresh
     z.strictObject({
         id: z.union([z.uuid(), z.lazy(() => StringFieldUpdateOperationsInputSchema)]).optional(),
         sessionId: z.union([z.uuid(), z.lazy(() => StringFieldUpdateOperationsInputSchema)]).optional(),
+        appVersion: z
+            .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
+            .optional()
+            .nullable(),
         expiresAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputSchema)]).optional(),
         createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputSchema)]).optional(),
         rotatedAt: z
@@ -3357,6 +3389,10 @@ export const RefreshTokenUncheckedUpdateManyInputSchema: z.ZodType<Prisma.Refres
         id: z.union([z.uuid(), z.lazy(() => StringFieldUpdateOperationsInputSchema)]).optional(),
         userId: z.union([z.string(), z.lazy(() => StringFieldUpdateOperationsInputSchema)]).optional(),
         sessionId: z.union([z.uuid(), z.lazy(() => StringFieldUpdateOperationsInputSchema)]).optional(),
+        appVersion: z
+            .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
+            .optional()
+            .nullable(),
         expiresAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputSchema)]).optional(),
         createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputSchema)]).optional(),
         rotatedAt: z
@@ -4816,6 +4852,7 @@ export const RefreshTokenCountOrderByAggregateInputSchema: z.ZodType<Prisma.Refr
         id: z.lazy(() => SortOrderSchema).optional(),
         userId: z.lazy(() => SortOrderSchema).optional(),
         sessionId: z.lazy(() => SortOrderSchema).optional(),
+        appVersion: z.lazy(() => SortOrderSchema).optional(),
         expiresAt: z.lazy(() => SortOrderSchema).optional(),
         createdAt: z.lazy(() => SortOrderSchema).optional(),
         rotatedAt: z.lazy(() => SortOrderSchema).optional(),
@@ -4827,6 +4864,7 @@ export const RefreshTokenMaxOrderByAggregateInputSchema: z.ZodType<Prisma.Refres
         id: z.lazy(() => SortOrderSchema).optional(),
         userId: z.lazy(() => SortOrderSchema).optional(),
         sessionId: z.lazy(() => SortOrderSchema).optional(),
+        appVersion: z.lazy(() => SortOrderSchema).optional(),
         expiresAt: z.lazy(() => SortOrderSchema).optional(),
         createdAt: z.lazy(() => SortOrderSchema).optional(),
         rotatedAt: z.lazy(() => SortOrderSchema).optional(),
@@ -4838,6 +4876,7 @@ export const RefreshTokenMinOrderByAggregateInputSchema: z.ZodType<Prisma.Refres
         id: z.lazy(() => SortOrderSchema).optional(),
         userId: z.lazy(() => SortOrderSchema).optional(),
         sessionId: z.lazy(() => SortOrderSchema).optional(),
+        appVersion: z.lazy(() => SortOrderSchema).optional(),
         expiresAt: z.lazy(() => SortOrderSchema).optional(),
         createdAt: z.lazy(() => SortOrderSchema).optional(),
         rotatedAt: z.lazy(() => SortOrderSchema).optional(),
@@ -10464,6 +10503,7 @@ export const RefreshTokenCreateWithoutUserInputSchema: z.ZodType<Prisma.RefreshT
     z.strictObject({
         id: z.uuid().optional(),
         sessionId: z.uuid().optional(),
+        appVersion: z.string().optional().nullable(),
         expiresAt: z.coerce.date(),
         createdAt: z.coerce.date().optional(),
         rotatedAt: z.coerce.date().optional().nullable(),
@@ -10474,6 +10514,7 @@ export const RefreshTokenUncheckedCreateWithoutUserInputSchema: z.ZodType<Prisma
     z.strictObject({
         id: z.uuid().optional(),
         sessionId: z.uuid().optional(),
+        appVersion: z.string().optional().nullable(),
         expiresAt: z.coerce.date(),
         createdAt: z.coerce.date().optional(),
         rotatedAt: z.coerce.date().optional().nullable(),
@@ -10822,6 +10863,10 @@ export const RefreshTokenScalarWhereInputSchema: z.ZodType<Prisma.RefreshTokenSc
     id: z.union([z.lazy(() => StringFilterSchema), z.string()]).optional(),
     userId: z.union([z.lazy(() => UuidFilterSchema), z.string()]).optional(),
     sessionId: z.union([z.lazy(() => UuidFilterSchema), z.string()]).optional(),
+    appVersion: z
+        .union([z.lazy(() => StringNullableFilterSchema), z.string()])
+        .optional()
+        .nullable(),
     expiresAt: z.union([z.lazy(() => DateTimeFilterSchema), z.coerce.date()]).optional(),
     createdAt: z.union([z.lazy(() => DateTimeFilterSchema), z.coerce.date()]).optional(),
     rotatedAt: z
@@ -11185,6 +11230,7 @@ export const CounterShareCreateManyUserInputSchema: z.ZodType<Prisma.CounterShar
 export const RefreshTokenCreateManyUserInputSchema: z.ZodType<Prisma.RefreshTokenCreateManyUserInput> = z.strictObject({
     id: z.uuid().optional(),
     sessionId: z.uuid().optional(),
+    appVersion: z.string().optional().nullable(),
     expiresAt: z.coerce.date(),
     createdAt: z.coerce.date().optional(),
     rotatedAt: z.coerce.date().optional().nullable(),
@@ -11541,6 +11587,10 @@ export const RefreshTokenUpdateWithoutUserInputSchema: z.ZodType<Prisma.RefreshT
     z.strictObject({
         id: z.union([z.uuid(), z.lazy(() => StringFieldUpdateOperationsInputSchema)]).optional(),
         sessionId: z.union([z.uuid(), z.lazy(() => StringFieldUpdateOperationsInputSchema)]).optional(),
+        appVersion: z
+            .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
+            .optional()
+            .nullable(),
         expiresAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputSchema)]).optional(),
         createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputSchema)]).optional(),
         rotatedAt: z
@@ -11557,6 +11607,10 @@ export const RefreshTokenUncheckedUpdateWithoutUserInputSchema: z.ZodType<Prisma
     z.strictObject({
         id: z.union([z.uuid(), z.lazy(() => StringFieldUpdateOperationsInputSchema)]).optional(),
         sessionId: z.union([z.uuid(), z.lazy(() => StringFieldUpdateOperationsInputSchema)]).optional(),
+        appVersion: z
+            .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
+            .optional()
+            .nullable(),
         expiresAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputSchema)]).optional(),
         createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputSchema)]).optional(),
         rotatedAt: z
@@ -11573,6 +11627,10 @@ export const RefreshTokenUncheckedUpdateManyWithoutUserInputSchema: z.ZodType<Pr
     z.strictObject({
         id: z.union([z.uuid(), z.lazy(() => StringFieldUpdateOperationsInputSchema)]).optional(),
         sessionId: z.union([z.uuid(), z.lazy(() => StringFieldUpdateOperationsInputSchema)]).optional(),
+        appVersion: z
+            .union([z.string(), z.lazy(() => NullableStringFieldUpdateOperationsInputSchema)])
+            .optional()
+            .nullable(),
         expiresAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputSchema)]).optional(),
         createdAt: z.union([z.coerce.date(), z.lazy(() => DateTimeFieldUpdateOperationsInputSchema)]).optional(),
         rotatedAt: z

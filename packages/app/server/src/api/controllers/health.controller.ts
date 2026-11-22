@@ -13,3 +13,8 @@ export const checkHealth = (req: Request, res: Response) => {
 
     res.json(response);
 };
+
+// The oldest app version that the server supports. An older app shows its update screen.
+export const appInfo = (_req: Request, res: Response<ApiResponse<{ minimumVersion: string | null }>>) => {
+    res.json({ success: true, data: { minimumVersion: process.env.MIN_APP_VERSION || null } });
+};

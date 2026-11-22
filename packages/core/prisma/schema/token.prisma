@@ -3,6 +3,8 @@ model RefreshToken {
     userId String @map("user_id") @db.Uuid
     user   User   @relation("RefreshTokens", fields: [userId], references: [id], onDelete: Cascade)
     sessionId String @default(uuid()) @map("session_id") @db.Uuid
+    // The app version that this device session reported last. Null for apps older than 1.2.0.
+    appVersion String? @map("app_version") @db.VarChar(16)
 
     expiresAt DateTime @map("expires_at")
     createdAt DateTime @default(now()) @map("created_at")
