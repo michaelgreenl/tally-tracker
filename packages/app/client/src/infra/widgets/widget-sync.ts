@@ -41,6 +41,8 @@ export const WidgetSync = {
                         resetInterval,
                         resetZone,
                         resetWeekday,
+                        resetMonthDay,
+                        resetMinute,
                         periodStart,
                     }) => ({
                         id,
@@ -52,6 +54,8 @@ export const WidgetSync = {
                         resetInterval: resetInterval ?? null,
                         resetZone: resetZone ?? null,
                         resetWeekday: resetWeekday ?? null,
+                        resetMonthDay: resetMonthDay ?? null,
+                        resetMinute: resetMinute ?? null,
                         // The widget reads epoch milliseconds.
                         periodStart: periodStart ? Date.parse(periodStart) : null,
                     }),
