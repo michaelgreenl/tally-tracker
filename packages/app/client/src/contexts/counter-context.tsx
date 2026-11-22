@@ -23,7 +23,12 @@ import { SyncQueue } from '../infra/sync/sync-queue';
 import { WidgetSync } from '../infra/widgets/widget-sync';
 import { ReminderScheduler } from '../infra/notifications/reminder-scheduler';
 import { ReminderStorage } from '../infra/storage/reminder-storage';
-import { REMINDER_LIMIT, REMINDER_PERMISSION_MESSAGE, reminderRequests } from '../utils/reminders';
+import {
+    REMINDER_LIMIT,
+    REMINDER_LIMIT_MESSAGE,
+    REMINDER_PERMISSION_MESSAGE,
+    reminderRequests,
+} from '../utils/reminders';
 import { assertSession, getSessionScope, SessionChangedError, writeSession } from '../services/session/session-scope';
 import {
     connectSocket,
@@ -500,7 +505,7 @@ function AccountCounters({ children }: PropsWithChildren) {
             const next = reminder ? { ...others, [counterId]: reminder } : others;
             const counters = draft ? [...countersRef.current, draft] : countersRef.current;
             if (reminderRequests(counters, next).length > REMINDER_LIMIT) {
-                return fail('Too many reminders');
+                return fail(REMINDER_LIMIT_MESSAGE);
             }
             await ReminderStorage.set(counterId, reminder);
             savedReminders.current = Promise.resolve(next);

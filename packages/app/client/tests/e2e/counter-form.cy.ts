@@ -46,7 +46,7 @@ describe('Counter sheet', () => {
         cy.viewport(390, 844);
         cy.get('[data-testid="add-counter-button"]').click();
         cy.get('[data-testid="counter-form-submit"]').click();
-        cy.get('[data-testid="counter-form-error"]').should('be.visible');
+        cy.get('[data-testid="counter-title-error"]').should('be.visible');
         cy.get('[data-testid="counter-title"]').type('Water');
         cy.get('[data-testid="counter-metric"]').type('16oz water bottle');
         cy.get('[data-testid="counter-form-submit"]').click();
@@ -229,7 +229,7 @@ describe('Counter sheet', () => {
         cy.get('[data-testid="counter-title"]').type('Water');
         cy.get('[data-testid="counter-goal"]').type('0');
         cy.get('[data-testid="counter-form-submit"]').click();
-        cy.get('[data-testid="counter-form-error"]').should('be.visible');
+        cy.get('[data-testid="counter-goal-error"]').should('be.visible');
         cy.get('[data-testid="counter-goal"]').clear().type('1,5');
         cy.get('[data-testid="counter-form-submit"]').click();
         cy.get('[data-testid="home-counter-form"]').should('not.exist');
