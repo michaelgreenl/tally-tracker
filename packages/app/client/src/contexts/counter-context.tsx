@@ -9,6 +9,8 @@ import {
     hasResetRule,
     nextResetAt,
     resetIntervalSchema,
+    resetMinuteSchema,
+    resetMonthDaySchema,
     resetWeekdaySchema,
     resetZoneSchema,
     rollCounter,
@@ -54,9 +56,16 @@ import type { SyncStatus } from '../infra/sync/sync-manager';
 import type { Reminder } from '../utils/reminders';
 
 type ActionResult = { success: true } | { success: false; message: string };
-type CounterSettings = Pick<UpdateCounterRequest, 'goal' | 'resetInterval' | 'resetWeekday'>;
+// The parts of a reset rule that a screen sets. The time zone comes from the device.
+type ResetSettings = Pick<UpdateCounterRequest, 'resetInterval' | 'resetWeekday' | 'resetMonthDay' | 'resetMinute'>;
+type CounterSettings = Pick<UpdateCounterRequest, 'goal'> & ResetSettings;
 const GOAL_MESSAGE = 'Enter a positive goal with up to 6 decimal places.';
 const RESET_MESSAGE = 'Choose when the count resets.';
+const validResetSettings = (rule: ResetSettings) =>
+    resetIntervalSchema.optional().safeParse(rule.resetInterval).success &&
+    resetWeekdaySchema.optional().safeParse(rule.resetWeekday).success &&
+    resetMonthDaySchema.optional().safeParse(rule.resetMonthDay).success &&
+    resetMinuteSchema.optional().safeParse(rule.resetMinute).success;
 
 // A reset uses the time zone of the device that sets it.
 function deviceTimeZone() {
@@ -340,15 +349,14 @@ function AccountCounters({ children }: PropsWithChildren) {
         title: string,
         color: HexColor,
         metric = '',
-        { goal = null, resetInterval = null, resetWeekday = null }: CounterSettings = {},
+        { goal = null, ...rule }: CounterSettings = {},
         reminder: Reminder | null = null,
     ): Promise<ActionResult> {
         const parsedTitle = counterTitleSchema.safeParse(title);
         if (!parsedTitle.success) return fail(parsedTitle.error.issues[0].message);
         if (!counterMetricSchema.safeParse(metric).success) return fail('Metric must be 80 characters or less.');
         if (!counterGoalSchema.safeParse(goal).success) return fail(GOAL_MESSAGE);
-        if (!resetIntervalSchema.safeParse(resetInterval).success) return fail(RESET_MESSAGE);
-        if (!resetWeekdaySchema.safeParse(resetWeekday).success) return fail(RESET_MESSAGE);
+        if (!validResetSettings(rule)) return fail(RESET_MESSAGE);
         const draft: ClientCounter = {
             id: Crypto.randomUUID(),
             title: parsedTitle.data,
@@ -363,7 +371,7 @@ function AccountCounters({ children }: PropsWithChildren) {
         };
         const counter = withResetRule(
             draft,
-            { resetInterval, resetZone: resetInterval && deviceTimeZone(), resetWeekday },
+            { ...rule, resetZone: rule.resetInterval && deviceTimeZone() },
             Date.now(),
         );
 
@@ -445,8 +453,7 @@ function AccountCounters({ children }: PropsWithChildren) {
         }
         if (updates.goal !== undefined && !counterGoalSchema.safeParse(updates.goal).success) return fail(GOAL_MESSAGE);
         const changesReset = updates.resetInterval !== undefined;
-        if (changesReset && !resetIntervalSchema.safeParse(updates.resetInterval).success) return fail(RESET_MESSAGE);
-        if (!resetWeekdaySchema.optional().safeParse(updates.resetWeekday).success) return fail(RESET_MESSAGE);
+        if (!validResetSettings(updates)) return fail(RESET_MESSAGE);
         const cleanUpdates = {
             ...updates,
             ...(title ? { title } : {}),
@@ -463,12 +470,18 @@ function AccountCounters({ children }: PropsWithChildren) {
                         const next = { ...counter, ...cleanUpdates };
                         if (!changesReset) return next;
                         // A due reset uses the old rule. Then the new rule starts, and the count stays.
-                        const { count, resetInterval, resetZone, resetWeekday, periodStart } = withResetRule(
-                            counter,
-                            cleanUpdates,
-                            Date.now(),
-                        );
-                        return { ...next, count, resetInterval, resetZone, resetWeekday, periodStart };
+                        const { count, periodStart, ...rest } = withResetRule(counter, cleanUpdates, Date.now());
+                        const { resetInterval, resetZone, resetWeekday, resetMonthDay, resetMinute } = rest;
+                        return {
+                            ...next,
+                            count,
+                            resetInterval,
+                            resetZone,
+                            resetWeekday,
+                            resetMonthDay,
+                            resetMinute,
+                            periodStart,
+                        };
                     }),
                 session.isAuthenticated ? () => CounterService.update(counterId, cleanUpdates, scope) : undefined,
             );

@@ -303,6 +303,34 @@ describe('Counter sheet', () => {
         periodStartsOn(5);
     });
 
+    it('starts a period at the chosen time and on the chosen day of the month', () => {
+        // Day 31 is the last day of a shorter month.
+        const periodStartsAt = (hours: number, minutes: number) =>
+            cy.window().should((win) => {
+                const [counter] = JSON.parse(win.localStorage.getItem('app_counters')!).counters;
+                const start = new Date(counter.periodStart);
+                const lastDay = new Date(start.getFullYear(), start.getMonth() + 1, 0).getDate();
+                expect([start.getDate(), start.getHours(), start.getMinutes()]).to.deep.equal([
+                    lastDay,
+                    hours,
+                    minutes,
+                ]);
+            });
+        cy.get('[data-testid="add-counter-button"]').click();
+        cy.get('[data-testid="counter-title"]').type('Rent');
+        cy.get('[data-testid="counter-reset-MONTHLY"]').check();
+        cy.get('[data-testid="counter-reset-month-day"]').select('31');
+        cy.get('[data-testid="counter-reset-time"]').type('04:30');
+        cy.get('[data-testid="counter-form-submit"]').click();
+        cy.get('[data-testid="home-counter-form"]').should('not.exist');
+        periodStartsAt(4, 30);
+
+        cy.get('[data-testid$="-menu"]').click();
+        cy.get('[data-testid$="-edit"]').click();
+        cy.get('[data-testid="counter-reset-time"]').type('06:15');
+        periodStartsAt(6, 15);
+    });
+
     it('saves a new name when the field loses focus, and restores the first name when the sheet closes empty', () => {
         const savedTitle = (title: string) =>
             cy.window().should((win) => {
