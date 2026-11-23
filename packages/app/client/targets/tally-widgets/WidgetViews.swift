@@ -264,8 +264,8 @@ struct CounterWidgetView: View {
 
   private func progressLabel(_ progress: Progress) -> some View {
     // Lock Screen text follows the system text size, as the name and metric do.
-    let font: Font = isLockScreen ? .footnote.weight(.semibold) : .system(size: 13, weight: .semibold)
-    let checkFont: Font = isLockScreen ? .caption2.weight(.bold) : .system(size: 11, weight: .bold)
+    let font: Font = isLockScreen ? .footnote.weight(.semibold) : .system(size: 16, weight: .semibold)
+    let checkFont: Font = isLockScreen ? .caption2.weight(.bold) : .system(size: 14, weight: .bold)
     let line = { (caption: String) in
       HStack(spacing: 3) {
         if progress.reached {
