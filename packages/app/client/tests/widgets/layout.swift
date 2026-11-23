@@ -179,15 +179,20 @@ struct WidgetLayoutChecks {
         "The medium progress line must center below the controls: \(caption), \(controls)")
     }
 
-    // A goal adds a ring at the edge of the one-slot counter.
-    for size in [52.0, 64.0] {
-      let ring = render(
-        .accessoryCircular, title: "Water", metric: nil, count: 2, width: size, height: size,
-        goal: 4
-      ).bands(matching: neutral).reduce(CGRect.null) { $0.union($1) }
+    // A goal adds a bar below the count. The bar fills as the count nears the goal.
+    for (family, width, height) in [
+      (WidgetFamily.accessoryCircular, 58.0, 58.0), (.accessoryRectangular, 172.0, 76.0),
+    ] {
+      func fill(_ count: Double) -> CGRect {
+        render(family, metric: nil, count: count, width: width, height: height, goal: 4)
+          .bands(matching: neutral).last!
+      }
+      let half = fill(2)
+      let full = fill(4)
       precondition(
-        ring.minY <= 4 && ring.maxY >= size - 4 && abs(ring.midX - size / 2) <= 1,
-        "A circular goal counter must draw its ring at the edge: \(ring)")
+        abs(full.midX - width / 2) <= 1 && full.minX >= 8 && full.maxY <= height - 3
+          && abs(half.width - full.width / 2) <= 1 && half.minX == full.minX,
+        "A Lock Screen goal bar must fill from its start, inside the widget: \(half), \(full)")
     }
 
     // The one-slot counter has only a fitted name above the count, even when a metric exists.

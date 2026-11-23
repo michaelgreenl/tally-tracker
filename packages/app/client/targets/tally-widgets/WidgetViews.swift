@@ -80,34 +80,35 @@ struct CounterWidgetView: View {
             }
           } else if family == .accessoryRectangular {
             header(counter)
-          } else if family == .accessoryCircular, let goal = counter.goal, goal > 0 {
-            // The ring fills as the count reaches the goal.
-            Gauge(value: min(max(counter.count, 0), goal), in: 0...goal) {
-              EmptyView()
-            } currentValueLabel: {
+          } else if family == .accessoryCircular {
+            // The name and count take the height that the goal bar leaves.
+            GeometryReader { geometry in
+              let size = geometry.size.height
+              let goal = counter.goal.flatMap { $0 > 0 ? $0 : nil }
+              // The circle is narrow at the bottom, so the bar is half of its width.
+              let inset = size * 0.13
               VStack(spacing: 0) {
                 Text(counter.title)
-                  .font(.system(size: 9, weight: .semibold))
+                  .font(.system(size: size * (goal == nil ? 0.19 : 0.17), weight: .semibold))
                   .lineLimit(1)
                   .minimumScaleFactor(0.5)
-                value(counter, size: 20)
+                value(counter, size: size * (goal == nil ? 0.46 : 0.37))
               }
-              .padding(.horizontal, 4)
+              .padding(.horizontal, 3)
+              .padding(.bottom, goal == nil ? 0 : inset + 7)
+              .frame(width: size, height: size)
+              .overlay(alignment: .bottom) {
+                if let goal {
+                  goalBar(counter, goal: goal, height: 4)
+                    .frame(width: size / 2)
+                    .padding(.bottom, inset)
+                }
+              }
             }
-            .gaugeStyle(.accessoryCircularCapacity)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(
-              "\(counter.title), \(counter.count.formatted()) of \(goal.formatted())")
-          } else if family == .accessoryCircular {
-            VStack(spacing: 0) {
-              Text(counter.title)
-                .font(.system(size: 12, weight: .semibold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-              value(counter)
-            }
-            .padding(.horizontal, 2)
-            .accessibilityElement(children: .combine)
+              [counter.title, counter.count.formatted(), counter.goal.map { "of \($0.formatted())" }]
+                .compactMap { $0 }.joined(separator: ", "))
           } else {
             smallCounter(counter, owner: owner)
           }
@@ -180,10 +181,10 @@ struct CounterWidgetView: View {
     }
   }
 
-  private func nameAndMetric(_ counter: WidgetCounter, showsMetric: Bool = true) -> some View {
-    let metric = showsMetric ? counter.metric.flatMap { $0.isEmpty ? nil : $0 } : nil
+  private func nameAndMetric(_ counter: WidgetCounter) -> some View {
+    let metric = counter.metric.flatMap { $0.isEmpty ? nil : $0 }
     // A Lock Screen name with no line below it can be larger.
-    let nameOnly = family == .accessoryRectangular && metric == nil && progress(counter) == nil
+    let nameOnly = family == .accessoryRectangular && metric == nil
     let nameSize =
       family == .accessoryRectangular
       ? titleFontSize * (nameOnly ? 1.5 : 1.2) : titleFontSize
@@ -211,35 +212,62 @@ struct CounterWidgetView: View {
     }
   }
 
-  private func header(_ counter: WidgetCounter) -> some View {
-    let progressLine = progress(counter)
-    return GeometryReader { geometry in
-      HStack(alignment: .counterTextCenter, spacing: 8) {
-        // When large text leaves no room for three lines, the metric goes first.
-        ViewThatFits(in: .vertical) {
-          lockScreenLabels(counter, progress: progressLine, showsMetric: true)
-          if progressLine != nil {
-            lockScreenLabels(counter, progress: progressLine, showsMetric: false)
-          }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .alignmentGuide(.counterTextCenter) { $0[VerticalAlignment.center] }
-        value(counter)
-          .frame(maxWidth: geometry.size.width * 0.62)
-          .fixedSize(horizontal: true, vertical: false)
-          .layoutPriority(1)
-      }
-      .frame(width: geometry.size.width, height: geometry.size.height, alignment: .leading)
-    }
-    .padding(.horizontal, 8)
+  // The Lock Screen shows a goal as a bar, so only a reset with no goal has a text line.
+  private func lockScreenLine(_ counter: WidgetCounter) -> Progress? {
+    (counter.goal ?? 0) > 0 ? nil : progress(counter)
   }
 
-  private func lockScreenLabels(_ counter: WidgetCounter, progress: Progress?, showsMetric: Bool)
-    -> some View
-  {
-    VStack(alignment: .leading, spacing: 2) {
-      nameAndMetric(counter, showsMetric: showsMetric)
-      if let progress { progressLabel(progress) }
+  // The Lock Screen draws in one tint, so the track is a dimmer fill.
+  private func goalBar(_ counter: WidgetCounter, goal: Double, height: CGFloat) -> some View {
+    let fraction = min(max(counter.count / goal, 0), 1)
+    return Capsule().fill(Color.primary.opacity(0.25))
+      .overlay(alignment: .leading) {
+        GeometryReader { geometry in
+          if fraction > 0 {
+            Capsule().frame(width: max(height, geometry.size.width * fraction))
+          }
+        }
+      }
+      .frame(height: height)
+  }
+
+  private func header(_ counter: WidgetCounter) -> some View {
+    VStack(spacing: 4) {
+      lockScreenRow(counter)
+      if let goal = counter.goal, goal > 0, let progress = progress(counter) {
+        goalBar(counter, goal: goal, height: 5)
+          .accessibilityElement()
+          .accessibilityLabel(
+            progress.reached ? "\(progress.caption), goal reached" : progress.caption)
+      }
+    }
+    .padding(.horizontal, 8)
+    .padding(.bottom, counter.goal == nil ? 0 : 3)
+  }
+
+  private func lockScreenRow(_ counter: WidgetCounter) -> some View {
+    GeometryReader { geometry in
+      HStack(alignment: .counterTextCenter, spacing: 8) {
+        nameAndMetric(counter)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .alignmentGuide(.counterTextCenter) { $0[VerticalAlignment.center] }
+        Group {
+          if let line = lockScreenLine(counter) {
+            // The reset period goes below a smaller count.
+            VStack(alignment: .trailing, spacing: 0) {
+              value(counter, size: lockScreenCountFontSize * 0.8)
+              progressLabel(line)
+            }
+            .alignmentGuide(.counterTextCenter) { $0[VerticalAlignment.center] }
+          } else {
+            value(counter)
+          }
+        }
+        .frame(maxWidth: geometry.size.width * 0.62)
+        .fixedSize(horizontal: true, vertical: false)
+        .layoutPriority(1)
+      }
+      .frame(width: geometry.size.width, height: geometry.size.height, alignment: .leading)
     }
   }
 
