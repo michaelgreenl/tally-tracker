@@ -2,7 +2,11 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import Animated, { FadeInDown, FadeInUp, FadeOutDown, FadeOutUp, useReducedMotion } from 'react-native-reanimated';
 
+import { Text } from '../shared/text';
+
 import type { TextStyle } from 'react-native';
+
+const AnimatedText = Animated.createAnimatedComponent(Text);
 
 export type CounterNumberProps = { value: number; label?: string; testID?: string; style: TextStyle };
 
@@ -20,7 +24,7 @@ export function CounterNumber({ value, label, testID, style }: CounterNumberProp
             style={{ minWidth: 80, flexShrink: 1, overflow: 'hidden' }}
             testID={testID}
         >
-            <Animated.Text
+            <AnimatedText
                 key={value}
                 entering={!reduceMotion && changed ? (decreasing ? FadeInUp : FadeInDown).duration(180) : undefined}
                 exiting={!reduceMotion ? (decreasing ? FadeOutDown : FadeOutUp).duration(180) : undefined}
@@ -30,7 +34,7 @@ export function CounterNumber({ value, label, testID, style }: CounterNumberProp
                 minimumFontScale={0.3}
             >
                 {value}
-            </Animated.Text>
+            </AnimatedText>
         </View>
     );
 }

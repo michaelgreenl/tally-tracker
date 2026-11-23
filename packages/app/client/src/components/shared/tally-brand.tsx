@@ -1,5 +1,6 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { Text } from './text';
 import { colors } from '../../theme/colors';
 import { fonts } from '../../theme/fonts';
 import { TallyLogo } from './tally-logo';

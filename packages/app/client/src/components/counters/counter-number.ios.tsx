@@ -11,15 +11,17 @@ import {
     monospacedDigit,
 } from '@expo/ui/swift-ui/modifiers';
 import { useState } from 'react';
-import { StyleSheet, Text as NativeText, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
+
+import { FONT_SCALE } from '../../theme/fonts';
+import { Text as NativeText } from '../shared/text';
 
 import type { CounterNumberProps } from './counter-number';
 
 export function CounterNumber({ value, label, testID, style }: CounterNumberProps) {
     const [transition, setTransition] = useState({ value, decreasing: false });
     const reduceMotion = useReducedMotion();
-    const { fontScale } = useWindowDimensions();
     if (value !== transition.value) setTransition({ value, decreasing: value < transition.value });
 
     return (
@@ -38,7 +40,7 @@ export function CounterNumber({ value, label, testID, style }: CounterNumberProp
                 <Text
                     testID={testID}
                     modifiers={[
-                        font({ size: (style.fontSize ?? 38) * fontScale, weight: 'heavy' }),
+                        font({ size: (style.fontSize ?? 38) * FONT_SCALE, weight: 'heavy' }),
                         foregroundStyle(style.color ?? '#ffffff'),
                         monospacedDigit(),
                         lineLimit(1),

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { COUNTER_TITLE_MAX_LENGTH, counterGoalSchema, MONDAY, updateNeededMessage } from '@tally/core/client';
-import { AppState, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppState, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, LinearTransition, ReduceMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Text } from '../shared/text';
 import { colors } from '../../theme/colors';
-import { fonts, MAX_FONT_SCALE } from '../../theme/fonts';
+import { fonts } from '../../theme/fonts';
 import { hapticFeedback } from '../../infra/feedback/haptics';
 import { ReminderScheduler } from '../../infra/notifications/reminder-scheduler';
 import { useCounters } from '../../contexts/counter-context';
@@ -310,7 +311,6 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
                             <Text
                                 accessibilityLiveRegion='polite'
                                 accessibilityRole='alert'
-                                maxFontSizeMultiplier={MAX_FONT_SCALE}
                                 numberOfLines={2}
                                 style={styles.formError}
                                 testID='counter-form-error'
@@ -329,21 +329,14 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
                             ]}
                             testID='counter-form-submit'
                         >
-                            <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.primaryText}>
-                                {loading ? 'Saving…' : 'Add'}
-                            </Text>
+                            <Text style={styles.primaryText}>{loading ? 'Saving…' : 'Add'}</Text>
                         </Pressable>
                     </View>
                 )
             }
         >
             <View style={styles.sheet}>
-                <Text
-                    accessibilityRole='header'
-                    aria-level={2}
-                    maxFontSizeMultiplier={MAX_FONT_SCALE}
-                    style={styles.heading}
-                >
+                <Text accessibilityRole='header' aria-level={2} style={styles.heading}>
                     {counter ? 'Update Counter' : 'New Counter'}
                 </Text>
 
@@ -361,7 +354,6 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
                         onChangeText={(title) => change({ title })}
                         placeholder='Counter name'
                         returnKeyType='done'
-                        maxFontSizeMultiplier={MAX_FONT_SCALE}
                         testID='counter-title'
                         value={settings.title}
                     />
@@ -375,7 +367,6 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
                         placeholder='Unit'
                         maxLength={80}
                         returnKeyType='done'
-                        maxFontSizeMultiplier={MAX_FONT_SCALE}
                         testID='counter-metric'
                     />
 
@@ -391,7 +382,6 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
                         keyboardType='decimal-pad'
                         // iOS shows its own Done bar above this keypad. Done hides the keypad and does not add the counter.
                         returnKeyType='done'
-                        maxFontSizeMultiplier={MAX_FONT_SCALE}
                         onSubmitEditing={Platform.OS === 'ios' ? undefined : textField('goal').onSubmitEditing}
                         testID='counter-goal'
                     />
@@ -400,7 +390,6 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
                         <FieldLabel
                             label='Reset'
                             error={errors.reset || resetBlock}
-                            maxFontSizeMultiplier={MAX_FONT_SCALE}
                             style={styles.labelRow}
                             testID='counter-reset-error'
                         >
@@ -428,9 +417,7 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
                         )}
                         {settings.reset === 'MONTHLY' && hasPickers && (
                             <Animated.View entering={rowEntering} exiting={rowExiting} style={styles.pickerRow}>
-                                <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.label}>
-                                    Day
-                                </Text>
+                                <Text style={styles.label}>Day</Text>
                                 <MenuPicker
                                     label='Reset day of the month'
                                     selected={settings.resetMonthDay}
@@ -447,9 +434,7 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
                                 layout={rowLayout}
                                 style={styles.pickerRow}
                             >
-                                <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.label}>
-                                    Time
-                                </Text>
+                                <Text style={styles.label}>Time</Text>
                                 <TimePicker
                                     label='Reset time'
                                     minute={settings.resetMinute}
@@ -470,7 +455,6 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
                                         ? () => void ReminderScheduler.openSettings()
                                         : undefined
                                 }
-                                maxFontSizeMultiplier={MAX_FONT_SCALE}
                                 style={styles.labelRow}
                                 testID='counter-reminder-error'
                             />
@@ -501,9 +485,7 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
                                     layout={rowLayout}
                                     style={styles.pickerRow}
                                 >
-                                    <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.label}>
-                                        Time
-                                    </Text>
+                                    <Text style={styles.label}>Time</Text>
                                     <TimePicker
                                         label='Reminder time'
                                         minute={reminder.minute}

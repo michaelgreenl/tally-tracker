@@ -2,19 +2,10 @@ import { emailSchema, passwordSchema } from '@tally/core/client';
 import { Link, useLocalSearchParams, useRouter } from 'expo-router';
 import Head from 'expo-router/head';
 import { useRef, useState } from 'react';
-import {
-    ActivityIndicator,
-    Keyboard,
-    KeyboardAvoidingView,
-    Platform,
-    Pressable,
-    ScrollView,
-    Text,
-    TextInput,
-    View,
-} from 'react-native';
+import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Text, TextInput } from '../shared/text';
 import { colors } from '../../theme/colors';
 import { getErrorMessage, REQUEST_FAILED_MESSAGE } from '../../infra/http/api';
 import { AuthService } from '../../services/auth/auth.service';

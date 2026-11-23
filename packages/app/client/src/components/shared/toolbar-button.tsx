@@ -1,6 +1,7 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
+import { Text } from './text';
 import { colors } from '../../theme/colors';
 import { fonts } from '../../theme/fonts';
 import { hapticFeedback } from '../../infra/feedback/haptics';

@@ -1,11 +1,12 @@
 import { type ReactElement, type ReactNode, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View, type ViewProps } from 'react-native';
+import { Platform, Pressable, StyleSheet, View, type ViewProps } from 'react-native';
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
 import Swipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 
+import { Text } from '../shared/text';
 import { hapticFeedback } from '../../infra/feedback/haptics';
 import { colors } from '../../theme/colors';
-import { fonts } from '../../theme/fonts';
+import { FONT_SCALE, fonts } from '../../theme/fonts';
 
 export type CounterMembersListProps = { children: ReactNode; height: number };
 export type CounterMembersListRowProps = {
@@ -17,8 +18,8 @@ export type CounterMembersListRowProps = {
     testID: string;
 };
 
-export function getCounterMemberRowHeight(fontScale: number) {
-    return Math.max(64, Math.ceil(24 * fontScale) + 32);
+export function getCounterMemberRowHeight() {
+    return Math.max(64, Math.ceil(24 * FONT_SCALE) + 32);
 }
 
 export function CounterMembersList({ children }: CounterMembersListProps) {

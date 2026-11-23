@@ -1,6 +1,7 @@
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 import type { ComponentProps, ReactNode } from 'react';
 
+import { Text } from '../shared/text';
 import { colors } from '../../theme/colors';
 
 type Props = Omit<ComponentProps<typeof Pressable>, 'children' | 'style'> & {

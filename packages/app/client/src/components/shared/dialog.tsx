@@ -5,12 +5,12 @@ import {
     Pressable,
     ScrollView,
     StyleSheet,
-    Text,
     useWindowDimensions,
     View,
 } from 'react-native';
 import Animated from 'react-native-reanimated';
 
+import { Text } from './text';
 import { colors } from '../../theme/colors';
 import { fonts } from '../../theme/fonts';
 import { MessageText } from './message-text';

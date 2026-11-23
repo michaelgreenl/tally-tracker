@@ -1,7 +1,8 @@
 import { useId, useState } from 'react';
 import { addCounterAmount, counterIncrementSchema, counterValueSchema } from '@tally/core/client';
-import { InputAccessoryView, Keyboard, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { InputAccessoryView, Keyboard, Platform, StyleSheet, View } from 'react-native';
 
+import { Text, TextInput } from '../shared/text';
 import { colors } from '../../theme/colors';
 import { useCounters } from '../../contexts/counter-context';
 import { Dialog } from '../shared/dialog';

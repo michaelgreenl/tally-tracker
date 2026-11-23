@@ -2,10 +2,11 @@ import { Link, Redirect, useIsFocused, useRouter } from 'expo-router';
 import Head from 'expo-router/head';
 import { useNetworkState } from 'expo-network';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
+import { Text } from '../components/shared/text';
 import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
 import { CounterCard } from '../components/counters/counter-card';

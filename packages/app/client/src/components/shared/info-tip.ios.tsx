@@ -9,16 +9,14 @@ import {
     padding,
 } from '@expo/ui/swift-ui/modifiers';
 import { useState } from 'react';
-import { useWindowDimensions } from 'react-native';
 
 import { colors } from '../../theme/colors';
-import { MAX_FONT_SCALE } from '../../theme/fonts';
+import { FONT_SCALE } from '../../theme/fonts';
 
 import type { InfoTipProps } from './info-tip';
 
 export function InfoTip({ label, text, testID }: InfoTipProps) {
     const [open, setOpen] = useState(false);
-    const fontScale = Math.min(useWindowDimensions().fontScale, MAX_FONT_SCALE);
 
     return (
         <Host matchContents colorScheme='dark' ignoreSafeArea='all'>
@@ -30,17 +28,16 @@ export function InfoTip({ label, text, testID }: InfoTipProps) {
                         modifiers={[
                             buttonStyle('plain'),
                             accessibilityLabel(label),
-                            // The frame grows with the icon.
-                            frame({ width: 10 + 18 * fontScale, height: 10 + 18 * fontScale }),
+                            frame({ width: 10 + 18 * FONT_SCALE, height: 10 + 18 * FONT_SCALE }),
                         ]}
                     >
-                        <Image systemName='info.circle' size={18 * fontScale} color={colors.muted} />
+                        <Image systemName='info.circle' size={18 * FONT_SCALE} color={colors.muted} />
                     </Button>
                 </Popover.Trigger>
                 <Popover.Content>
                     <Text
                         modifiers={[
-                            font({ size: 15 * fontScale }),
+                            font({ size: 15 * FONT_SCALE }),
                             foregroundStyle(colors.text),
                             // A fixed width with a free height wraps the text inside the popover.
                             frame({ width: 260 }),

@@ -1,6 +1,7 @@
 import { useId } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
+import { Text } from './text';
 import { colors } from '../../theme/colors';
 import { hapticFeedback } from '../../infra/feedback/haptics';
 import webStyles from './segmented-control.module.css';

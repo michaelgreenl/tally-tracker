@@ -1,8 +1,9 @@
 import type { SignInMethods as Connections } from '@tally/core/client';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
 
+import { Text } from '../shared/text';
 import { getErrorMessage } from '../../infra/http/api';
 import { colors } from '../../theme/colors';
 import { AuthService } from '../../services/auth/auth.service';

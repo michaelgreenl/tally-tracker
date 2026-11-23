@@ -1,17 +1,9 @@
 import { useEffect, useState } from 'react';
-import {
-    ActivityIndicator,
-    AppState,
-    Platform,
-    Pressable,
-    StyleSheet,
-    Text,
-    useWindowDimensions,
-    View,
-} from 'react-native';
+import { ActivityIndicator, AppState, Platform, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { Easing, FadeIn, FadeOut, LinearTransition, useReducedMotion } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 
+import { Text } from '../shared/text';
 import { useCounters } from '../../contexts/counter-context';
 import { useSession } from '../../contexts/session-context';
 import { getErrorMessage } from '../../infra/http/api';
@@ -44,9 +36,8 @@ export function CounterMembersDialog({
 }) {
     const { onlineUserIds, refreshCounters } = useCounters();
     const { user } = useSession();
-    const { fontScale } = useWindowDimensions();
     const reduceMotion = useReducedMotion();
-    const rowHeight = getCounterMemberRowHeight(fontScale);
+    const rowHeight = getCounterMemberRowHeight();
     const [members, setMembers] = useState<CounterMember[]>([]);
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(true);

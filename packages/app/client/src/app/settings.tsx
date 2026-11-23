@@ -1,9 +1,10 @@
 import { Link, useRouter } from 'expo-router';
 import Head from 'expo-router/head';
 import { useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Text } from '../components/shared/text';
 import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
 import { BackButton } from '../components/shared/back-button';
