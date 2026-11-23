@@ -1,9 +1,10 @@
 import { Button, Host, List, RNHostView, SwipeActions } from '@expo/ui/swift-ui';
 import { Children, cloneElement } from 'react';
-import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import {
     accessibilityLabel,
     disabled as disable,
+    dynamicTypeSize,
     environment,
     frame,
     listRowBackground,
@@ -16,6 +17,7 @@ import {
 } from '@expo/ui/swift-ui/modifiers';
 
 import { colors } from '../../theme/colors';
+import { FONT_SCALE } from '../../theme/fonts';
 
 import type { CounterMembersListProps, CounterMembersListRowProps } from './counter-members-list';
 
@@ -23,21 +25,25 @@ const rowGap = 8;
 // Match the 10pt trailing inset measured on the native swipe action.
 const trailingInset = Number(Platform.Version) >= 26 ? 10 : 0;
 
-export function getCounterMemberRowHeight(fontScale: number) {
-    return Math.max(64, Math.ceil(44 * fontScale) + rowGap);
+export function getCounterMemberRowHeight() {
+    return Math.max(64, Math.ceil(44 * FONT_SCALE) + rowGap);
 }
 
-function getSwipeHeight(fontScale: number) {
-    return Math.max(52, Math.ceil(24 * fontScale) + 16);
+function getSwipeHeight() {
+    return Math.max(52, Math.ceil(24 * FONT_SCALE) + 16);
 }
 
 export function CounterMembersList({ children, height }: CounterMembersListProps) {
-    const { fontScale } = useWindowDimensions();
-    const rowHeight = getCounterMemberRowHeight(fontScale);
-    const spacing = rowHeight - getSwipeHeight(fontScale);
+    const rowHeight = getCounterMemberRowHeight();
+    const spacing = rowHeight - getSwipeHeight();
     return (
         <View style={{ height, paddingVertical: spacing / 2 }}>
-            <Host style={{ flex: 1, marginEnd: -trailingInset }} colorScheme='dark' ignoreSafeArea='all'>
+            <Host
+                style={{ flex: 1, marginEnd: -trailingInset }}
+                colorScheme='dark'
+                ignoreSafeArea='all'
+                modifiers={[dynamicTypeSize('xxxLarge')]}
+            >
                 <List
                     modifiers={[
                         listStyle('plain'),
@@ -57,8 +63,7 @@ export function CounterMembersList({ children, height }: CounterMembersListProps
 }
 
 export function CounterMembersListRow({ children, username, disabled, onRemove, testID }: CounterMembersListRowProps) {
-    const { fontScale } = useWindowDimensions();
-    const swipeHeight = getSwipeHeight(fontScale);
+    const swipeHeight = getSwipeHeight();
     return (
         <SwipeActions
             modifiers={[

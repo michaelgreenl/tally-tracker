@@ -27,7 +27,7 @@ const props = { onError: vi.fn(), onSuccess: vi.fn(), onBusyChange: vi.fn() };
 
 // Native views and SDK transport are replaced. React's render/focus lifecycle is real; native geometry is not tested.
 vi.mock('react-native', () => ({
-    StyleSheet: { create: (styles: unknown) => styles },
+    StyleSheet: { create: (styles: unknown) => styles, flatten: (style: unknown) => style },
     Platform: { OS: 'ios', select: (options: Record<string, unknown>) => options.ios ?? options.default },
     useWindowDimensions: () => ({ width: 440, height: 956, fontScale: 1 }),
     Modal: ({ visible, children }: { visible: boolean; children?: ReactNode }) =>

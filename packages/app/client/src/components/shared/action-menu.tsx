@@ -1,6 +1,6 @@
 import { useId, useRef } from 'react';
-import { Text } from 'react-native';
 
+import { Text } from './text';
 import { colors } from '../../theme/colors';
 
 import type { CSSProperties, PropsWithChildren } from 'react';

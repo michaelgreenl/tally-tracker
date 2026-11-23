@@ -1,5 +1,6 @@
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
+import { Text } from './text';
 import { colors } from '../../theme/colors';
 import { fonts } from '../../theme/fonts';
 import { useRequiredUpdate } from '../../hooks/use-required-update';

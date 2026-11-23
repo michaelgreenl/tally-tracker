@@ -5,6 +5,7 @@ import {
     buttonStyle,
     controlSize,
     disabled,
+    dynamicTypeSize,
     frame,
     tint,
 } from '@expo/ui/swift-ui/modifiers';
@@ -19,7 +20,7 @@ export function ToolbarButton({ label, icon, role, disabled: unavailable, onPres
     const glass = Number.parseInt(String(Platform.Version), 10) >= 26;
     const cancel = role === 'cancel' || icon === 'close';
     return (
-        <Host matchContents colorScheme='dark' ignoreSafeArea='all'>
+        <Host matchContents colorScheme='dark' ignoreSafeArea='all' modifiers={[dynamicTypeSize('xxxLarge')]}>
             <Button
                 label={icon ? undefined : label}
                 role={cancel ? 'cancel' : (role ?? 'default')}

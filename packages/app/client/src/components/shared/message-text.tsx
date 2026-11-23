@@ -1,4 +1,5 @@
-import { Platform, StyleSheet, Text } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
+import { Text } from './text';
 import type { TextProps } from 'react-native';
 
 export function MessageText({ style, ...props }: TextProps) {

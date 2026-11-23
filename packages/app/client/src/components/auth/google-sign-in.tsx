@@ -1,8 +1,9 @@
 import { useCallback, useRef, useState } from 'react';
 import { loginPasswordSchema } from '@tally/core/client';
 import { useFocusEffect } from 'expo-router';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
 
+import { Text } from '../shared/text';
 import { colors } from '../../theme/colors';
 import { getErrorMessage } from '../../infra/http/api';
 import { AuthService } from '../../services/auth/auth.service';

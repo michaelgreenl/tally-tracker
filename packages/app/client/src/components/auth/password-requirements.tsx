@@ -1,7 +1,8 @@
 import { PASSWORD_RULES } from '@tally/core/client';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
+import { Text } from '../shared/text';
 import { colors } from '../../theme/colors';
 
 // Unmet rules stay neutral so typing never reads as an error; submit still reports what is missing.

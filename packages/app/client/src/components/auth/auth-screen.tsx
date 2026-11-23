@@ -9,12 +9,11 @@ import {
     Pressable,
     ScrollView,
     StyleSheet,
-    Text,
-    TextInput,
     View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Text, TextInput } from '../shared/text';
 import { colors } from '../../theme/colors';
 import { fonts } from '../../theme/fonts';
 import { useSession } from '../../contexts/session-context';

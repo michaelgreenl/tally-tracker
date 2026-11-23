@@ -2,7 +2,7 @@ import * as Clipboard from 'expo-clipboard';
 import { createURL } from 'expo-linking';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Platform, Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, Share, StyleSheet, View } from 'react-native';
 import Animated, {
     Easing,
     FadeIn,
@@ -13,6 +13,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
 
+import { Text } from '../shared/text';
 import { colors } from '../../theme/colors';
 import { fonts } from '../../theme/fonts';
 import { REQUEST_FAILED_MESSAGE } from '../../infra/http/api';
@@ -116,14 +117,14 @@ export function CounterCard({
                             {counter.title}
                         </Text>
                         {!reordering && Boolean(counter.metric) && (
-                            <Animated.Text
+                            <AnimatedText
                                 entering={controlsEntering}
                                 exiting={controlsExiting}
                                 style={styles.metric}
                                 testID={`counter-${counter.id}-metric`}
                             >
                                 {counter.metric}
-                            </Animated.Text>
+                            </AnimatedText>
                         )}
                     </View>
                     {reordering ? (
@@ -271,6 +272,8 @@ export function CounterCard({
         </LayoutAnimationConfig>
     );
 }
+
+const AnimatedText = Animated.createAnimatedComponent(Text);
 
 export const counterLayoutTransition = LinearTransition.duration(280)
     .easing(Easing.out(Easing.cubic))

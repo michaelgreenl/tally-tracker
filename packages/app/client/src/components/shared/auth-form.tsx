@@ -1,7 +1,8 @@
 import { Link } from 'expo-router';
 import { forwardRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
+import { Text, TextInput } from './text';
 import { colors } from '../../theme/colors';
 import { fonts } from '../../theme/fonts';
 import { unstable_styles as webStyles } from './auth-form.module.css';
@@ -16,32 +17,20 @@ type FieldLabelProps = PropsWithChildren<{
     error?: string;
     // Makes the error a button, for a problem that the user can fix in another place.
     onErrorPress?: () => void;
-    maxFontSizeMultiplier?: number | null;
     style?: StyleProp<ViewStyle>;
     testID?: string;
 }>;
 
 // The label of a field. Children show after the label text.
-export function FieldLabel({
-    label,
-    error,
-    onErrorPress,
-    maxFontSizeMultiplier,
-    style,
-    testID,
-    children,
-}: FieldLabelProps) {
+export function FieldLabel({ label, error, onErrorPress, style, testID, children }: FieldLabelProps) {
     return (
         <View style={[styles.labelRow, style]}>
-            <Text maxFontSizeMultiplier={maxFontSizeMultiplier} style={[styles.label, styles.labelInRow]}>
-                {label}
-            </Text>
+            <Text style={[styles.label, styles.labelInRow]}>{label}</Text>
             {children}
             {Boolean(error) && (
                 <Text
                     accessibilityLiveRegion='polite'
                     accessibilityRole={onErrorPress ? 'button' : 'alert'}
-                    maxFontSizeMultiplier={maxFontSizeMultiplier}
                     numberOfLines={2}
                     onPress={onErrorPress}
                     style={styles.labelError}
@@ -64,13 +53,7 @@ export const FormField = forwardRef<TextInput, FormFieldProps>(function FormFiel
 
     return (
         <View style={styles.field}>
-            <FieldLabel
-                label={label}
-                error={error}
-                // A size limit on the input also limits its label.
-                maxFontSizeMultiplier={inputProps.maxFontSizeMultiplier}
-                testID={inputProps.testID && `${inputProps.testID}-error`}
-            />
+            <FieldLabel label={label} error={error} testID={inputProps.testID && `${inputProps.testID}-error`} />
             <TextInput
                 {...inputProps}
                 accessibilityLabel={label}

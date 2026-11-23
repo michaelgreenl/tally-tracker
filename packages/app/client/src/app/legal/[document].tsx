@@ -1,8 +1,9 @@
 import { Link, Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import Head from 'expo-router/head';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Text } from '../../components/shared/text';
 import { colors } from '../../theme/colors';
 import { fonts } from '../../theme/fonts';
 import { isLegalDocumentKey, legalDocumentKeys, legalDocuments } from '../../content/legal-documents';

@@ -1,7 +1,9 @@
+import { Platform } from 'react-native';
+
 export const fonts = {
     display: 'Quicksand',
 } as const;
 
-// The xxxLarge text size of iOS. Screens with system controls stop text growth at this size,
-// because the controls do not grow.
-export const MAX_FONT_SCALE = 1.353;
+// App text has one fixed size on iOS and Android: the design size times this scale.
+// The scale is the xxxLarge text size of iOS. The web uses the design size, and the browser zoom changes it.
+export const FONT_SCALE = Platform.OS === 'web' ? 1 : 1.353;
