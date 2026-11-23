@@ -14,7 +14,7 @@ export function MenuPicker<Value extends string | number>({
 }: MenuPickerProps<Value>) {
     return (
         // As the system option rows do, the menu keeps one size at every text size.
-        <Host matchContents colorScheme='dark' modifiers={[dynamicTypeSize('large')]}>
+        <Host matchContents colorScheme='dark' modifiers={[dynamicTypeSize('xxxLarge')]}>
             <Picker
                 label={label}
                 selection={selected}

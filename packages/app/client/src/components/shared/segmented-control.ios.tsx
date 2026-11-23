@@ -1,5 +1,12 @@
 import { Host, Picker, Text } from '@expo/ui/swift-ui';
-import { accessibilityLabel, disabled as disable, pickerStyle, tag } from '@expo/ui/swift-ui/modifiers';
+import {
+    accessibilityLabel,
+    controlSize,
+    disabled as disable,
+    dynamicTypeSize,
+    pickerStyle,
+    tag,
+} from '@expo/ui/swift-ui/modifiers';
 import { StyleSheet } from 'react-native';
 
 import type { SegmentedControlProps } from './segmented-control';
@@ -14,7 +21,12 @@ export function SegmentedControl<Value extends string | number>({
     testID,
 }: SegmentedControlProps<Value>) {
     return (
-        <Host matchContents={{ vertical: true }} colorScheme='dark' style={styles.host}>
+        <Host
+            matchContents={{ vertical: true }}
+            colorScheme='dark'
+            style={styles.host}
+            modifiers={[dynamicTypeSize('xxxLarge'), controlSize('large')]}
+        >
             <Picker
                 label={label}
                 selection={selected}

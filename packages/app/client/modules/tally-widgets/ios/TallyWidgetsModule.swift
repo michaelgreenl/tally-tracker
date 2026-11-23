@@ -1,9 +1,19 @@
 import ExpoModulesCore
+import UIKit
 import WidgetKit
 
 public class TallyWidgetsModule: Module {
   public func definition() -> ModuleDefinition {
     Name("TallyWidgets")
+
+    // The option rows of the app use the system segmented control. It ignores the text size,
+    // so this sets its text to the size of the other app text.
+    OnCreate {
+      DispatchQueue.main.async {
+        let font = UIFont.systemFont(ofSize: 17, weight: .medium)
+        UISegmentedControl.appearance().setTitleTextAttributes([.font: font], for: .normal)
+      }
+    }
 
     Function("pending") { () throws -> String in
       let data = try JSONEncoder().encode(WidgetStore.shared().read().taps)

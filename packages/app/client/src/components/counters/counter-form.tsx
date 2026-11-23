@@ -15,7 +15,6 @@ import { CounterService } from '../../services/counters/counter.service';
 import { REMINDER_LIMIT_MESSAGE, REMINDER_PERMISSION_MESSAGE } from '../../utils/reminders';
 import { FieldLabel, FormField } from '../shared/auth-form';
 import { CounterSheet } from './counter-sheet';
-import { InfoTip } from '../shared/info-tip';
 import { MenuPicker } from '../shared/menu-picker';
 import { SegmentedControl } from '../shared/segmented-control';
 import { TimePicker } from '../shared/time-picker';
@@ -47,7 +46,6 @@ const DAY_OPTIONS = [
     { value: 1, label: 'S', name: 'Sunday' },
 ];
 const MONTH_DAY_OPTIONS = Array.from({ length: 31 }, (_, index) => ({ value: index + 1, label: String(index + 1) }));
-const RESET_INFO = 'The count goes back to 0 at the reset time.';
 // Android has no time picker or menu picker yet. Its resets stay at midnight and on the 1st.
 const hasPickers = Platform.OS !== 'android';
 
@@ -392,9 +390,7 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
                             error={errors.reset || resetBlock}
                             style={styles.labelRow}
                             testID='counter-reset-error'
-                        >
-                            <InfoTip label='About reset' text={RESET_INFO} testID='counter-reset-info' />
-                        </FieldLabel>
+                        />
                         <SegmentedControl
                             label='Reset'
                             selected={settings.reset}

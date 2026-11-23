@@ -9,7 +9,7 @@ export function TimePicker({ label, minute, onChange, testID }: TimePickerProps)
 
     return (
         // As the system option rows do, the picker keeps one size at every text size.
-        <Host matchContents colorScheme='dark' modifiers={[dynamicTypeSize('large')]}>
+        <Host matchContents colorScheme='dark' modifiers={[dynamicTypeSize('xxxLarge')]}>
             <DatePicker
                 title={label}
                 selection={selection}
