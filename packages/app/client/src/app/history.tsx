@@ -1,16 +1,8 @@
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import Head from 'expo-router/head';
 import { useNetworkState } from 'expo-network';
-import { useEffect, useState } from 'react';
-import {
-    ActivityIndicator,
-    AppState,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    useWindowDimensions,
-    View,
-} from 'react-native';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, AppState, FlatList, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
@@ -21,16 +13,15 @@ import { ActionMenu } from '../components/shared/action-menu';
 import { BackButton } from '../components/shared/back-button';
 import { Snackbar } from '../components/shared/snackbar';
 import { SyncIndicator } from '../components/counters/sync-indicator';
-import { HistoryCalendar } from '../components/history/history-calendar';
+import { HistoryCalendar, HistoryWeekdays } from '../components/history/history-calendar';
 import { HistoryDaySheet } from '../components/history/history-day-sheet';
 import { deviceTimeZone, useCounters } from '../contexts/counter-context';
 import { useSession } from '../contexts/session-context';
 import { useCounterHistory } from '../hooks/use-counter-history';
-import { hapticFeedback } from '../infra/feedback/haptics';
 import { dateOf, dayRuleOf, monthSummaries } from '../utils/counter-history';
 
 import type { ClientCounter, EditCounterChangesRequest } from '@tally/core/client';
-import type { DaySummary, HistoryDate } from '../utils/counter-history';
+import type { DayRule, DaySummary, HistoryDate } from '../utils/counter-history';
 
 export default function HistoryScreen() {
     const session = useSession();
@@ -49,41 +40,106 @@ export default function HistoryScreen() {
             </View>
         );
     }
-    return <CounterHistory counter={counter} />;
+    // Each counter starts at the month of today.
+    return <CounterHistory key={counter.id} counter={counter} />;
 }
 
 const NO_SUMMARIES: ReadonlyMap<number, DaySummary> = new Map();
+// The page starts with this number of months. It adds the same number when the user gets to the earliest month.
+const MONTH_BATCH = 12;
+const MAX_WIDTH = 720;
+const PADDING = 20;
 
-function Chevron({ direction, color = colors.text }: { direction: 'left' | 'right' | 'down'; color?: string }) {
-    const paths = { left: 'M15 5l-7 7 7 7', right: 'M9 5l7 7-7 7', down: 'M5 9l7 7 7-7' };
+type Month = { year: number; month: number };
+type MonthStatus = 'loading' | 'loaded' | 'failed';
+type HistoryMonthProps = Month & {
+    counter: ClientCounter;
+    rule: DayRule;
+    today: HistoryDate;
+    cellWidth: number;
+    version: number;
+    onSelect: (date: HistoryDate) => void;
+    // `null` when the month goes out of the list.
+    onStatus: (month: string, status: MonthStatus | null) => void;
+};
+
+// One month of the list. It loads its changes when the list shows it.
+const HistoryMonth = memo(function HistoryMonth({
+    counter,
+    rule,
+    year,
+    month,
+    today,
+    cellWidth,
+    version,
+    onSelect,
+    onStatus,
+}: HistoryMonthProps) {
+    const history = useCounterHistory(counter, rule, year, month, version);
+    const summaries = history.complete
+        ? monthSummaries(counter, rule, history.changes, history.countBefore, year, month)
+        : NO_SUMMARIES;
+    const id = `${year}-${String(month).padStart(2, '0')}`;
+
+    useEffect(() => {
+        onStatus(id, history.status);
+        return () => onStatus(id, null);
+    }, [id, history.status, onStatus]);
+
     return (
-        <Svg aria-hidden width={20} height={20} viewBox='0 0 24 24' fill='none'>
-            <Path d={paths[direction]} stroke={color} strokeWidth={2.2} strokeLinecap='round' strokeLinejoin='round' />
-        </Svg>
+        <View style={styles.monthBlock}>
+            <Text accessibilityRole='header' aria-level={2} style={styles.month} testID={`history-month-${id}`}>
+                {new Date(year, month - 1, 1, 12).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
+            </Text>
+            <HistoryCalendar
+                counter={counter}
+                year={year}
+                month={month}
+                today={today}
+                summaries={summaries}
+                cellWidth={cellWidth}
+                onSelect={onSelect}
+            />
+        </View>
     );
-}
+});
 
 function CounterHistory({ counter }: { counter: ClientCounter }) {
     const router = useRouter();
     const network = useNetworkState();
     const { counters, editHistory } = useCounters();
     const { width } = useWindowDimensions();
-    const rule = dayRuleOf(counter, deviceTimeZone());
+    const { zone, minute } = dayRuleOf(counter, deviceTimeZone());
+    const rule = useMemo(() => ({ zone, minute }), [zone, minute]);
     // The time now, from when the page opened, the app became active, or a day opened.
     const [now, setNow] = useState(() => Date.now());
-    const today = dateOf(rule, now);
-    const [shown, setShown] = useState({ year: today.year, month: today.month });
-    const { year, month } = shown;
-    const history = useCounterHistory(counter, rule, year, month);
+    const date = dateOf(rule, now);
+    const today = useMemo(
+        () => ({ year: date.year, month: date.month, day: date.day }),
+        [date.year, date.month, date.day],
+    );
+    // The months of the list, from the month of today to earlier months.
+    const [monthCount, setMonthCount] = useState(MONTH_BATCH);
+    const months = useMemo(
+        () =>
+            Array.from({ length: monthCount }, (_, index): Month => {
+                const first = new Date(Date.UTC(today.year, today.month - 1 - index, 1));
+                return { year: first.getUTCFullYear(), month: first.getUTCMonth() + 1 };
+            }),
+        [monthCount, today.year, today.month],
+    );
+    // A new version after an edit. Each month then loads again.
+    const [version, setVersion] = useState(0);
+    const [statuses, setStatuses] = useState<Record<string, MonthStatus>>({});
     // The day of the sheet. It stays while the sheet closes.
     const [day, setDay] = useState<HistoryDate | null>(null);
     const [sheetOpen, setSheetOpen] = useState(false);
     const [notice, setNotice] = useState('');
+    // The changes for the sheet, from the month of its day.
+    const history = useCounterHistory(counter, rule, (day ?? today).year, (day ?? today).month, version);
     const others = counters.filter((item) => item.id !== counter.id);
-    const isCurrentMonth = year === today.year && month === today.month;
-    const summaries = history.complete
-        ? monthSummaries(counter, rule, history.changes, history.countBefore, year, month)
-        : NO_SUMMARIES;
+    const cellWidth = (Math.min(width, MAX_WIDTH) - 2 * PADDING) / 7;
+    const loads = Object.values(statuses);
 
     useEffect(() => {
         const subscription = AppState.addEventListener('change', (state) => {
@@ -92,15 +148,40 @@ function CounterHistory({ counter }: { counter: ClientCounter }) {
         return () => subscription.remove();
     }, []);
 
-    function changeMonth(step: -1 | 1) {
-        hapticFeedback();
-        const next = new Date(Date.UTC(year, month - 1 + step, 1));
-        setShown({ year: next.getUTCFullYear(), month: next.getUTCMonth() + 1 });
-    }
+    const openDay = useCallback((selected: HistoryDate) => {
+        setNow(Date.now());
+        setDay(selected);
+        setSheetOpen(true);
+    }, []);
+
+    const reportStatus = useCallback((month: string, status: MonthStatus | null) => {
+        setStatuses((current) => {
+            if ((current[month] ?? null) === status) return current;
+            const { [month]: _, ...rest } = current;
+            return status ? { ...rest, [month]: status } : rest;
+        });
+    }, []);
+
+    const renderMonth = useCallback(
+        ({ item }: { item: Month }) => (
+            <HistoryMonth
+                counter={counter}
+                rule={rule}
+                year={item.year}
+                month={item.month}
+                today={today}
+                cellWidth={cellWidth}
+                version={version}
+                onSelect={openDay}
+                onStatus={reportStatus}
+            />
+        ),
+        [counter, rule, today, cellWidth, version, openDay, reportStatus],
+    );
 
     async function save(edits: EditCounterChangesRequest) {
         const result = await editHistory(counter.id, edits);
-        if (result.success) history.reload();
+        if (result.success) setVersion((value) => value + 1);
         else setNotice(result.message);
         return result.success;
     }
@@ -140,7 +221,15 @@ function CounterHistory({ counter }: { counter: ClientCounter }) {
                             >
                                 <View style={[styles.titleButton, { maxWidth: width - 150 }]}>
                                     {title}
-                                    <Chevron direction='down' />
+                                    <Svg aria-hidden width={20} height={20} viewBox='0 0 24 24' fill='none'>
+                                        <Path
+                                            d='M5 9l7 7 7-7'
+                                            stroke={colors.text}
+                                            strokeWidth={2.2}
+                                            strokeLinecap='round'
+                                            strokeLinejoin='round'
+                                        />
+                                    </Svg>
                                 </View>
                             </ActionMenu>
                         ) : (
@@ -148,11 +237,12 @@ function CounterHistory({ counter }: { counter: ClientCounter }) {
                         )}
                     </View>
                     <View style={[styles.headerSide, styles.headerEnd]}>
+                        {/* The months that the list shows: one that loads, or one with no answer. */}
                         <SyncIndicator
                             status={
-                                history.status === 'loading'
+                                !loads.length || loads.includes('loading')
                                     ? 'syncing'
-                                    : history.status === 'loaded'
+                                    : !loads.includes('failed')
                                       ? 'synced'
                                       : network.isConnected === false
                                         ? 'offline'
@@ -162,48 +252,26 @@ function CounterHistory({ counter }: { counter: ClientCounter }) {
                     </View>
                 </View>
 
-                <ScrollView contentContainerStyle={styles.content}>
-                    <View style={styles.monthBar}>
-                        <Pressable
-                            accessibilityLabel='Previous month'
-                            accessibilityRole='button'
-                            onPress={() => changeMonth(-1)}
-                            style={({ pressed }) => [styles.monthButton, pressed && styles.pressed]}
-                            testID='history-previous-month'
-                        >
-                            <Chevron direction='left' />
-                        </Pressable>
-                        <Text accessibilityRole='header' aria-level={2} style={styles.month} testID='history-month'>
-                            {new Date(year, month - 1, 1, 12).toLocaleDateString(undefined, {
-                                month: 'long',
-                                year: 'numeric',
-                            })}
-                        </Text>
-                        <Pressable
-                            accessibilityLabel='Next month'
-                            accessibilityRole='button'
-                            // No day after today has a history.
-                            disabled={isCurrentMonth}
-                            onPress={() => changeMonth(1)}
-                            style={({ pressed }) => [styles.monthButton, pressed && styles.pressed]}
-                            testID='history-next-month'
-                        >
-                            <Chevron direction='right' color={isCurrentMonth ? colors.divider : colors.text} />
-                        </Pressable>
-                    </View>
-                    <HistoryCalendar
-                        counter={counter}
-                        year={year}
-                        month={month}
-                        today={today}
-                        summaries={summaries}
-                        onSelect={(selected) => {
-                            setNow(Date.now());
-                            setDay({ year, month, day: selected });
-                            setSheetOpen(true);
-                        }}
-                    />
-                </ScrollView>
+                <View style={styles.weekdays}>
+                    <HistoryWeekdays counter={counter} />
+                </View>
+                {/* The month of today is at the bottom. Earlier months are above it. */}
+                <FlatList
+                    inverted
+                    data={months}
+                    keyExtractor={(item) => `${item.year}-${item.month}`}
+                    renderItem={renderMonth}
+                    onEndReached={() => setMonthCount((value) => value + MONTH_BATCH)}
+                    onEndReachedThreshold={1}
+                    // A month loads its changes when the list makes it. The list makes only the months near the screen.
+                    initialNumToRender={2}
+                    maxToRenderPerBatch={2}
+                    windowSize={3}
+                    showsVerticalScrollIndicator={false}
+                    ListHeaderComponent={<View style={styles.end} />}
+                    contentContainerStyle={styles.content}
+                    testID='history-months'
+                />
 
                 {day && (
                     <HistoryDaySheet
@@ -250,9 +318,17 @@ const styles = StyleSheet.create({
         fontWeight: '800',
         textAlign: 'center',
     },
-    content: { width: '100%', maxWidth: 720, alignSelf: 'center', padding: 20, paddingTop: 8, paddingBottom: 42 },
-    monthBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
-    monthButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
-    pressed: { backgroundColor: colors.surface },
-    month: { color: colors.text, fontFamily: fonts.display, fontSize: 18, fontWeight: '700' },
+    weekdays: { width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center', paddingHorizontal: PADDING },
+    content: { width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center', paddingHorizontal: PADDING },
+    // The space below the month of today.
+    end: { height: 32 },
+    monthBlock: { paddingTop: 20 },
+    month: {
+        marginBottom: 6,
+        paddingHorizontal: 6,
+        color: colors.text,
+        fontFamily: fonts.display,
+        fontSize: 18,
+        fontWeight: '700',
+    },
 });

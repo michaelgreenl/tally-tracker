@@ -51,9 +51,19 @@ describe('Counter history', () => {
         cy.get(`[data-testid="counter-${counter.id}-history"]`).click();
     });
 
-    it('shows the count of a day below its goal, and a check mark on a day that reached it', () => {
-        cy.get('[data-testid="history-day-17-summary"]').should('have.text', '1/2');
-        cy.get('[data-testid="history-day-18-reached"]').should('exist');
+    it('shows the part of the goal of a day below its goal, and a check mark on a day that reached it', () => {
+        cy.get('[data-testid="history-day-2026-11-17-summary"]').should('have.text', '50%');
+        cy.get('[data-testid="history-day-2026-11-18-reached"]').should('exist');
+    });
+
+    it('adds earlier months when the user scrolls to the earliest month', () => {
+        // The list starts with 12 months. November 2025 is the month before the earliest of them.
+        cy.get('[data-testid="history-months"]', { timeout: 15000 }).should(($list) => {
+            // The list is upside down in the page, so its end is the earliest month. It makes a
+            // few months for each scroll.
+            $list[0].scrollTop = $list[0].scrollHeight;
+            expect($list.find('[data-testid="history-month-2025-11"]')).to.have.length(1);
+        });
     });
 
     it('changes the counter on the same page', () => {
@@ -66,7 +76,7 @@ describe('Counter history', () => {
     });
 
     it('discards a canceled edit, and saves the edits of a day in one request when the sheet closes', () => {
-        cy.get('[data-testid="history-day-18"]').click();
+        cy.get('[data-testid="history-day-2026-11-18"]').click();
         cy.get('[data-testid="history-edit"]').click();
         cy.get('[data-testid="history-action-0-remove"]').click();
         cy.get('[data-testid="history-edit-cancel"]').click();
@@ -84,7 +94,7 @@ describe('Counter history', () => {
     });
 
     it('changes the time of an action in an edit, and saves it with the check mark', () => {
-        cy.get('[data-testid="history-day-18"]').click();
+        cy.get('[data-testid="history-day-2026-11-18"]').click();
         cy.get('[data-testid="history-edit"]').click();
         cy.get('[data-testid="history-action-0-time"]').click();
         cy.get('[data-testid="history-time"]').type('08:15');

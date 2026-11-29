@@ -15,6 +15,8 @@ export const colors = {
     dangerButton: '#b42318',
     infoSurface: '#173b48',
     success: '#4ade80',
+    // A green area with white content on it.
+    successFill: '#15803d',
     warning: '#fcd34d',
     warningSurface: '#433619',
     overlay: 'rgba(0, 0, 0, 0.55)',
