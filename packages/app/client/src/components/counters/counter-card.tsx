@@ -147,9 +147,12 @@ export function CounterCard({
                                 isOwner={counter.userId === (user?.id ?? 'guest')}
                                 busy={sharing}
                                 canReorder={canReorder}
+                                hasHistory={Boolean(user)}
                                 onAction={(action) => {
                                     hapticFeedback();
                                     if (action === 'edit') onEdit(counter);
+                                    else if (action === 'history')
+                                        router.push({ pathname: '/history', params: { counter: counter.id } });
                                     else if (action === 'reset') onReset(counter);
                                     else if (action === 'delete') onDelete(counter);
                                     else if (action === 'reorder') onReorder();

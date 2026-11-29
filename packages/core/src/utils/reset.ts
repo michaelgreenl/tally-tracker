@@ -31,7 +31,8 @@ export const hasResetRule = <T extends ResetRule>(rule: T): rule is T & ActiveRu
 const HOUR = 3_600_000;
 const formatters = new Map<string, Intl.DateTimeFormat>();
 
-function wallClock(zone: string, at: number) {
+// The date and time that a clock in the zone shows at an instant.
+export function wallClock(zone: string, at: number) {
     let formatter = formatters.get(zone);
     if (!formatter) {
         formatter = new Intl.DateTimeFormat('en-US', {
@@ -58,7 +59,7 @@ function wallTime(zone: string, at: number) {
 }
 
 // The instant at which the wall clock in the zone shows this date and time of day.
-function wallInstant(zone: string, year: number, month: number, day: number, minute: number) {
+export function wallInstant(zone: string, year: number, month: number, day: number, minute: number) {
     const wall = Date.UTC(year, month - 1, day, 0, minute);
     // A zone is at most 12 hours behind UTC and 14 hours ahead. Read its offset at both ends of that range.
     const candidates = [wall - 14 * HOUR, wall + 12 * HOUR].map((edge) => wall - (wallTime(zone, edge) - edge));

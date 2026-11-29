@@ -19,6 +19,8 @@ import type { ToolbarButtonProps } from './toolbar-button';
 export function ToolbarButton({ label, icon, role, disabled: unavailable, onPress, testID }: ToolbarButtonProps) {
     const glass = Number.parseInt(String(Platform.Version), 10) >= 26;
     const cancel = role === 'cancel' || icon === 'close';
+    // Only the button that confirms has the color of the app.
+    const plain = cancel || icon === 'edit';
     return (
         <Host matchContents colorScheme='dark' ignoreSafeArea='all' modifiers={[dynamicTypeSize('xxxLarge')]}>
             <Button
@@ -34,16 +36,16 @@ export function ToolbarButton({ label, icon, role, disabled: unavailable, onPres
                     disabled(Boolean(unavailable)),
                     controlSize(icon ? 'regular' : 'large'),
                     buttonStyle(
-                        cancel ? (glass ? 'glass' : 'bordered') : glass ? 'glassProminent' : 'borderedProminent',
+                        plain ? (glass ? 'glass' : 'bordered') : glass ? 'glassProminent' : 'borderedProminent',
                     ),
                     buttonBorderShape(icon ? 'circle' : 'capsule'),
-                    tint(cancel ? colors.text : role === 'destructive' ? colors.dangerButton : colors.primary),
+                    tint(plain ? colors.text : role === 'destructive' ? colors.dangerButton : colors.primary),
                     frame(icon ? { width: 48, height: 48 } : { minWidth: 48, minHeight: 48 }),
                 ]}
             >
                 {icon && (
                     <Image
-                        systemName={icon === 'close' ? 'xmark' : 'checkmark'}
+                        systemName={icon === 'close' ? 'xmark' : icon === 'edit' ? 'pencil' : 'checkmark'}
                         size={22}
                         modifiers={[frame({ width: 32, height: 32 })]}
                     />

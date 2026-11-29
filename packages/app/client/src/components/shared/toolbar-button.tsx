@@ -8,11 +8,17 @@ import { hapticFeedback } from '../../infra/feedback/haptics';
 
 export type ToolbarButtonProps = {
     label: string;
-    icon?: 'close' | 'check';
+    icon?: 'close' | 'check' | 'edit';
     role?: 'cancel' | 'destructive';
     disabled?: boolean;
     onPress: () => void;
     testID: string;
+};
+
+const ICONS = {
+    close: 'M6 6l12 12M6 18L18 6',
+    check: 'M5 12l4 4L19 6',
+    edit: 'M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4',
 };
 
 export function ToolbarButton({ label, icon, role, disabled, onPress, testID }: ToolbarButtonProps) {
@@ -35,10 +41,10 @@ export function ToolbarButton({ label, icon, role, disabled, onPress, testID }: 
             testID={testID}
         >
             {icon ? (
-                <View style={[styles.circle, icon === 'close' && styles.cancel]}>
+                <View style={[styles.circle, icon !== 'check' && styles.cancel]}>
                     <Svg aria-hidden width={22} height={22} viewBox='0 0 24 24' fill='none'>
                         <Path
-                            d={icon === 'close' ? 'M6 6l12 12M6 18L18 6' : 'M5 12l4 4L19 6'}
+                            d={ICONS[icon]}
                             stroke={colors.text}
                             strokeWidth={2.3}
                             strokeLinecap='round'

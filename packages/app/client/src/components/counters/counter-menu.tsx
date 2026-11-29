@@ -9,7 +9,9 @@ type CounterMenuProps = PropsWithChildren<{
     isOwner: boolean;
     busy: boolean;
     canReorder: boolean;
-    onAction: (action: 'edit' | 'reset' | 'share' | 'delete' | 'reorder') => void;
+    // The history is on the server. A guest has none.
+    hasHistory: boolean;
+    onAction: (action: 'edit' | 'history' | 'reset' | 'share' | 'delete' | 'reorder') => void;
 }>;
 
 export function CounterMenu({
@@ -19,6 +21,7 @@ export function CounterMenu({
     isOwner,
     busy,
     canReorder,
+    hasHistory,
     onAction,
     children,
 }: CounterMenuProps) {
@@ -28,6 +31,16 @@ export function CounterMenu({
             testID={`counter-${counterId}`}
             actions={[
                 { id: 'edit', label: 'Edit', systemImage: 'pencil', onPress: () => onAction('edit') },
+                ...(hasHistory
+                    ? [
+                          {
+                              id: 'history',
+                              label: 'History',
+                              systemImage: 'calendar' as const,
+                              onPress: () => onAction('history'),
+                          },
+                      ]
+                    : []),
                 {
                     id: 'reset',
                     label: 'Reset',

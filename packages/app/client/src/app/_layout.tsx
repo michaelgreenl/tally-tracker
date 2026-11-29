@@ -45,6 +45,7 @@ function Navigator() {
             <Stack screenOptions={{ headerShown: false }}>
                 <Stack.Screen name='index' options={{ title: 'Tally' }} />
                 <Stack.Screen name='home' options={{ title: 'Tally' }} />
+                <Stack.Screen name='history' options={{ title: 'Tally | History' }} />
                 <Stack.Screen name='join' options={{ title: 'Tally | Join' }} />
                 <Stack.Screen name='settings' options={{ title: 'Tally | Settings' }} />
                 <Stack.Screen name='upgrade' options={{ title: 'Tally | Upgrade' }} />

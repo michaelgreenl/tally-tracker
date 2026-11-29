@@ -10,8 +10,10 @@ import { SyncQueue } from '../../infra/sync/sync-queue';
 import type {
     ApiResponse,
     ClientCounter,
+    CounterChangesResponse,
     CounterMember,
     CounterResponse,
+    EditCounterChangesRequest,
     JoinCounterRequest,
     UpdateCounterRequest,
 } from '@tally/core/client';
@@ -52,6 +54,24 @@ export const CounterService = {
     removeMember(counterId: string, memberId: string, sessionScope = getSessionScope()) {
         return apiFetch<ApiResponse<null>>(`/counters/${counterId}/members/${memberId}`, {
             method: 'DELETE',
+            sessionScope,
+        });
+    },
+
+    // The count changes of a counter in a time range. The times are epoch milliseconds.
+    changes(counterId: string, from: number, to: number, sessionScope = getSessionScope()) {
+        const range = new URLSearchParams({ from: new Date(from).toISOString(), to: new Date(to).toISOString() });
+        return apiFetch<CounterChangesResponse>(`/counters/${counterId}/changes?${range}`, {
+            method: 'GET',
+            sessionScope,
+        });
+    },
+
+    // The history of a counter is on the server only, so an edit does not wait in the sync queue.
+    editChanges(counterId: string, edits: EditCounterChangesRequest, sessionScope = getSessionScope()) {
+        return apiFetch<CounterResponse, EditCounterChangesRequest>(`/counters/${counterId}/changes`, {
+            method: 'PUT',
+            body: edits,
             sessionScope,
         });
     },
