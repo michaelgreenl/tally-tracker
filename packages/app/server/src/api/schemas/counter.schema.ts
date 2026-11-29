@@ -103,6 +103,53 @@ export const incrementCounterSchema = z.object({
     }),
 });
 
+// A month of the calendar, with the period before it that a goal needs.
+const MAX_HISTORY_RANGE = 100 * 24 * 3_600_000;
+const MAX_HISTORY_EDITS = 500;
+const changeIdSchema = z.string().regex(/^\d{1,18}$/, 'Invalid change ID');
+
+export const getChangesSchema = z.object({
+    params: z.object({
+        counterId: z.string().uuid('Invalid Counter ID'),
+    }),
+    query: z
+        .object({
+            from: z.iso.datetime(),
+            to: z.iso.datetime(),
+        })
+        .refine(({ from, to }) => {
+            const range = Date.parse(to) - Date.parse(from);
+            return range > 0 && range <= MAX_HISTORY_RANGE;
+        }, 'Send a time range of 100 days or less.'),
+});
+
+export const editChangesSchema = z.object({
+    params: z.object({
+        counterId: z.string().uuid('Invalid Counter ID'),
+    }),
+    body: z.strictObject({
+        remove: z.array(changeIdSchema).max(MAX_HISTORY_EDITS).optional(),
+        move: z
+            .array(
+                z.strictObject({
+                    ids: z.array(changeIdSchema).min(1).max(MAX_HISTORY_EDITS),
+                    at: z.iso.datetime(),
+                }),
+            )
+            .max(MAX_HISTORY_EDITS)
+            .optional(),
+        add: z
+            .array(
+                z.strictObject({
+                    amount: counterValueSchema.refine((amount) => amount !== 0, 'Enter an amount that is not 0.'),
+                    at: z.iso.datetime(),
+                }),
+            )
+            .max(MAX_HISTORY_EDITS)
+            .optional(),
+    }),
+});
+
 export const joinCounterSchema = z.object({
     body: z.object({
         inviteCode: z.string(),
