@@ -1,0 +1,98 @@
+/// <reference types="cypress" />
+
+describe('Counter history', () => {
+    const user = {
+        id: 'history-user',
+        username: 'history_user',
+        email: 'history@example.com',
+        tier: 'BASIC',
+        emailVerified: true,
+    };
+    const counter = {
+        id: crypto.randomUUID(),
+        userId: user.id,
+        title: 'Water',
+        count: 2,
+        goal: 2,
+        increment: 1,
+        type: 'PERSONAL',
+        inviteCode: null,
+        color: '#000000',
+    };
+    const other = { ...counter, id: crypto.randomUUID(), title: 'Steps', goal: null };
+    // The clock of the page stops at 15:00 on 18 November 2026, in the time zone of the browser.
+    const time = (day: number, hour: number, minute = 0) => new Date(2026, 10, day, hour, minute).toISOString();
+    const changes = [
+        { id: '1', amount: 1, at: time(17, 9) },
+        { id: '2', amount: 1, at: time(18, 9) },
+    ];
+
+    beforeEach(() => {
+        cy.clearCookies();
+        cy.clearLocalStorage();
+        cy.clock(new Date(2026, 10, 18, 15), ['Date']);
+        cy.intercept('GET', '**/users/check-auth', { body: { success: true, data: { user } } });
+        cy.intercept('GET', '**/counters', { body: { success: true, data: { counters: [counter, other] } } });
+        cy.intercept('GET', `**/counters/${counter.id}/changes*`, {
+            body: { success: true, data: { changes, countBefore: 0 } },
+        });
+        cy.intercept('GET', `**/counters/${other.id}/changes*`, {
+            body: { success: true, data: { changes: [], countBefore: 0 } },
+        }).as('otherChanges');
+        cy.intercept('PUT', `**/counters/${counter.id}/changes`, { body: { success: true, data: { counter } } }).as(
+            'edit',
+        );
+        cy.visit('/home', {
+            onBeforeLoad(win) {
+                win.localStorage.setItem('auth_user_profile', JSON.stringify(user));
+            },
+        });
+        cy.get(`[data-testid="counter-${counter.id}-menu"]`).click();
+        cy.get(`[data-testid="counter-${counter.id}-history"]`).click();
+    });
+
+    it('shows the count of a day below its goal, and a check mark on a day that reached it', () => {
+        cy.get('[data-testid="history-day-17-summary"]').should('have.text', '1/2');
+        cy.get('[data-testid="history-day-18-reached"]').should('exist');
+    });
+
+    it('changes the counter on the same page', () => {
+        cy.get('[data-testid="history-counter-menu"]').click();
+        cy.get(`[data-testid="history-counter-${other.id}"]`).click();
+        cy.wait('@otherChanges');
+
+        cy.get('[data-testid="history-back"]').click();
+        cy.location('pathname').should('eq', '/home');
+    });
+
+    it('discards a canceled edit, and saves the edits of a day in one request when the sheet closes', () => {
+        cy.get('[data-testid="history-day-18"]').click();
+        cy.get('[data-testid="history-edit"]').click();
+        cy.get('[data-testid="history-action-0-remove"]').click();
+        cy.get('[data-testid="history-edit-cancel"]').click();
+        cy.get('[data-testid="history-action-0"]').should('exist');
+
+        cy.get('[data-testid="history-edit"]').click();
+        cy.get('[data-testid="history-action-0-remove"]').click();
+        cy.get('[data-testid="history-add"]').click();
+        cy.get('[data-testid="counter-form-backdrop"]').click(5, 5, { force: true });
+
+        cy.wait('@edit')
+            .its('request.body')
+            .should('deep.equal', { remove: ['2'], move: [], add: [{ amount: 1, at: time(18, 15) }] });
+        cy.get('@edit.all').should('have.length', 1);
+    });
+
+    it('changes the time of an action in an edit, and saves it with the check mark', () => {
+        cy.get('[data-testid="history-day-18"]').click();
+        cy.get('[data-testid="history-edit"]').click();
+        cy.get('[data-testid="history-action-0-time"]').click();
+        cy.get('[data-testid="history-time"]').type('08:15');
+        cy.get('[data-testid="history-time-save"]').click();
+        cy.get('[data-testid="history-edit-done"]').click();
+
+        cy.wait('@edit')
+            .its('request.body.move')
+            .should('deep.equal', [{ ids: ['2'], at: time(18, 8, 15) }]);
+    });
+});
