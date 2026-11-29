@@ -44,7 +44,8 @@ struct CounterWidgetView: View {
   @Environment(\.locale) private var locale
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
   @ScaledMetric(relativeTo: .headline) private var titleFontSize = 17.0
-  @ScaledMetric(relativeTo: .largeTitle) private var countFontSize = 34.0
+  @ScaledMetric(relativeTo: .caption) private var metricFontSize = 12.0
+  @ScaledMetric(relativeTo: .largeTitle) private var countFontSize = 46.0
   @ScaledMetric(relativeTo: .largeTitle) private var lockScreenCountFontSize = 42.0
 
   private var isLockScreen: Bool {
@@ -57,26 +58,40 @@ struct CounterWidgetView: View {
         Group {
           if family == .systemMedium {
             GeometryReader { geometry in
-              VStack(spacing: 0) {
+              let line = progress(counter)
+              let nameHeight =
+                UIFont.systemFont(ofSize: titleFontSize, weight: .semibold).lineHeight
+              // From the name to the bottom of the letters of the metric.
+              let metricHeight =
+                (counter.metric ?? "").isEmpty
+                ? 0 : 2 + UIFont.systemFont(ofSize: metricFontSize).ascender
+              ZStack(alignment: .bottomLeading) {
                 HStack(alignment: .counterTextTop, spacing: 8) {
                   nameAndMetric(counter)
                     .frame(width: geometry.size.width / 4, alignment: .leading)
                   Spacer(minLength: 0)
                   incrementLabel(counter)
                 }
-                Spacer(minLength: 4)
-                controls(counter, owner: owner)
-                  .frame(width: geometry.size.width * 3 / 4)
-                Spacer(minLength: 4)
-                ZStack {
-                  TallyMark().frame(width: 22, height: 22).accessibilityHidden(true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                  if let progress = progress(counter) {
-                    progressLabel(progress).frame(maxWidth: geometry.size.width / 2)
+                .frame(maxHeight: .infinity, alignment: .top)
+                TallyMark().frame(width: 22, height: 22).accessibilityHidden(true)
+                // The controls and the goal line are one group, in the center of the space
+                // below the name. A metric does not move the group, unless a large text size
+                // puts its letters below the top of the buttons. The goal line can use the
+                // height of the logo, because the logo is at the left.
+                VStack(spacing: 0) {
+                  Spacer(minLength: metricHeight)
+                  VStack(spacing: 8) {
+                    controls(counter, owner: owner, width: geometry.size.width * 3 / 4)
+                    if let line {
+                      progressLabel(line).frame(maxWidth: geometry.size.width / 2)
+                    }
                   }
+                  Spacer(minLength: 0)
                 }
+                .padding(.top, nameHeight)
+                .padding(.bottom, line == nil ? 22 : 0)
+                .frame(width: geometry.size.width, height: geometry.size.height)
               }
-              .frame(width: geometry.size.width, height: geometry.size.height)
             }
           } else if family == .accessoryRectangular {
             header(counter)
@@ -148,25 +163,19 @@ struct CounterWidgetView: View {
   private func smallCounter(_ counter: WidgetCounter, owner: String) -> some View {
     GeometryReader { geometry in
       let buttonSize = min(60, (geometry.size.height - 24) / 2)
+      let width = geometry.size.width - buttonSize - 8
+      let column = smallColumn(counter, width: width, height: geometry.size.height)
       HStack(spacing: 8) {
         VStack(spacing: 0) {
-          nameAndMetric(counter).frame(maxWidth: .infinity, alignment: .leading)
-          Spacer(minLength: 4)
-          value(counter).frame(maxWidth: .infinity)
-          Spacer(minLength: 4)
-          // A goal or reset replaces the increment. The buttons still describe the increment.
-          Group {
-            if let progress = progress(counter) {
-              progressLabel(progress)
-            } else {
-              incrementLabel(counter)
-            }
+          nameAndMetric(counter, small: column).frame(maxWidth: .infinity, alignment: .leading)
+          smallCount(counter, column: column)
+          if column.showsIncrement {
+            incrementLabel(counter).frame(maxWidth: .infinity, alignment: .leading)
           }
-          .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(
-          width: geometry.size.width - buttonSize - 8, height: geometry.size.height,
-          alignment: .leading)
+        // Without the increment, the column ends at the bottom of the minus button.
+        .padding(.bottom, column.showsIncrement ? 0 : 8)
+        .frame(width: width, height: geometry.size.height, alignment: .leading)
         VStack(spacing: 0) {
           Spacer(minLength: 8)
           control(counter, owner: owner, increase: true)
@@ -181,24 +190,144 @@ struct CounterWidgetView: View {
     }
   }
 
-  private func nameAndMetric(_ counter: WidgetCounter) -> some View {
-    let metric = counter.metric.flatMap { $0.isEmpty ? nil : $0 }
+  // The lines of the left column of the small widget, and their sizes.
+  private struct SmallColumn {
+    let nameSize: CGFloat
+    let countText: String
+    // The size of the count when only the width of the column limits it. 1 is the full size.
+    let countScale: CGFloat
+    let progress: Progress?
+    let progressLines: CGFloat
+    let progressFont: UIFont
+    let showsMetric: Bool
+    let showsIncrement: Bool
+  }
+
+  private var smallMetricFont: UIFont { .systemFont(ofSize: 14, weight: .semibold) }
+  private var incrementFont: UIFont { .monospacedDigitSystemFont(ofSize: 16, weight: .semibold) }
+
+  private func smallColumn(_ counter: WidgetCounter, width: CGFloat, height: CGFloat)
+    -> SmallColumn
+  {
+    func textWidth(_ text: String, _ font: UIFont) -> CGFloat {
+      (text as NSString).size(withAttributes: [.font: font]).width
+    }
+    // The small widget gives a long name its final size. A name that the view makes
+    // smaller keeps the height of its full size, which leaves empty space below it.
+    let nameFont = UIFont.systemFont(ofSize: 24, weight: .semibold)
+    let nameSize = 24 * max(0.6, min(1, width / textWidth(counter.title, nameFont)))
+    let text = countText(counter)
+    let digits = countFont(64, weight: .semibold)
+    let countScale = min(1, width / textWidth(text, digits))
+    let line = progress(counter)
+    let lines = CGFloat((line?.goal == nil ? 0 : 1) + (line?.period == nil ? 0 : 1))
+    // The goal lines stay smaller than the digits, also below a long count.
+    let progressFont = UIFont.systemFont(
+      ofSize: min(14, 64 * countScale * 0.68), weight: .semibold)
+    let hasMetric = !(counter.metric ?? "").isEmpty
+    let name = nameFont.withSize(nameSize).lineHeight
+    let group = digits.capHeight * countScale + lines * progressFont.lineHeight
+    // Two goal lines below large digits leave no room for more lines: with another line,
+    // less than 12 points stay above and below the count.
+    let crowded = { (other: CGFloat) in
+      lines == 2 && (height - name - group - other) / 2 < 12
+    }
+    // With a metric and a goal line, the column has no line for the increment.
+    let showsIncrement =
+      (!hasMetric || line == nil) && !crowded(6 + incrementFont.lineHeight)
+    // Without the increment, the column is 8 points shorter.
+    let showsMetric =
+      hasMetric && (showsIncrement || !crowded(8 + 2 + smallMetricFont.lineHeight))
+    return SmallColumn(
+      nameSize: nameSize, countText: text, countScale: countScale, progress: line,
+      progressLines: lines, progressFont: progressFont, showsMetric: showsMetric,
+      showsIncrement: showsIncrement)
+  }
+
+  // With the increment, the count and the goal lines are one group, in the center of the
+  // space that the other lines leave. Without it, the goal lines are at the bottom, and
+  // the count is in the center of the space above them.
+  private func smallCount(_ counter: WidgetCounter, column: SmallColumn) -> some View {
+    GeometryReader { geometry in
+      let font = countFont(64, weight: .semibold)
+      let progressFont = column.progressFont
+      let grouped = column.showsIncrement
+      // The lines are nearer to the small digits of a long count.
+      let gap = grouped ? min(6, font.capHeight * column.countScale / 3) : 0
+      let below =
+        column.progressLines == 0 ? 0 : column.progressLines * progressFont.lineHeight + gap
+      // The digits must fit the height. The line box of the font is taller than the digits.
+      let scale = max(
+        0.1, min(column.countScale, (geometry.size.height - below - 8) / font.capHeight))
+      VStack(spacing: gap) {
+        if !grouped { Spacer(minLength: 0) }
+        Text(column.countText)
+          .font(Font(countFont(64 * scale, weight: .semibold)))
+          .lineLimit(1)
+          .minimumScaleFactor(0.8)
+          .fixedSize(horizontal: false, vertical: true)
+          // The digits are below the center of the line box of the font.
+          .offset(y: (font.lineHeight / 2 - font.ascender + font.capHeight / 2) * scale)
+          .frame(height: font.capHeight * scale)
+          // The first goal line has space above its letters. Half of that space goes
+          // above the digits, so the digits look centered.
+          .offset(y: grouped ? 0 : (progressFont.ascender - progressFont.capHeight) / 2)
+          .contentTransition(.numericText(value: counter.count))
+        if !grouped { Spacer(minLength: 0) }
+        // The lines can be a little wider than the column, so "this month" keeps its size.
+        if let line = column.progress {
+          smallProgress(line, font: progressFont).padding(.horizontal, -4)
+        }
+      }
+      // The last goal line has space below its letters. Half of that space goes above
+      // the group, so the group looks centered.
+      .offset(y: grouped && column.progressLines > 0 ? -progressFont.descender / 2 : 0)
+      .frame(width: geometry.size.width, height: geometry.size.height)
+    }
+  }
+
+  // The small widget shows the goal and the period on two lines. The two lines are one
+  // text, so all of it has one size.
+  private func smallProgress(_ progress: Progress, font: UIFont) -> some View {
+    let lines = { (goal: String?) -> Text in
+      let caption = [goal.map { "of \($0)" }, progress.period].compactMap { $0 }
+        .joined(separator: "\n")
+      return progress.reached
+        ? Text("\(Image(systemName: "checkmark")) \(caption)") : Text(caption)
+    }
+    // A long goal gets its short form, for example "of 10K", before the text gets smaller.
+    return ViewThatFits(in: .horizontal) {
+      lines(progress.goal)
+      if progress.compactGoal != progress.goal { lines(progress.compactGoal) }
+      lines(progress.compactGoal).minimumScaleFactor(0.6)
+    }
+    .font(Font(font))
+    .lineLimit(2)
+    .multilineTextAlignment(.center)
+    .foregroundStyle(progressStyle(progress))
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(progress.reached ? "\(progress.caption), goal reached" : progress.caption)
+  }
+
+  private func nameAndMetric(_ counter: WidgetCounter, small: SmallColumn? = nil) -> some View {
+    let metric = counter.metric.flatMap { $0.isEmpty || small?.showsMetric == false ? nil : $0 }
     // A Lock Screen name with no line below it can be larger.
     let nameOnly = family == .accessoryRectangular && metric == nil
-    let nameSize =
+    let nameSize: CGFloat =
       family == .accessoryRectangular
       ? titleFontSize * (nameOnly ? 1.5 : 1.2) : titleFontSize
     return VStack(alignment: .leading, spacing: 2) {
       counterText(
         counter.title,
-        font: .systemFont(ofSize: family == .systemSmall ? 24 : nameSize, weight: .semibold),
-        minimumScale: family == .systemSmall ? 0.6 : (family == .accessoryRectangular ? 0.4 : 0.85),
+        font: .systemFont(ofSize: small?.nameSize ?? nameSize, weight: .semibold),
+        minimumScale: (small?.nameSize).map { max(0.9, 14.4 / $0) }
+          ?? (family == .accessoryRectangular ? 0.4 : 0.85),
         alignLeading: family == .systemSmall
       )
       if let metric {
         if family == .systemSmall {
           Text(metric)
-            .font(.system(size: 14, weight: .semibold))
+            .font(Font(smallMetricFont))
             .foregroundStyle(Color(white: 181 / 255))
             .lineLimit(1)
             .minimumScaleFactor(0.85)
@@ -274,8 +403,7 @@ struct CounterWidgetView: View {
   private func incrementLabel(_ counter: WidgetCounter) -> some View {
     counterText(
       "± \(counter.increment.formatted(.number.precision(.fractionLength(0...6)).locale(locale)))",
-      font: .monospacedDigitSystemFont(ofSize: 16, weight: .semibold), minimumScale: 0.6,
-      alignLeading: false
+      font: incrementFont, minimumScale: 0.6, alignLeading: false
     )
     .foregroundStyle(Color(red: 112 / 255, green: 200 / 255, blue: 227 / 255))
     .accessibilityLabel("Increment \(counter.increment.formatted())")
@@ -327,37 +455,46 @@ struct CounterWidgetView: View {
   private func value(_ counter: WidgetCounter, size custom: CGFloat? = nil) -> some View {
     var size: CGFloat
     switch family {
-    case .systemSmall: size = 64
     case .accessoryCircular: size = 28
     case .accessoryRectangular: size = lockScreenCountFontSize
     default: size = countFontSize
     }
     if let custom { size = custom }
-    let baseFont = UIFont.monospacedDigitSystemFont(
-      ofSize: size, weight: family == .systemSmall ? .semibold : .bold)
-    let font = UIFont(
-      descriptor: baseFont.fontDescriptor.withDesign(.rounded) ?? baseFont.fontDescriptor,
-      size: size)
-    let text = counter.count.formatted(.number.precision(.fractionLength(0...6)).locale(locale))
     return counterText(
-      text, font: font, minimumScale: family == .systemSmall ? 0.1 : 0.35,
-      alignLeading: family == .systemSmall
+      countText(counter), font: countFont(size, weight: .bold), minimumScale: 0.35,
+      alignLeading: false
     )
     .contentTransition(.numericText(value: counter.count))
   }
 
-  private func controls(_ counter: WidgetCounter, owner: String) -> some View {
-    HStack(spacing: 0) {
-      Spacer(minLength: 8)
-      control(counter, owner: owner, increase: false)
-      Spacer(minLength: 8)
-      if family == .systemMedium {
-        value(counter)
-        Spacer(minLength: 8)
-      }
-      control(counter, owner: owner, increase: true)
-      Spacer(minLength: 8)
+  private func countText(_ counter: WidgetCounter) -> String {
+    counter.count.formatted(.number.precision(.fractionLength(0...6)).locale(locale))
+  }
+
+  private func countFont(_ size: CGFloat, weight: UIFont.Weight) -> UIFont {
+    let font = UIFont.monospacedDigitSystemFont(ofSize: size, weight: weight)
+    return UIFont(
+      descriptor: font.fontDescriptor.withDesign(.rounded) ?? font.fontDescriptor, size: size)
+  }
+
+  // The controls of the medium widget. The buttons stay in place while the count has one
+  // or two digits. A longer count moves them apart. Then the count gets smaller.
+  private func controls(_ counter: WidgetCounter, owner: String, width: CGFloat) -> some View {
+    let font = countFont(countFontSize, weight: .bold)
+    let textWidth = { (text: String) in
+      (text as NSString).size(withAttributes: [.font: font]).width
     }
+    let fit = min(1, (width - 2 * (50 + 8)) / textWidth(countText(counter)))
+    return HStack(spacing: 8) {
+      control(counter, owner: owner, increase: false).frame(width: 50, height: 50)
+      value(counter, size: countFontSize * fit)
+        // The line box of the font is taller than the buttons.
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(minWidth: textWidth("00"))
+        .frame(height: 50)
+      control(counter, owner: owner, increase: true).frame(width: 50, height: 50)
+    }
+    .frame(width: width)
   }
 
   private func control(_ counter: WidgetCounter, owner: String, increase: Bool) -> some View {
