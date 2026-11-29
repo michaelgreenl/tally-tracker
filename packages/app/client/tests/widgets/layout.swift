@@ -150,8 +150,9 @@ struct WidgetLayoutChecks {
       }
     }
 
-    // A goal or reset replaces the increment with one progress line. The count stays centered.
-    for width in [158.0, 182.0, 188.0] {
+    // With a metric, the goal and the period show below the count, and the increment
+    // does not show. The smallest widget has no room for the metric below large digits.
+    for (width, lines) in [(158.0, 4), (182.0, 5), (188.0, 5)] {
       let pixels = render(
         .systemSmall, title: "Daily water intake", metric: "fl-oz", count: 3, width: width,
         height: width, goal: 10_000, resetInterval: "MONTHLY")
@@ -159,11 +160,44 @@ struct WidgetLayoutChecks {
       let left = 0..<Int((buttons[0].minX - 6) * 3)
       let text = pixels.bands(xRange: left, matching: neutral)
       precondition(
-        text.count == 4 && pixels.bands(xRange: left, matching: cyan).isEmpty,
-        "The progress line must replace the increment on one line: \(text)")
+        text.count == lines && abs(text[lines - 2].midX - text[lines - 3].midX) <= 1
+          && text[lines - 1].maxY <= width - 12
+          && pixels.bands(xRange: left, matching: cyan).isEmpty,
+        "The goal lines must sit below the count, with no increment: \(text)")
+    }
+
+    // Two goal lines below large digits leave no room for the increment. The goal lines
+    // end at the bottom of the minus button, and the count is in the center of the space
+    // above them.
+    do {
+      let pixels = render(
+        .systemSmall, title: "Workouts", metric: nil, count: 3, width: 158, height: 158,
+        goal: 5, resetInterval: "WEEKLY")
+      let buttons = pixels.bands(matching: blue)
+      let left = 0..<Int((buttons[0].minX - 6) * 3)
+      let text = pixels.bands(xRange: left, matching: neutral)
       precondition(
-        abs(text[2].midY - (text[1].maxY + text[3].minY) / 2) <= 2,
-        "Count must center between the header and the progress line: \(text)")
+        text.count == 4 && pixels.bands(xRange: left, matching: cyan).isEmpty,
+        "The goal and the period must show on two lines, with no increment: \(text)")
+      let center = (text[0].maxY + text[2].minY) / 2
+      precondition(
+        abs(text[3].maxY - buttons[1].maxY) <= 4 && abs(text[1].midY - center) <= 2.5,
+        "Goal lines must end at the minus button, with the count centered above: \(text)")
+    }
+
+    // A short progress line sits below the count, above the increment.
+    for width in [158.0, 182.0, 188.0] {
+      let pixels = render(
+        .systemSmall, title: "Pushups", metric: nil, count: 3, width: width, height: width,
+        goal: 50)
+      let buttons = pixels.bands(matching: blue)
+      let left = 0..<Int((buttons[0].minX - 6) * 3)
+      let text = pixels.bands(xRange: left, matching: neutral)
+      let increment = pixels.bands(xRange: left, matching: cyan).first!
+      precondition(
+        text.count == 3 && text[2].maxY < increment.minY
+          && abs(text[2].midX - text[1].midX) <= 1,
+        "The progress line must sit below the count and above the increment: \(text)")
     }
 
     for (width, height) in [(338.0, 158.0), (364.0, 170.0)] {
@@ -289,11 +323,11 @@ struct WidgetLayoutChecks {
         precondition(
           abs(controls.midX - width / 2) <= 0.5,
           "Medium controls must center horizontally in the widget: \(controls)")
-        let headerBottom = labels[labels.count - 2].maxY
+        // A metric below the name must not move the controls.
         let logoTop = labels.last!.minY
         precondition(
-          abs(controls.midY - (headerBottom + logoTop) / 2) <= 2,
-          "Medium controls must center between the header and logo (metric: \(metric ?? "none")): \(controls), \(labels)"
+          abs(controls.midY - (title.maxY + logoTop) / 2) <= 3,
+          "Medium controls must center between the name and logo (metric: \(metric ?? "none")): \(controls), \(labels)"
         )
       }
     }

@@ -3,7 +3,7 @@
 Tally includes two WidgetKit widgets on iOS 17 and later:
 
 - **Counter:** Small and medium Home Screen widgets, plus read-only circular and rectangular Lock Screen counters. The circular counter shows its name above the count, without a metric. Choose a counter in Edit Widget. Home Screen buttons use its existing increment for each tap.
-- **Progress:** A counter with a goal or a reset shows a progress line, for example "of 4 today". The small widget shows this line in place of the increment, and the rectangular counter shows it below the name. For a goal, the circular counter also shows a ring. When space is short, the line drops the period and then shortens the goal, for example "of 10K". At large text sizes, the rectangular counter drops the metric to keep the name and the progress line.
+- **Progress:** A counter with a goal or a reset shows a progress line, for example "of 4 today". The medium widget shows this line below the controls. A metric does not move the controls, unless a large text size puts the metric below the top of the buttons. The small widget shows the goal and the period on two lines of one text size, below the count. The count and these lines are one group in the center of the column, and the increment is at the bottom. With a metric, the increment shows only when the counter has no goal and no reset. Large digits with two lines below them leave no room for the increment or a metric. Then the increment and the metric do not show, the two lines end at the bottom of the minus button, and the count is in the center of the space above them. Below a long count, the two lines are smaller than the digits. On the Lock Screen, a goal shows as a bar. A reset with no goal shows its period below the count of the rectangular counter. When space is short, the line drops the period and then shortens the goal, for example "of 10K". The small widget keeps the period and shortens the goal.
 - **Open Tally:** Circular and rectangular Lock Screen shortcuts. They open `tally://home`.
 
 Widget taps work with Tally closed. Open Tally to send those changes to the server. A counter with a reset returns to 0 at the start of its next period, also while Tally is closed. The extension uses the same reset rule as the app and the server. Remote changes reach widgets after the app refreshes. Widgets do not run a separate network or login client. Android and web do not expose these widgets.
@@ -49,7 +49,7 @@ Before release, check these on a signed phone build:
 4. Change the increment in Tally. Confirm the next widget tap uses it.
 5. Test long names, large text, VoiceOver, tinted widgets, and Reduce Motion.
 6. Delete a selected counter, sign out, and switch accounts. Old widgets must not change another account.
-7. Set a goal and a daily reset. Check the progress line on each size and the ring. Close Tally, and check that the count returns to 0 after midnight.
+7. Set a goal and a daily reset. Check the progress line on each Home Screen size and the goal bar on each Lock Screen size. Close Tally, and check that the count returns to 0 after midnight.
 8. Use the Lock Screen shortcuts and both counter sizes. Confirm that they open Tally after the system unlock step. Check the selected name and count, plus the rectangular counter's metric. Check redaction while locked.
 
 Automated checks do not prove native appearance.
