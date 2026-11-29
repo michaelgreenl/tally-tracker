@@ -25,11 +25,11 @@ async function pendingChanges(counterId: string): Promise<HistoryChange[]> {
         });
 }
 
-// The changes of a counter for one month. They load again when the counter changes.
-export function useCounterHistory(counter: ClientCounter, rule: DayRule, year: number, month: number) {
+// The changes of a counter for one month. They load again when the counter changes, and when
+// `version` changes. The page gives a new version after it saves an edit.
+export function useCounterHistory(counter: ClientCounter, rule: DayRule, year: number, month: number, version: number) {
     const key = `${counter.id}:${year}-${month}`;
     const [shown, setShown] = useState<Shown | null>(null);
-    const [version, setVersion] = useState(0);
     // One object for each load. The answer of an earlier load does not count.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     const load = useMemo(() => ({}), [counter, rule.zone, rule.minute, year, month, version]);
@@ -75,6 +75,5 @@ export function useCounterHistory(counter: ClientCounter, rule: DayRule, year: n
         // False when the server gave no answer for this month. Then the counts of its days are not known.
         complete: loaded?.complete ?? false,
         status: done?.load !== load ? ('loading' as const) : done.answered ? ('loaded' as const) : ('failed' as const),
-        reload: () => setVersion((value) => value + 1),
     };
 }
