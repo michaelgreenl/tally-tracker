@@ -10,6 +10,10 @@ export type CounterSheetProps = PropsWithChildren<{
     loading: boolean;
     onDismiss: () => void;
     footer: ReactElement;
+    // The part of the screen height that the sheet has when it opens, from 0 to 1. The user can
+    // pull the sheet to its full height. Without it, the sheet opens at its full height.
+    // In a browser, the content gives the height.
+    startHeight?: number;
     testID?: string;
 }>;
 

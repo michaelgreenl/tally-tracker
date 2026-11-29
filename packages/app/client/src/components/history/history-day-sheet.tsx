@@ -23,7 +23,6 @@ import {
     instantInDay,
     minuteOfDay,
 } from '../../utils/counter-history';
-import { BackButton } from '../shared/back-button';
 import { Snackbar } from '../shared/snackbar';
 import { TimePicker } from '../shared/time-picker';
 import { ToolbarButton } from '../shared/toolbar-button';
@@ -54,6 +53,8 @@ const MINUTE = 60_000;
 const HOUR_LABEL_SPACE = 12;
 // The iOS sheet has this space above its content, below the drag indicator.
 const SHEET_TOP_SPACE = Platform.OS === 'ios' ? 16 : 0;
+// The sheet opens at this part of the screen height. The user can pull it to the full height.
+const START_HEIGHT = 0.7;
 // Android has no time picker yet. Its actions keep their times.
 const hasTimePicker = Platform.OS !== 'android';
 
@@ -170,13 +171,15 @@ export function HistoryDaySheet({
             onDismiss={dismiss}
             // The space at the bottom is inside the sheet content, so the time editor can cover it.
             footer={<View />}
+            startHeight={START_HEIGHT}
             testID='history-day-sheet'
         >
-            {/* In a browser, the sheet takes the height of its content. This height keeps it full, as on iOS. */}
-            <View style={[styles.sheet, Platform.OS === 'web' && { height }]}>
+            {/* In a browser, the sheet takes the height of its content. This height is its start height on iOS. */}
+            <View style={[styles.sheet, Platform.OS === 'web' && { height: height * START_HEIGHT }]}>
                 <View style={styles.header}>
+                    {/* The sheet has no button that closes it. The user pulls it down, or taps outside it. */}
                     <View style={styles.headerSide}>
-                        {edit ? (
+                        {edit && (
                             <ToolbarButton
                                 label='Cancel changes'
                                 icon='close'
@@ -184,8 +187,6 @@ export function HistoryDaySheet({
                                 onPress={endEdit}
                                 testID='history-edit-cancel'
                             />
-                        ) : (
-                            <BackButton onPress={dismiss} testID='history-day-back' />
                         )}
                     </View>
                     <Text accessibilityRole='header' aria-level={2} numberOfLines={1} style={styles.heading}>
@@ -255,60 +256,74 @@ export function HistoryDaySheet({
                                                 entering={rowEntering}
                                                 exiting={rowExiting}
                                                 layout={rowLayout}
-                                                style={styles.action}
+                                                style={styles.actionRow}
                                                 testID={`history-action-${index}`}
                                             >
-                                                {edit && !action.pending && (
-                                                    <Animated.View entering={rowEntering} exiting={rowExiting}>
-                                                        <Pressable
-                                                            accessibilityRole='button'
-                                                            accessibilityLabel={`Remove ${label}`}
-                                                            disabled={saving}
-                                                            hitSlop={8}
-                                                            onPress={() => {
-                                                                hapticFeedback();
-                                                                setEdit({
-                                                                    ...edit,
-                                                                    draft: edit.draft.filter(
-                                                                        (item) => item.key !== action.key,
-                                                                    ),
-                                                                });
-                                                            }}
-                                                            style={({ pressed }) => [
-                                                                styles.remove,
-                                                                pressed && styles.pressed,
-                                                            ]}
-                                                            testID={`history-action-${index}-remove`}
-                                                        >
-                                                            <Svg aria-hidden width={16} height={16} viewBox='0 0 24 24'>
-                                                                <Path
-                                                                    d='M5 12h14'
-                                                                    stroke={colors.onPrimary}
-                                                                    strokeWidth={3}
-                                                                    strokeLinecap='round'
-                                                                />
-                                                            </Svg>
-                                                        </Pressable>
+                                                <Animated.View layout={rowLayout} style={styles.action}>
+                                                    <Pressable
+                                                        accessibilityRole='button'
+                                                        accessibilityLabel={`Change the time of ${label}`}
+                                                        // A tap that waits to sync has no place on the server to change.
+                                                        disabled={saving || action.pending || !hasTimePicker}
+                                                        onPress={() => {
+                                                            hapticFeedback();
+                                                            setTimed(action);
+                                                        }}
+                                                        style={({ pressed }) => [
+                                                            styles.actionBody,
+                                                            pressed && styles.pressed,
+                                                        ]}
+                                                        testID={`history-action-${index}-time`}
+                                                    >
+                                                        <Text style={styles.amount}>{amountText(action.amount)}</Text>
+                                                        <Text style={styles.time}>{timeText(action.at)}</Text>
+                                                    </Pressable>
+                                                </Animated.View>
+                                                {/* In edit mode, the remove button is at the right of the action. A tap that waits to sync keeps the place empty. */}
+                                                {edit && (
+                                                    <Animated.View
+                                                        entering={rowEntering}
+                                                        exiting={rowExiting}
+                                                        style={styles.removeSlot}
+                                                    >
+                                                        {!action.pending && (
+                                                            <Pressable
+                                                                accessibilityRole='button'
+                                                                accessibilityLabel={`Remove ${label}`}
+                                                                disabled={saving}
+                                                                hitSlop={8}
+                                                                onPress={() => {
+                                                                    hapticFeedback();
+                                                                    setEdit({
+                                                                        ...edit,
+                                                                        draft: edit.draft.filter(
+                                                                            (item) => item.key !== action.key,
+                                                                        ),
+                                                                    });
+                                                                }}
+                                                                style={({ pressed }) => [
+                                                                    styles.remove,
+                                                                    pressed && styles.pressed,
+                                                                ]}
+                                                                testID={`history-action-${index}-remove`}
+                                                            >
+                                                                <Svg
+                                                                    aria-hidden
+                                                                    width={16}
+                                                                    height={16}
+                                                                    viewBox='0 0 24 24'
+                                                                >
+                                                                    <Path
+                                                                        d='M5 12h14'
+                                                                        stroke={colors.onPrimary}
+                                                                        strokeWidth={3}
+                                                                        strokeLinecap='round'
+                                                                    />
+                                                                </Svg>
+                                                            </Pressable>
+                                                        )}
                                                     </Animated.View>
                                                 )}
-                                                <Pressable
-                                                    accessibilityRole='button'
-                                                    accessibilityLabel={`Change the time of ${label}`}
-                                                    // A tap that waits to sync has no place on the server to change.
-                                                    disabled={saving || action.pending || !hasTimePicker}
-                                                    onPress={() => {
-                                                        hapticFeedback();
-                                                        setTimed(action);
-                                                    }}
-                                                    style={({ pressed }) => [
-                                                        styles.actionBody,
-                                                        pressed && styles.pressed,
-                                                    ]}
-                                                    testID={`history-action-${index}-time`}
-                                                >
-                                                    <Text style={styles.amount}>{amountText(action.amount)}</Text>
-                                                    <Text style={styles.time}>{timeText(action.at)}</Text>
-                                                </Pressable>
                                             </Animated.View>
                                         );
                                     })}
@@ -475,11 +490,10 @@ const styles = StyleSheet.create({
         borderTopWidth: StyleSheet.hairlineWidth,
         borderTopColor: colors.border,
     },
+    actionRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     action: {
+        flex: 1,
         minHeight: 44,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 10,
         paddingLeft: 12,
         backgroundColor: colors.infoSurface,
         borderLeftWidth: 4,
@@ -498,6 +512,7 @@ const styles = StyleSheet.create({
     },
     amount: { color: colors.text, fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
     time: { color: colors.muted, fontSize: 14, fontVariant: ['tabular-nums'] },
+    removeSlot: { width: 28, height: 28 },
     remove: {
         width: 28,
         height: 28,
