@@ -50,7 +50,7 @@ import {
     reconcileAuthenticatedCounters,
 } from '../utils/counter-rules';
 
-import type { ClientCounter, HexColor, UpdateCounterRequest } from '@tally/core/client';
+import type { ClientCounter, EditCounterChangesRequest, HexColor, UpdateCounterRequest } from '@tally/core/client';
 import type { PropsWithChildren } from 'react';
 import type { SyncStatus } from '../infra/sync/sync-manager';
 import type { Reminder } from '../utils/reminders';
@@ -68,7 +68,7 @@ const validResetSettings = (rule: ResetSettings) =>
     resetMinuteSchema.optional().safeParse(rule.resetMinute).success;
 
 // A reset uses the time zone of the device that sets it.
-function deviceTimeZone() {
+export function deviceTimeZone() {
     const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
     return zone && resetZoneSchema.safeParse(zone).success ? zone : 'UTC';
 }
@@ -101,6 +101,7 @@ type CounterContextValue = {
     deleteCounter: (counter: ClientCounter) => Promise<ActionResult>;
     joinCounter: (inviteCode: string) => Promise<ActionResult>;
     reorderCounters: (ids: string[]) => Promise<ActionResult>;
+    editHistory: (counterId: string, edits: EditCounterChangesRequest) => Promise<ActionResult>;
     remindersSupported: boolean;
     reminders: Readonly<Record<string, Reminder>>;
     setReminder: (counterId: string, reminder: Reminder | null) => Promise<ActionResult>;
@@ -503,6 +504,18 @@ function AccountCounters({ children }: PropsWithChildren) {
         }
     }
 
+    async function editHistory(counterId: string, edits: EditCounterChangesRequest): Promise<ActionResult> {
+        try {
+            // The taps in the queue go to the server first. Then the server corrects the count that shows here.
+            await SyncManager.processQueue();
+            await CounterService.editChanges(counterId, edits, scope);
+            requestRefresh();
+            return ok();
+        } catch (error: unknown) {
+            return fail(error instanceof ApiError ? error.message : REQUEST_FAILED_MESSAGE);
+        }
+    }
+
     // `draft` is a new counter that is not in the list at this time.
     async function setReminder(
         counterId: string,
@@ -590,6 +603,7 @@ function AccountCounters({ children }: PropsWithChildren) {
                 deleteCounter,
                 joinCounter,
                 reorderCounters,
+                editHistory,
                 remindersSupported: ReminderScheduler.supported,
                 reminders,
                 setReminder,

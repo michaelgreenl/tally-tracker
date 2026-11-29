@@ -1,0 +1,80 @@
+import { useEffect, useMemo, useState } from 'react';
+
+import { SyncQueue } from '../infra/sync/sync-queue';
+import { CounterService } from '../services/counters/counter.service';
+import { getSessionScope } from '../services/session/session-scope';
+import { monthRange } from '../utils/counter-history';
+
+import type { ClientCounter, IncrementCounterRequest } from '@tally/core/client';
+import type { DayRule, HistoryChange } from '../utils/counter-history';
+
+type Answer = { changes: HistoryChange[]; countBefore: number | null };
+type Shown = Answer & { key: string; complete: boolean };
+// The last answer of the server for each counter and month. A month shows at once when the user opens it again.
+const answers = new Map<string, Answer>();
+const NO_CHANGES: HistoryChange[] = [];
+
+// The taps of a counter that wait in the sync queue. The server does not have them at this time.
+async function pendingChanges(counterId: string): Promise<HistoryChange[]> {
+    const userId = getSessionScope().userId;
+    return (await SyncQueue.get())
+        .filter((item) => item.type === 'INCREMENT' && item.entityId === counterId && item.queuedByUserId === userId)
+        .map((item) => {
+            const { amount, at } = item.payload as IncrementCounterRequest;
+            return { id: item.id, amount, at: at ? Date.parse(at) : Date.now(), pending: true };
+        });
+}
+
+// The changes of a counter for one month. They load again when the counter changes.
+export function useCounterHistory(counter: ClientCounter, rule: DayRule, year: number, month: number) {
+    const key = `${counter.id}:${year}-${month}`;
+    const [shown, setShown] = useState<Shown | null>(null);
+    const [version, setVersion] = useState(0);
+    // One object for each load. The answer of an earlier load does not count.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const load = useMemo(() => ({}), [counter, rule.zone, rule.minute, year, month, version]);
+    const [done, setDone] = useState<{ load: object; answered: boolean } | null>(null);
+
+    useEffect(() => {
+        let current = true;
+        const { from, to } = monthRange(counter, rule, year, month);
+        void (async () => {
+            const answer = await CounterService.changes(counter.id, from, to).then(
+                (response) => response.data,
+                () => undefined,
+            );
+            if (answer) {
+                answers.set(key, {
+                    changes: answer.changes.map((change) => ({ ...change, at: Date.parse(change.at) })),
+                    countBefore: answer.countBefore,
+                });
+            }
+            const pending = await pendingChanges(counter.id).catch(() => []);
+            if (!current) return;
+            const saved = answers.get(key);
+            setShown({
+                key,
+                changes: [...(saved?.changes ?? []), ...pending],
+                countBefore: saved?.countBefore ?? null,
+                complete: Boolean(saved),
+            });
+            setDone({ load, answered: Boolean(answer) });
+        })();
+        return () => {
+            current = false;
+        };
+        // `load` changes when the counter, the rule, or the month changes.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [load]);
+
+    const saved = answers.get(key);
+    const loaded = shown?.key === key ? shown : saved ? { ...saved, key, complete: true } : null;
+    return {
+        changes: loaded?.changes ?? NO_CHANGES,
+        countBefore: loaded?.countBefore ?? null,
+        // False when the server gave no answer for this month. Then the counts of its days are not known.
+        complete: loaded?.complete ?? false,
+        status: done?.load !== load ? ('loading' as const) : done.answered ? ('loaded' as const) : ('failed' as const),
+        reload: () => setVersion((value) => value + 1),
+    };
+}
