@@ -355,6 +355,99 @@ export const increment = async (
         .then(serializeCounter);
 };
 
+// The changes of a counter in a time range, the earliest first. `to` is not in the range.
+export const getChanges = async (
+    { counterId, userId, from, to }: { counterId: string; userId: string; from: Date; to: Date },
+    db: DbClient = prisma,
+) => {
+    const counter = await getByIdOrShare({ counterId, userId }, db);
+
+    if (!counter) return null;
+
+    const changes = await db.counterChange.findMany({
+        where: { counterId, at: { gte: from, lt: to } },
+        orderBy: [{ at: 'asc' }, { id: 'asc' }],
+        select: { id: true, amount: true, at: true },
+    });
+    // A counter with no reset has one running count: the count now, without the changes from `from` on.
+    const later = counter.resetInterval
+        ? null
+        : await db.counterChange.aggregate({ where: { counterId, at: { gte: from } }, _sum: { amount: true } });
+
+    return {
+        changes: changes.map((change) => ({
+            id: String(change.id),
+            amount: Number(change.amount),
+            at: change.at.toISOString(),
+        })),
+        countBefore: later ? addCounterAmount(counter.count, -Number(later._sum.amount ?? 0)) : null,
+    };
+};
+
+// Deletes, moves, and adds changes in the history of a counter, and corrects the count.
+// Members can edit each change of a shared counter, as they can change its count.
+export const editChanges = async (
+    {
+        counterId,
+        userId,
+        remove,
+        move,
+        add,
+    }: {
+        counterId: string;
+        userId: string;
+        remove: bigint[];
+        move: { ids: bigint[]; at: Date }[];
+        add: { amount: number; at: Date }[];
+    },
+    db: DbClient = prisma,
+) => {
+    await lockCounter(counterId, db);
+    const counter = await getByIdOrShare({ counterId, userId }, db);
+
+    if (!counter) return null;
+
+    const now = new Date();
+    // A device clock can be ahead. Never record a change in the future.
+    const past = (at: Date) => (at < now ? at : now);
+    // The count has only the changes of the current period. The counter read above has any due reset applied.
+    const counted = (amount: number, at: Date) =>
+        !counter.resetInterval || countsInPeriod(counter, at.getTime()) ? amount : 0;
+
+    const rows = await db.counterChange.findMany({
+        where: { counterId, id: { in: [...remove, ...move.flatMap((item) => item.ids)] } },
+    });
+    const amounts = new Map(rows.map((row) => [row.id, { amount: Number(row.amount), at: row.at }]));
+    let count = counter.count;
+
+    for (const id of remove) {
+        // Another member can delete a change first. Then it is not in the count.
+        const row = amounts.get(id);
+        if (row) count = addCounterAmount(count, -counted(row.amount, row.at));
+        amounts.delete(id);
+    }
+    await db.counterChange.deleteMany({ where: { counterId, id: { in: remove } } });
+
+    for (const { ids, at } of move) {
+        for (const id of ids) {
+            const row = amounts.get(id);
+            if (!row) continue;
+            count = addCounterAmount(count, counted(row.amount, past(at)) - counted(row.amount, row.at));
+            row.at = past(at);
+        }
+        await db.counterChange.updateMany({ where: { counterId, id: { in: ids } }, data: { at: past(at) } });
+    }
+
+    for (const { amount, at } of add) count = addCounterAmount(count, counted(amount, past(at)));
+    await db.counterChange.createMany({
+        data: add.map(({ amount, at }) => ({ counterId, userId, amount, at: past(at) })),
+    });
+
+    return db.counter
+        .update({ where: { id: counterId }, data: { count, periodStart: counter.periodStart } })
+        .then(serializeCounter);
+};
+
 export const join = (inviteCode: string, db: DbClient = prisma) =>
     db.counter
         .findFirst({

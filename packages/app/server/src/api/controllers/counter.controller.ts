@@ -17,11 +17,12 @@ import { appVersionOf } from '../../util/app-version.util.js';
 
 import type { Request, Response } from 'express';
 import type { ShareStatusType } from '@tally/core';
-import type { CounterResponse, ApiResponse, CounterMember } from '@tally/core';
+import type { CounterResponse, CounterChangesResponse, ApiResponse, CounterMember } from '@tally/core';
 import type {
     CreateCounterRequest,
     UpdateCounterRequest,
     IncrementCounterRequest,
+    EditCounterChangesRequest,
     JoinCounterRequest,
     UpdateShareRequest,
 } from '@tally/core';
@@ -283,6 +284,54 @@ export const increment = async (
         });
     }
 
+    return sendMutationResponse(res, result);
+};
+
+export const changes = async (req: Request, res: Response<CounterChangesResponse>) => {
+    const { from, to } = req.query as { from: string; to: string };
+    const history = await counterRepository.getChanges({
+        counterId: req.params.counterId as string,
+        userId: req.user!.id,
+        from: new Date(from),
+        to: new Date(to),
+    });
+    if (!history) return res.status(NOT_FOUND).json({ success: false, message: 'Counter not found' });
+    res.json({ success: true, data: history });
+};
+
+export const editChanges = async (
+    req: Request<{ counterId: string }, CounterResponse, EditCounterChangesRequest>,
+    res: Response<CounterResponse>,
+) => {
+    let participants: string[] = [];
+    const result = await runIdempotentMutation<CounterResponse>(req, async (tx) => {
+        const counterId = req.params.counterId as string;
+        const { remove = [], move = [], add = [] } = req.body;
+
+        const counter = await counterRepository.editChanges(
+            {
+                counterId,
+                userId: req.user!.id,
+                remove: remove.map(BigInt),
+                move: move.map(({ ids, at }) => ({ ids: ids.map(BigInt), at: new Date(at) })),
+                add: add.map(({ amount, at }) => ({ amount, at: new Date(at) })),
+            },
+            tx,
+        );
+
+        if (!counter) {
+            return { status: NOT_FOUND, body: { success: false, message: 'Counter not found' } };
+        }
+
+        participants = await counterRepository.getParticipants(counterId, tx);
+        return { status: OK, body: { success: true, data: { counter } } };
+    });
+
+    const counter = result.body?.data?.counter;
+    if (!result.replayed && counter) {
+        const io = req.app.get('io');
+        participants.forEach((participantId) => io.to(participantId).emit('counter-update', counter));
+    }
     return sendMutationResponse(res, result);
 };
 

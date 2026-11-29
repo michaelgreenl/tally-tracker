@@ -339,6 +339,131 @@ describe('PostgreSQL integration', () => {
         expect(changes.map((change) => [change.userId, change.amount.toNumber()])).toEqual([[null, 3]]);
     });
 
+    it('sends the changes of a time range and the count before it, to members only', async () => {
+        const account = await sharingAccount('BASIC');
+        const outsider = await sharingAccount('BASIC');
+        const created = await request(app)
+            .post('/counters')
+            .set('Authorization', account.authorization)
+            .send({ title: 'Books' })
+            .expect(201);
+        const counterId = created.body.data.counter.id;
+        for (const tap of [
+            { amount: 2, at: '2026-01-05T08:30:00.000Z' },
+            { amount: 3, at: '2026-01-20T08:30:00.000Z' },
+            { amount: 1, at: '2026-02-03T08:30:00.000Z' },
+        ]) {
+            await request(app)
+                .put(`/counters/increment/${counterId}`)
+                .set('Authorization', account.authorization)
+                .send(tap)
+                .expect(200);
+        }
+        const read = (authorization: string, from: string, to: string) =>
+            request(app).get(`/counters/${counterId}/changes`).set('Authorization', authorization).query({ from, to });
+
+        const january = await read(account.authorization, '2026-01-10T00:00:00.000Z', '2026-02-01T00:00:00.000Z');
+
+        expect(january.body.data).toEqual({
+            changes: [{ id: expect.any(String), amount: 3, at: '2026-01-20T08:30:00.000Z' }],
+            countBefore: 2,
+        });
+        await read(outsider.authorization, '2026-01-10T00:00:00.000Z', '2026-02-01T00:00:00.000Z').expect(404);
+        await read(account.authorization, '2026-01-10T00:00:00.000Z', '2026-09-01T00:00:00.000Z').expect(422);
+    });
+
+    it('edits the history of a counter that resets, and counts only the changes of the current period', async () => {
+        const account = await sharingAccount('BASIC');
+        const created = await request(app)
+            .post('/counters')
+            .set('Authorization', account.authorization)
+            .send({ title: 'Water', resetInterval: 'DAILY', resetZone: 'America/Chicago' })
+            .expect(201);
+        const counterId = created.body.data.counter.id;
+        // 36 hours ago is in a period that ended.
+        const before = new Date(Date.now() - 36 * 3_600_000).toISOString();
+        for (const tap of [{ amount: 2 }, { amount: 5, at: before }]) {
+            await request(app)
+                .put(`/counters/increment/${counterId}`)
+                .set('Authorization', account.authorization)
+                .send(tap)
+                .expect(200);
+        }
+        const [today, old] = await prisma.counterChange.findMany({ where: { counterId }, orderBy: { id: 'asc' } });
+        const edit = (body: object) =>
+            request(app)
+                .put(`/counters/${counterId}/changes`)
+                .set('Authorization', account.authorization)
+                .send(body)
+                .expect(200);
+
+        // A change that leaves the current period leaves the count. A deleted old change does not.
+        const moved = await edit({ remove: [String(old.id)], move: [{ ids: [String(today.id)], at: before }] });
+        expect(moved.body.data.counter.count).toBe(0);
+
+        // A new change counts only at a time in the current period. A time in the future becomes the time now.
+        const added = await edit({
+            add: [
+                { amount: 4, at: '2999-01-01T00:00:00.000Z' },
+                { amount: 7, at: before },
+            ],
+        });
+        expect(added.body.data.counter.count).toBe(4);
+
+        const changes = await prisma.counterChange.findMany({ where: { counterId }, orderBy: { amount: 'asc' } });
+        expect(changes.map((change) => [change.amount.toNumber(), change.at.toISOString() === before])).toEqual([
+            [2, true],
+            [4, false],
+            [7, true],
+        ]);
+    });
+
+    it('lets each member edit the history of a shared counter, but not an outsider', async () => {
+        const owner = await sharingAccount('PREMIUM');
+        const member = await sharingAccount('BASIC');
+        const outsider = await sharingAccount('BASIC');
+        const created = await request(app)
+            .post('/counters')
+            .set('Authorization', owner.authorization)
+            .send({ title: 'Shared history' })
+            .expect(201);
+        const counterId = created.body.data.counter.id;
+        const shared = await request(app)
+            .post(`/counters/${counterId}/share`)
+            .set('Authorization', owner.authorization)
+            .expect(200);
+        await request(app)
+            .post('/counters/join')
+            .set('Authorization', member.authorization)
+            .send({ inviteCode: shared.body.data.counter.inviteCode })
+            .expect(201);
+        for (const amount of [3, 4]) {
+            await request(app)
+                .put(`/counters/increment/${counterId}`)
+                .set('Authorization', owner.authorization)
+                .send({ amount })
+                .expect(200);
+        }
+        const [first] = await prisma.counterChange.findMany({ where: { counterId }, orderBy: { id: 'asc' } });
+        const remove = (authorization: string) =>
+            request(app)
+                .put(`/counters/${counterId}/changes`)
+                .set('Authorization', authorization)
+                .send({ remove: [String(first.id)] });
+
+        await remove(outsider.authorization).expect(404);
+        expect(await prisma.counterChange.count({ where: { counterId } })).toBe(2);
+
+        // A counter with no reset has each change in its count, also a change at a time long ago.
+        expect((await remove(member.authorization).expect(200)).body.data.counter.count).toBe(4);
+        const added = await request(app)
+            .put(`/counters/${counterId}/changes`)
+            .set('Authorization', member.authorization)
+            .send({ add: [{ amount: 10, at: '2026-01-05T08:30:00.000Z' }] })
+            .expect(200);
+        expect(added.body.data.counter.count).toBe(14);
+    });
+
     it('does not expose a credential or tier update through an ordinary session', async () => {
         const account = await sharingAccount('BASIC');
         const select = { email: true, password: true, emailVerifiedAt: true, tier: true } as const;

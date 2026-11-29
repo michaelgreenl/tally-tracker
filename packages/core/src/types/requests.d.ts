@@ -95,6 +95,16 @@ export interface IncrementCounterRequest {
     at?: string;
 }
 
+// The changes that one save of a history day makes. The server makes all of them, or none.
+export interface EditCounterChangesRequest {
+    // The ids of the changes to delete.
+    remove?: string[];
+    // Changes that get a new time.
+    move?: { ids: string[]; at: string }[];
+    // New changes at a time in the past.
+    add?: { amount: number; at: string }[];
+}
+
 export interface JoinCounterRequest {
     inviteCode: string;
 }

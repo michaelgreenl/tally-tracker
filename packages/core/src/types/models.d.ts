@@ -58,3 +58,11 @@ export type CounterMember = {
     needsUpdate: boolean;
     lastAction: { amount: number; at: string } | null;
 };
+
+// One count change in the history of a counter.
+export type ClientCounterChange = {
+    id: string;
+    amount: number;
+    // ISO time. The time of the tap on the device.
+    at: string;
+};

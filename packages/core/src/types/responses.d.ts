@@ -1,5 +1,5 @@
 import { ClientUser } from './models';
-import { ClientCounter } from './models';
+import { ClientCounter, ClientCounterChange } from './models';
 
 export type ApiResponse<T> =
     | {
@@ -26,4 +26,12 @@ export type SignInMethods = { google: boolean; apple: boolean };
 export type CounterResponse = ApiResponse<{
     counter?: ClientCounter;
     counters?: Array<ClientCounter>;
+}>;
+
+export type CounterChangesResponse = ApiResponse<{
+    // The changes in the time range of the request, the earliest first.
+    changes: ClientCounterChange[];
+    // The count before the first change in the range. Null for a counter that resets:
+    // its count starts at zero in each period.
+    countBefore: number | null;
 }>;
