@@ -18,6 +18,7 @@ export function CounterSheet({
     onDismiss,
     children,
     footer,
+    startHeight,
     testID = 'home-counter-form',
 }: CounterSheetProps) {
     const { width } = useWindowDimensions();
@@ -33,8 +34,8 @@ export function CounterSheet({
                 <VStack
                     spacing={0}
                     modifiers={[
-                        // One size: the sheet does not change height when a row shows or hides.
-                        presentationDetents(['large']),
+                        // The sheet does not change height when a row shows or hides.
+                        presentationDetents(startHeight ? [{ fraction: startHeight }, 'large'] : ['large']),
                         presentationDragIndicator('visible'),
                         interactiveDismissDisabled(loading),
                         presentationBackground(colors.surface),

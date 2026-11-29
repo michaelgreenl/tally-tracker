@@ -11,13 +11,14 @@ export function CounterSheet({
     onDismiss,
     children,
     footer,
+    startHeight,
     testID = 'home-counter-form',
 }: CounterSheetProps) {
     return (
         <BottomSheet
             index={visible ? 0 : -1}
-            // One size: the sheet does not change height when a row shows or hides.
-            snapPoints={['90%']}
+            // The sheet does not change height when a row shows or hides.
+            snapPoints={startHeight ? [`${startHeight * 100}%`, '90%'] : ['90%']}
             enablePanDownToClose={!loading}
             onDismiss={onDismiss}
             backgroundStyle={{ backgroundColor: colors.surface }}
