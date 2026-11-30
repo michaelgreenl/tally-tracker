@@ -74,16 +74,19 @@ export function HistoryCalendar({ counter, year, month, today, summaries, cellWi
                         if (!day) return <View key={`empty-${column}`} style={styles.cell} />;
                         const date = { year, month, day };
                         const id = dateId(date);
-                        const summary = summaries.get(day);
                         const future = isAfter(date, today);
+                        // A day after today has no result.
+                        const summary = future ? undefined : summaries.get(day);
                         const isToday = today.year === year && today.month === month && today.day === day;
                         const reached = Boolean(summary?.reached);
                         // The part of the goal that the day has, as a whole percent. Only a day that
                         // reached the goal is complete, so a day below the goal shows 99% at most.
+                        // With no goal, the day shows its count.
                         const text = summary
-                            ? counter.goal == null
-                                ? String(summary.total)
-                                : `${Math.min(99, Math.round((summary.count / counter.goal) * 100))}%`.replace('-', '−')
+                            ? (counter.goal == null
+                                  ? String(summary.count)
+                                  : `${Math.min(99, Math.round((summary.count / counter.goal) * 100))}%`
+                              ).replace('-', '−')
                             : '';
                         const spoken = reached
                             ? 'goal reached'
