@@ -11,7 +11,7 @@ export default defineConfig({
             JWT_SECRET: 'vitest-integration-only-jwt-secret',
         },
         include: ['tests/integration/**/*.test.ts'],
-        setupFiles: ['./tests/integration/setup.ts'],
+        setupFiles: ['./tests/loopback.ts', './tests/integration/setup.ts'],
         fileParallelism: false,
     },
 });
