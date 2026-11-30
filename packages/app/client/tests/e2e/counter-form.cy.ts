@@ -128,6 +128,9 @@ describe('Counter sheet', () => {
         cy.get('[data-testid="add-counter-button"]').click();
         cy.get('[data-testid="counter-title"]').type('Water');
         cy.get('[data-testid="counter-form-submit"]').click();
+        // The form puts the focus back on the add button when it closes. That must not occur while
+        // the test types in the dialog.
+        cy.get('[data-testid="home-counter-form"]').should('not.exist');
         cy.get('[data-testid$="-increment"]').click();
         cy.get('[data-testid="increment-editor-edit-value"]').click();
         cy.get('[data-testid="counter-increment-value"]').clear().type('0.5');
