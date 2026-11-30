@@ -284,6 +284,7 @@ function CounterHistory({ counter }: { counter: ClientCounter }) {
                         notice={notice}
                         onDismissNotice={() => setNotice('')}
                         onSave={save}
+                        onChangeDate={setDay}
                         onClose={() => setSheetOpen(false)}
                     />
                 )}

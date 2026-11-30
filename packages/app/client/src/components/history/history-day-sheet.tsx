@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { addCounterAmount } from '@tally/core/client';
+import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
     FadeIn,
@@ -6,7 +7,12 @@ import Animated, {
     LayoutAnimationConfig,
     LinearTransition,
     ReduceMotion,
+    useAnimatedStyle,
+    useSharedValue,
+    withTiming,
 } from 'react-native-reanimated';
+import { GestureDetector, Pressable as SwipePressable, usePanGesture } from 'react-native-gesture-handler';
+import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
@@ -15,6 +21,7 @@ import { colors } from '../../theme/colors';
 import { fonts } from '../../theme/fonts';
 import { hapticFeedback } from '../../infra/feedback/haptics';
 import {
+    addDays,
     amountText,
     dayActions,
     dayHours,
@@ -24,9 +31,11 @@ import {
     minuteOfDay,
 } from '../../utils/counter-history';
 import { Snackbar } from '../shared/snackbar';
+import { SwipeToRemove } from '../shared/swipe-to-remove';
 import { TimePicker } from '../shared/time-picker';
 import { ToolbarButton } from '../shared/toolbar-button';
 import { CounterSheet } from '../counters/counter-sheet';
+import { CounterStepper } from '../counters/counter-stepper';
 
 import type { ClientCounter, EditCounterChangesRequest } from '@tally/core/client';
 import type { DayRule, HistoryAction, HistoryChange, HistoryDate } from '../../utils/counter-history';
@@ -44,6 +53,8 @@ type HistoryDaySheetProps = {
     onDismissNotice: () => void;
     // Saves the edits. False when the save failed.
     onSave: (edits: EditCounterChangesRequest) => Promise<boolean>;
+    // A swipe to the left or to the right shows the next day or the day before.
+    onChangeDate: (date: HistoryDate) => void;
     onClose: () => void;
 };
 
@@ -55,8 +66,6 @@ const HOUR_LABEL_SPACE = 12;
 const SHEET_TOP_SPACE = Platform.OS === 'ios' ? 16 : 0;
 // The sheet opens at this part of the screen height. The user can pull it to the full height.
 const START_HEIGHT = 0.7;
-// Android has no time picker yet. Its actions keep their times.
-const hasTimePicker = Platform.OS !== 'android';
 
 // As the counter cards do when a reorder starts, the rows fade and slide together.
 const rowLayout = LinearTransition.duration(280).reduceMotion(ReduceMotion.System);
@@ -76,10 +85,11 @@ export function HistoryDaySheet({
     notice,
     onDismissNotice,
     onSave,
+    onChangeDate,
     onClose,
 }: HistoryDaySheetProps) {
     const insets = useSafeAreaInsets();
-    const { height } = useWindowDimensions();
+    const { width, height } = useWindowDimensions();
     const window = dayWindow(rule, date);
     const saved = dayActions(changes, window);
     // In edit mode, the changes stay in a draft. `saved` holds the actions from when the edit started.
@@ -87,8 +97,8 @@ export function HistoryDaySheet({
     const [saving, setSaving] = useState(false);
     // The actions of the last save of a day. They show until the server sends the changes again.
     const [savedDraft, setSavedDraft] = useState<{ date: HistoryDate; actions: HistoryAction[] } | null>(null);
-    // The action whose time the user changes.
-    const [timed, setTimed] = useState<HistoryAction | null>(null);
+    // The action whose amount or time the user changes.
+    const [edited, setEdited] = useState<HistoryAction | null>(null);
     const newKey = useRef(0);
     const scroll = useRef<ScrollView>(null);
     const positioned = useRef(false);
@@ -100,6 +110,8 @@ export function HistoryDaySheet({
         // In edit mode, the hours with no action go away, and the actions move together.
         .filter((row) => !edit || row.actions.length);
     const isToday = now >= window.start && now < window.end;
+    // After a save, the actions have no ids from the server until the changes load again.
+    const locked = saving || savedDraft?.date === date;
     // The sheet opens at the first action, or at the current hour of today.
     const firstHour = actions.length ? actions[0].at : isToday ? now : null;
 
@@ -136,7 +148,7 @@ export function HistoryDaySheet({
         // A sheet that slides down saves the draft.
         if (edit) void save(edit);
         setEdit(null);
-        setTimed(null);
+        setEdited(null);
         positioned.current = false;
         onClose();
     }
@@ -150,19 +162,72 @@ export function HistoryDaySheet({
         setEdit({ ...edit, draft: [...edit.draft, action] });
     }
 
-    async function setTime(action: HistoryAction, at: number) {
-        setTimed(null);
-        if (at === action.at) return;
-        if (edit) {
-            setEdit({
-                ...edit,
-                draft: edit.draft.map((item) => (item.key === action.key ? { ...item, at } : item)),
-            });
-            return;
-        }
-        // Without edit mode, a new time saves at once.
-        await save({ saved, draft: saved.map((item) => (item.key === action.key ? { ...item, at } : item)) });
+    // Without edit mode, a change saves at once.
+    function change(next: (list: HistoryAction[]) => HistoryAction[]) {
+        if (edit) setEdit({ ...edit, draft: next(edit.draft) });
+        else void save({ saved, draft: next(saved) });
     }
+
+    function setAction(action: HistoryAction, values: { amount: number; at: number }) {
+        setEdited(null);
+        if (values.amount === action.amount && values.at === action.at) return;
+        change((list) => list.map((item) => (item.key === action.key ? { ...item, ...values } : item)));
+    }
+
+    function removeAction(action: HistoryAction) {
+        hapticFeedback();
+        change((list) => list.filter((item) => item.key !== action.key));
+    }
+
+    // The timeline follows the finger. Then it moves out, and the timeline of the new day moves in.
+    const slide = useSharedValue(0);
+    const slideStyle = useAnimatedStyle(() => ({ transform: [{ translateX: slide.get() }] }));
+    // The side from which the next timeline moves in: 1 is the right side.
+    const arrival = useRef(0);
+    // No day is after today.
+    const hasNextDay = dayWindow(rule, addDays(date, 1)).start <= now;
+    const canChangeDay = !edit && !saving && !edited;
+
+    function changeDay(days: number) {
+        if (!canChangeDay || (days > 0 && !hasNextDay)) return;
+        arrival.current = days;
+        positioned.current = false;
+        onChangeDate(addDays(date, days));
+    }
+
+    useEffect(() => {
+        if (!arrival.current) return;
+        // A day with actions goes to its first action when its rows get their places.
+        if (firstHour === null) scroll.current?.scrollTo({ y: 0, animated: false });
+        slide.set(arrival.current * width);
+        slide.set(withTiming(0, { duration: 220, reduceMotion: ReduceMotion.System }));
+        arrival.current = 0;
+        // Only a new date moves the timeline in.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [date]);
+
+    const daySwipe = usePanGesture({
+        enabled: canChangeDay,
+        // A swipe to the left on an action shows its remove button first.
+        activeOffsetX: [-20, 20],
+        failOffsetY: [-12, 12],
+        enableTrackpadTwoFingerGesture: true,
+        onUpdate: ({ translationX }) => {
+            'worklet';
+            // The timeline moves only a little when no day is after this day.
+            slide.set(translationX < 0 && !hasNextDay ? translationX / 5 : translationX);
+        },
+        onDeactivate: ({ canceled, translationX, velocityX }) => {
+            'worklet';
+            const days = translationX < 0 ? 1 : -1;
+            const far = Math.abs(translationX) > width / 4 || velocityX * -days > 600;
+            if (canceled || !far || (days > 0 && !hasNextDay)) {
+                slide.set(withTiming(0, { duration: 200 }));
+                return;
+            }
+            slide.set(withTiming(-days * width, { duration: 160 }, () => scheduleOnRN(changeDay, days)));
+        },
+    });
 
     return (
         <CounterSheet
@@ -175,220 +240,229 @@ export function HistoryDaySheet({
             testID='history-day-sheet'
         >
             {/* In a browser, the sheet takes the height of its content. This height is its start height on iOS. */}
-            <View style={[styles.sheet, Platform.OS === 'web' && { height: height * START_HEIGHT }]}>
-                <View style={styles.header}>
-                    {/* The sheet has no button that closes it. The user pulls it down, or taps outside it. */}
-                    <View style={styles.headerSide}>
-                        {edit && (
-                            <ToolbarButton
-                                label='Cancel changes'
-                                icon='close'
-                                disabled={saving}
-                                onPress={endEdit}
-                                testID='history-edit-cancel'
-                            />
-                        )}
+            <GestureDetector gesture={daySwipe} touchAction='pan-y'>
+                <View style={[styles.sheet, Platform.OS === 'web' && { height: height * START_HEIGHT }]}>
+                    <View style={styles.header}>
+                        {/* The sheet has no button that closes it. The user pulls it down, or taps outside it. */}
+                        <View style={styles.headerSide}>
+                            {edit && (
+                                <ToolbarButton
+                                    label='Cancel changes'
+                                    icon='close'
+                                    disabled={saving}
+                                    onPress={endEdit}
+                                    testID='history-edit-cancel'
+                                />
+                            )}
+                        </View>
+                        <Text
+                            accessibilityRole='header'
+                            aria-level={2}
+                            // A screen reader cannot swipe the timeline. It gets the two days as actions.
+                            accessibilityActions={[
+                                { name: 'previous', label: 'Previous day' },
+                                ...(hasNextDay ? [{ name: 'next', label: 'Next day' }] : []),
+                            ]}
+                            onAccessibilityAction={({ nativeEvent }) =>
+                                changeDay(nativeEvent.actionName === 'next' ? 1 : -1)
+                            }
+                            numberOfLines={1}
+                            style={styles.heading}
+                        >
+                            {new Date(date.year, date.month - 1, date.day, 12).toLocaleDateString(undefined, {
+                                weekday: 'short',
+                                month: 'short',
+                                day: 'numeric',
+                            })}
+                        </Text>
+                        <View style={[styles.headerSide, styles.headerEnd]}>
+                            {edit ? (
+                                <ToolbarButton
+                                    label={saving ? 'Saving changes' : 'Save changes'}
+                                    icon='check'
+                                    disabled={saving}
+                                    onPress={() => void finishEdit()}
+                                    testID='history-edit-done'
+                                />
+                            ) : (
+                                <ToolbarButton
+                                    label='Edit actions'
+                                    icon='edit'
+                                    disabled={locked}
+                                    onPress={() => {
+                                        setEdit({ saved, draft: saved });
+                                        scroll.current?.scrollTo({ y: 0, animated: false });
+                                    }}
+                                    testID='history-edit'
+                                />
+                            )}
+                        </View>
                     </View>
-                    <Text accessibilityRole='header' aria-level={2} numberOfLines={1} style={styles.heading}>
-                        {new Date(date.year, date.month - 1, date.day, 12).toLocaleDateString(undefined, {
-                            weekday: 'short',
-                            month: 'short',
-                            day: 'numeric',
-                        })}
-                    </Text>
-                    <View style={[styles.headerSide, styles.headerEnd]}>
-                        {edit ? (
-                            <ToolbarButton
-                                label={saving ? 'Saving changes' : 'Save changes'}
-                                icon='check'
-                                disabled={saving}
-                                onPress={() => void finishEdit()}
-                                testID='history-edit-done'
-                            />
-                        ) : (
-                            <ToolbarButton
-                                label='Edit actions'
-                                icon='edit'
-                                disabled={saving}
-                                onPress={() => {
-                                    setEdit({ saved, draft: saved });
-                                    scroll.current?.scrollTo({ y: 0, animated: false });
-                                }}
-                                testID='history-edit'
-                            />
-                        )}
-                    </View>
-                </View>
 
-                <ScrollView
-                    ref={scroll}
-                    contentContainerStyle={[styles.timeline, { paddingBottom: 96 + insets.bottom }]}
-                    testID='history-day-scroll'
-                >
-                    {/* The rows of a sheet that opens do not fade in. */}
-                    <LayoutAnimationConfig skipEntering>
-                        {hours.map(({ hour, actions: inHour }) => (
-                            <Animated.View
-                                key={hour}
-                                entering={rowEntering}
-                                exiting={rowExiting}
-                                layout={rowLayout}
-                                onLayout={(event) => {
-                                    if (positioned.current || firstHour === null || firstHour < hour) return;
-                                    if (firstHour >= hour + HOUR) return;
-                                    positioned.current = true;
-                                    // The label of the hour is above the line of its row.
-                                    scroll.current?.scrollTo({
-                                        y: Math.max(0, event.nativeEvent.layout.y - HOUR_LABEL_SPACE),
-                                        animated: false,
-                                    });
-                                }}
-                                style={styles.hour}
-                            >
-                                <Text style={styles.hourLabel}>{hourText(hour)}</Text>
-                                <View style={styles.hourActions}>
-                                    {inHour.map((action) => {
-                                        const index = actions.indexOf(action);
-                                        const label = `${amountText(action.amount)} at ${timeText(action.at)}`;
-                                        return (
-                                            <Animated.View
-                                                key={action.key}
-                                                entering={rowEntering}
-                                                exiting={rowExiting}
-                                                layout={rowLayout}
-                                                style={styles.actionRow}
-                                                testID={`history-action-${index}`}
-                                            >
-                                                <Animated.View layout={rowLayout} style={styles.action}>
-                                                    <Pressable
-                                                        accessibilityRole='button'
-                                                        accessibilityLabel={`Change the time of ${label}`}
-                                                        // A tap that waits to sync has no place on the server to change.
-                                                        disabled={saving || action.pending || !hasTimePicker}
-                                                        onPress={() => {
-                                                            hapticFeedback();
-                                                            setTimed(action);
-                                                        }}
-                                                        style={({ pressed }) => [
-                                                            styles.actionBody,
-                                                            pressed && styles.pressed,
-                                                        ]}
-                                                        testID={`history-action-${index}-time`}
-                                                    >
-                                                        <Text style={styles.amount}>{amountText(action.amount)}</Text>
-                                                        <Text style={styles.time}>{timeText(action.at)}</Text>
-                                                    </Pressable>
-                                                </Animated.View>
-                                                {/* In edit mode, the remove button is at the right of the action. A tap that waits to sync keeps the place empty. */}
-                                                {edit && (
+                    <Animated.View style={[styles.slide, slideStyle]}>
+                        <ScrollView
+                            ref={scroll}
+                            contentContainerStyle={[styles.timeline, { paddingBottom: 96 + insets.bottom }]}
+                            testID='history-day-scroll'
+                        >
+                            {/* The rows of a sheet that opens do not fade in. */}
+                            <LayoutAnimationConfig skipEntering>
+                                {hours.map(({ hour, actions: inHour }) => (
+                                    <Animated.View
+                                        key={hour}
+                                        entering={rowEntering}
+                                        exiting={rowExiting}
+                                        layout={rowLayout}
+                                        onLayout={(event) => {
+                                            if (positioned.current || firstHour === null || firstHour < hour) return;
+                                            if (firstHour >= hour + HOUR) return;
+                                            positioned.current = true;
+                                            // The label of the hour is above the line of its row.
+                                            scroll.current?.scrollTo({
+                                                y: Math.max(0, event.nativeEvent.layout.y - HOUR_LABEL_SPACE),
+                                                animated: false,
+                                            });
+                                        }}
+                                        style={styles.hour}
+                                    >
+                                        <Text style={styles.hourLabel}>{hourText(hour)}</Text>
+                                        <View style={styles.hourActions}>
+                                            {inHour.map((action) => {
+                                                const index = actions.indexOf(action);
+                                                const label = `${amountText(action.amount)} at ${timeText(action.at)}`;
+                                                return (
                                                     <Animated.View
+                                                        key={action.key}
                                                         entering={rowEntering}
                                                         exiting={rowExiting}
-                                                        style={styles.removeSlot}
+                                                        layout={rowLayout}
+                                                        testID={`history-action-${index}`}
                                                     >
-                                                        {!action.pending && (
-                                                            <Pressable
-                                                                accessibilityRole='button'
-                                                                accessibilityLabel={`Remove ${label}`}
-                                                                disabled={saving}
-                                                                hitSlop={8}
-                                                                onPress={() => {
-                                                                    hapticFeedback();
-                                                                    setEdit({
-                                                                        ...edit,
-                                                                        draft: edit.draft.filter(
-                                                                            (item) => item.key !== action.key,
-                                                                        ),
-                                                                    });
-                                                                }}
-                                                                style={({ pressed }) => [
-                                                                    styles.remove,
-                                                                    pressed && styles.pressed,
-                                                                ]}
-                                                                testID={`history-action-${index}-remove`}
-                                                            >
-                                                                <Svg
-                                                                    aria-hidden
-                                                                    width={16}
-                                                                    height={16}
-                                                                    viewBox='0 0 24 24'
+                                                        <SwipeToRemove
+                                                            label={`Remove ${label}`}
+                                                            // A tap that waits to sync has no place on the server to change.
+                                                            disabled={locked || action.pending}
+                                                            onRemove={() => removeAction(action)}
+                                                            button={
+                                                                <View style={styles.removeIcon}>
+                                                                    <Svg
+                                                                        aria-hidden
+                                                                        width={16}
+                                                                        height={16}
+                                                                        viewBox='0 0 24 24'
+                                                                    >
+                                                                        <Path
+                                                                            d='M5 12h14'
+                                                                            stroke={colors.onPrimary}
+                                                                            strokeWidth={3}
+                                                                            strokeLinecap='round'
+                                                                        />
+                                                                    </Svg>
+                                                                </View>
+                                                            }
+                                                            buttonStyle={styles.remove}
+                                                            testID={`history-action-${index}-remove`}
+                                                        >
+                                                            <View style={styles.action}>
+                                                                {/* A swipe on this button does not press it. */}
+                                                                <SwipePressable
+                                                                    accessibilityRole='button'
+                                                                    accessibilityLabel={`Change ${label}`}
+                                                                    accessibilityActions={[
+                                                                        { name: 'remove', label: 'Remove' },
+                                                                    ]}
+                                                                    onAccessibilityAction={() => removeAction(action)}
+                                                                    disabled={locked || action.pending}
+                                                                    onPress={() => {
+                                                                        hapticFeedback();
+                                                                        setEdited(action);
+                                                                    }}
+                                                                    style={({ pressed }) => [
+                                                                        styles.actionBody,
+                                                                        pressed && styles.pressed,
+                                                                    ]}
+                                                                    testID={`history-action-${index}-time`}
                                                                 >
-                                                                    <Path
-                                                                        d='M5 12h14'
-                                                                        stroke={colors.onPrimary}
-                                                                        strokeWidth={3}
-                                                                        strokeLinecap='round'
-                                                                    />
-                                                                </Svg>
-                                                            </Pressable>
-                                                        )}
+                                                                    <Text style={styles.amount}>
+                                                                        {amountText(action.amount)}
+                                                                    </Text>
+                                                                    <Text style={styles.time}>
+                                                                        {timeText(action.at)}
+                                                                    </Text>
+                                                                </SwipePressable>
+                                                            </View>
+                                                        </SwipeToRemove>
                                                     </Animated.View>
-                                                )}
-                                            </Animated.View>
-                                        );
-                                    })}
-                                </View>
-                            </Animated.View>
-                        ))}
-                    </LayoutAnimationConfig>
-                </ScrollView>
-
-                {edit && (
-                    <Animated.View
-                        entering={rowEntering}
-                        exiting={rowExiting}
-                        pointerEvents='box-none'
-                        style={[styles.addSlot, { bottom: Math.max(16, insets.bottom) + 8 }]}
-                    >
-                        <Pressable
-                            accessibilityRole='button'
-                            accessibilityLabel='Add an action'
-                            disabled={saving}
-                            onPress={() => {
-                                hapticFeedback();
-                                addAction(Date.now());
-                            }}
-                            style={({ pressed }) => [styles.add, pressed && styles.addPressed]}
-                            testID='history-add'
-                        >
-                            <Svg aria-hidden width={24} height={24} viewBox='0 0 24 24' fill='none'>
-                                <Path
-                                    d='M12 5v14M5 12h14'
-                                    stroke={colors.onPrimary}
-                                    strokeWidth={2}
-                                    strokeLinecap='round'
-                                />
-                            </Svg>
-                        </Pressable>
+                                                );
+                                            })}
+                                        </View>
+                                    </Animated.View>
+                                ))}
+                            </LayoutAnimationConfig>
+                        </ScrollView>
                     </Animated.View>
-                )}
 
-                {timed && (
-                    <TimeEditor
-                        action={timed}
-                        window={window}
-                        bottomSpace={Platform.OS === 'ios' ? insets.bottom : 0}
-                        onCancel={() => setTimed(null)}
-                        onSave={(at) => void setTime(timed, at)}
-                    />
-                )}
-                <Snackbar message={notice} onDismiss={onDismissNotice} />
-            </View>
+                    {edit && (
+                        <Animated.View
+                            entering={rowEntering}
+                            exiting={rowExiting}
+                            pointerEvents='box-none'
+                            style={[styles.addSlot, { bottom: Math.max(16, insets.bottom) + 8 }]}
+                        >
+                            <Pressable
+                                accessibilityRole='button'
+                                accessibilityLabel='Add an action'
+                                disabled={saving}
+                                onPress={() => {
+                                    hapticFeedback();
+                                    addAction(Date.now());
+                                }}
+                                style={({ pressed }) => [styles.add, pressed && styles.addPressed]}
+                                testID='history-add'
+                            >
+                                <Svg aria-hidden width={24} height={24} viewBox='0 0 24 24' fill='none'>
+                                    <Path
+                                        d='M12 5v14M5 12h14'
+                                        stroke={colors.onPrimary}
+                                        strokeWidth={2}
+                                        strokeLinecap='round'
+                                    />
+                                </Svg>
+                            </Pressable>
+                        </Animated.View>
+                    )}
+
+                    {edited && (
+                        <ActionEditor
+                            action={edited}
+                            increment={counter.increment ?? 1}
+                            window={window}
+                            bottomSpace={Platform.OS === 'ios' ? insets.bottom : 0}
+                            onCancel={() => setEdited(null)}
+                            onSave={(values) => setAction(edited, values)}
+                        />
+                    )}
+                    <Snackbar message={notice} onDismiss={onDismissNotice} />
+                </View>
+            </GestureDetector>
         </CounterSheet>
     );
 }
 
-type TimeEditorProps = {
+type ActionEditorProps = {
     action: HistoryAction;
+    // One tap on a stepper button changes the amount by this number.
+    increment: number;
     window: { start: number; end: number };
     // The space below the sheet content that the dim layer must cover too.
     bottomSpace: number;
     onCancel: () => void;
-    onSave: (at: number) => void;
+    onSave: (values: { amount: number; at: number }) => void;
 };
 
-// The time of one action. It covers the sheet, because a second window cannot open above a sheet on iOS.
-function TimeEditor({ action, window, bottomSpace, onCancel, onSave }: TimeEditorProps) {
+// The amount and the time of one action. It covers the sheet, because a second window cannot open above a sheet on iOS.
+function ActionEditor({ action, increment, window, bottomSpace, onCancel, onSave }: ActionEditorProps) {
+    const [amount, setAmount] = useState(action.amount);
     const [minute, setMinute] = useState(() => minuteOfDay(action.at));
     const [now] = useState(() => Date.now());
     const at = instantInDay(window, minute);
@@ -413,20 +487,17 @@ function TimeEditor({ action, window, bottomSpace, onCancel, onSave }: TimeEdito
             <View style={styles.editorCard}>
                 <View style={styles.editorHeader}>
                     <ToolbarButton
-                        label='Cancel the time change'
+                        label='Cancel the change'
                         icon='close'
                         onPress={onCancel}
                         testID='history-time-cancel'
                     />
-                    <Text accessibilityRole='header' aria-level={3} style={styles.editorTitle}>
-                        {amountText(action.amount)}
-                    </Text>
                     <ToolbarButton
-                        label='Save the time'
+                        label='Save the change'
                         icon='check'
                         // No action is in the future.
                         disabled={at > now}
-                        onPress={() => onSave(at)}
+                        onPress={() => onSave({ amount, at })}
                         testID='history-time-save'
                     />
                 </View>
@@ -440,6 +511,22 @@ function TimeEditor({ action, window, bottomSpace, onCancel, onSave }: TimeEdito
                         testID='history-time'
                     />
                 </View>
+                <CounterStepper
+                    value={amount}
+                    increment={increment}
+                    label='the amount'
+                    testID='history-amount'
+                    onIncrement={(step) => {
+                        const next = addCounterAmount(amount, step);
+                        // An action of zero does not show, so the amount goes across zero.
+                        setAmount(next === 0 ? addCounterAmount(next, step) : next);
+                    }}
+                    onEditValue={() => {}}
+                >
+                    <Text accessibilityLiveRegion='polite' style={styles.editorAmount} testID='history-amount-value'>
+                        {amountText(amount)}
+                    </Text>
+                </CounterStepper>
             </View>
         </Animated.View>
     );
@@ -490,7 +577,6 @@ const styles = StyleSheet.create({
         borderTopWidth: StyleSheet.hairlineWidth,
         borderTopColor: colors.border,
     },
-    actionRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     action: {
         flex: 1,
         minHeight: 44,
@@ -512,8 +598,10 @@ const styles = StyleSheet.create({
     },
     amount: { color: colors.text, fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
     time: { color: colors.muted, fontSize: 14, fontVariant: ['tabular-nums'] },
-    removeSlot: { width: 28, height: 28 },
-    remove: {
+    slide: { flex: 1 },
+    // The button is as high as the action. The red circle is in its center.
+    remove: { width: 48, alignItems: 'flex-end', justifyContent: 'center' },
+    removeIcon: {
         width: 28,
         height: 28,
         borderRadius: 14,
@@ -550,9 +638,9 @@ const styles = StyleSheet.create({
         borderColor: colors.divider,
         borderRadius: 16,
     },
-    editorHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-    editorTitle: {
-        flex: 1,
+    editorHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    editorAmount: {
+        minWidth: 96,
         color: colors.text,
         fontFamily: fonts.display,
         fontSize: 24,

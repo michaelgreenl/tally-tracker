@@ -34,7 +34,12 @@ export function dateOf(rule: DayRule, at: number): HistoryDate {
     const clock = wallClock(rule.zone, at);
     // A time before the start of the day belongs to the day of the date before.
     const early = (clock.hour % 24) * 60 + clock.minute < rule.minute;
-    const date = new Date(Date.UTC(clock.year, clock.month - 1, clock.day - (early ? 1 : 0)));
+    return addDays({ year: clock.year, month: clock.month, day: clock.day }, early ? -1 : 0);
+}
+
+// The date that is a number of days after a date. A negative number gives an earlier date.
+export function addDays({ year, month, day }: HistoryDate, days: number): HistoryDate {
+    const date = new Date(Date.UTC(year, month - 1, day + days));
     return { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1, day: date.getUTCDate() };
 }
 
@@ -139,17 +144,19 @@ export function instantInDay({ start, end }: Window, minute: number) {
 
 // The request that changes the saved actions of a day into the draft.
 export function historyEdits(saved: readonly HistoryAction[], draft: readonly HistoryAction[]) {
-    const savedKeys = new Set(saved.map((action) => action.key));
-    const kept = new Map(draft.map((action) => [action.key, action]));
+    const before = new Map(saved.map((action) => [action.key, action]));
+    const after = new Map(draft.map((action) => [action.key, action]));
     const time = (at: number) => new Date(at).toISOString();
+    // The server cannot change an amount. An action with a new amount goes away, and a new action replaces it.
+    const gone = (action: HistoryAction) => after.get(action.key)?.amount !== action.amount;
     const edits: Required<EditCounterChangesRequest> = {
-        remove: saved.filter((action) => !kept.has(action.key)).flatMap((action) => action.ids),
+        remove: saved.filter(gone).flatMap((action) => action.ids),
         move: saved.flatMap((action) => {
-            const next = kept.get(action.key);
-            return next && next.at !== action.at ? [{ ids: action.ids, at: time(next.at) }] : [];
+            const next = after.get(action.key);
+            return next && !gone(action) && next.at !== action.at ? [{ ids: action.ids, at: time(next.at) }] : [];
         }),
         add: draft
-            .filter((action) => !savedKeys.has(action.key))
+            .filter((action) => before.get(action.key)?.amount !== action.amount)
             .map((action) => ({ amount: action.amount, at: time(action.at) })),
     };
     return edits.remove.length || edits.move.length || edits.add.length ? edits : null;

@@ -75,15 +75,18 @@ describe('Counter history', () => {
         cy.location('pathname').should('eq', '/home');
     });
 
+    // The remove button is behind its action. The focus moves the action away from it, as a swipe does.
+    const removeFirstAction = () => cy.get('[data-testid="history-action-0-remove"]').focus().click();
+
     it('discards a canceled edit, and saves the edits of a day in one request when the sheet closes', () => {
         cy.get('[data-testid="history-day-2026-11-18"]').click();
         cy.get('[data-testid="history-edit"]').click();
-        cy.get('[data-testid="history-action-0-remove"]').click();
+        removeFirstAction();
         cy.get('[data-testid="history-edit-cancel"]').click();
         cy.get('[data-testid="history-action-0"]').should('exist');
 
         cy.get('[data-testid="history-edit"]').click();
-        cy.get('[data-testid="history-action-0-remove"]').click();
+        removeFirstAction();
         cy.get('[data-testid="history-add"]').click();
         cy.get('[data-testid="counter-form-backdrop"]').click(5, 5, { force: true });
 
@@ -104,5 +107,17 @@ describe('Counter history', () => {
         cy.wait('@edit')
             .its('request.body.move')
             .should('deep.equal', [{ ids: ['2'], at: time(18, 8, 15) }]);
+    });
+
+    it('changes the amount of an action, and saves it at once without an edit', () => {
+        cy.get('[data-testid="history-day-2026-11-18"]').click();
+        cy.get('[data-testid="history-action-0-time"]').click();
+        cy.get('[data-testid="history-amount-increase"]').click();
+        cy.get('[data-testid="history-time-save"]').click();
+
+        // The server cannot change an amount, so a new change replaces the old change.
+        cy.wait('@edit')
+            .its('request.body')
+            .should('deep.equal', { remove: ['2'], move: [], add: [{ amount: 2, at: time(18, 9) }] });
     });
 });

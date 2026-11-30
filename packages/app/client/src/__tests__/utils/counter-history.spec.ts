@@ -125,6 +125,14 @@ describe('history actions', () => {
             add: [{ amount: 2, at: '2026-11-18T15:00:00.000Z' }],
         });
         expect(historyEdits(saved, saved)).toBeNull();
+        // An action with a new amount goes away, and a new action replaces it at the time of the draft.
+        expect(
+            historyEdits(saved, [kept, { ...moved, amount: 5, at: at('2026-11-18T13:30:00Z') }, removed, waiting]),
+        ).toEqual({
+            remove: ['b', 'c'],
+            move: [],
+            add: [{ amount: 5, at: '2026-11-18T13:30:00.000Z' }],
+        });
     });
 });
 
@@ -184,7 +192,6 @@ describe('history day summaries', () => {
             [20, { count: 22, reached: true }],
         ]);
     });
-});
 
     it('gives each day of a counter with no goal its count, with or without actions', () => {
         const weekly: ClientCounter = { ...counter, resetInterval: 'WEEKLY', resetZone: 'UTC' };
@@ -197,3 +204,4 @@ describe('history day summaries', () => {
         // With no reset, the count continues from the count before the changes.
         expect(days(monthSummaries(counter, utc, changes, 10, 2026, 11))).toEqual([14, 14, 16, 16]);
     });
+});

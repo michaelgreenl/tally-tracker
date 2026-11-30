@@ -1,12 +1,12 @@
-import { type ReactElement, type ReactNode, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, View, type ViewProps } from 'react-native';
-import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
-import Swipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
+import { StyleSheet, View, type ViewProps } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { SwipeToRemove } from '../shared/swipe-to-remove';
 import { Text } from '../shared/text';
-import { hapticFeedback } from '../../infra/feedback/haptics';
 import { colors } from '../../theme/colors';
 import { FONT_SCALE, fonts } from '../../theme/fonts';
+
+import type { ReactElement, ReactNode } from 'react';
 
 export type CounterMembersListProps = { children: ReactNode; height: number };
 export type CounterMembersListRowProps = {
@@ -31,72 +31,30 @@ export function CounterMembersListRow(props: CounterMembersListRowProps) {
 }
 
 function RemovableParticipant({ children, username, disabled, onRemove, testID }: CounterMembersListRowProps) {
-    const swipeable = useRef<SwipeableMethods>(null);
-    const rowWidth = useRef(0);
-    const [open, setOpen] = useState(false);
-    const confirmRemoval = () => {
-        if (disabled) return;
-        swipeable.current?.close();
-        onRemove?.();
-    };
-    const fullSwipe = usePanGesture({
-        enabled: !disabled,
-        runOnJS: true,
-        activeOffsetX: -10,
-        failOffsetY: [-10, 10],
-        onDeactivate: ({ canceled, translationX }) => {
-            if (!canceled && rowWidth.current > 0 && translationX < -rowWidth.current * 0.7) confirmRemoval();
-        },
-    });
     return (
-        <GestureDetector gesture={fullSwipe} touchAction='pan-y'>
+        <SwipeToRemove
+            label={`Remove ${username}`}
+            disabled={disabled}
+            // The participant stays until the user confirms.
+            onRemove={(close) => {
+                close();
+                onRemove?.();
+            }}
+            button={<Text style={styles.removeText}>Remove</Text>}
+            buttonStyle={styles.removeButton}
+            surfaceStyle={styles.rowSurface}
+            testID={testID}
+        >
             <View
-                collapsable={false}
-                onLayout={({ nativeEvent }) => {
-                    rowWidth.current = nativeEvent.layout.width;
+                accessible
+                accessibilityActions={disabled ? [] : [{ name: 'remove', label: 'Remove participant' }]}
+                onAccessibilityAction={({ nativeEvent }) => {
+                    if (nativeEvent.actionName === 'remove' && !disabled) onRemove?.();
                 }}
             >
-                <Swipeable
-                    ref={swipeable}
-                    enabled={!disabled}
-                    simultaneousWith={fullSwipe}
-                    overshootLeft={false}
-                    overshootRight
-                    enableTrackpadTwoFingerGesture
-                    onSwipeableWillOpen={() => {
-                        setOpen(true);
-                        hapticFeedback();
-                    }}
-                    onSwipeableClose={() => setOpen(false)}
-                    childrenContainerStyle={styles.rowSurface}
-                    renderRightActions={() => (
-                        <Pressable
-                            accessibilityRole='button'
-                            accessibilityLabel={`Remove ${username}`}
-                            accessibilityElementsHidden={Platform.OS !== 'web' && !open}
-                            importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
-                            disabled={disabled}
-                            onFocus={() => swipeable.current?.openRight()}
-                            onPress={confirmRemoval}
-                            style={({ pressed }) => [styles.removeButton, pressed && styles.pressed]}
-                            testID={testID}
-                        >
-                            <Text style={styles.removeText}>Remove</Text>
-                        </Pressable>
-                    )}
-                >
-                    <View
-                        accessible
-                        accessibilityActions={disabled ? [] : [{ name: 'remove', label: 'Remove participant' }]}
-                        onAccessibilityAction={({ nativeEvent }) => {
-                            if (nativeEvent.actionName === 'remove') confirmRemoval();
-                        }}
-                    >
-                        {children}
-                    </View>
-                </Swipeable>
+                {children}
             </View>
-        </GestureDetector>
+        </SwipeToRemove>
     );
 }
 
@@ -114,5 +72,4 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     removeText: { color: colors.onPrimary, fontFamily: fonts.display, fontSize: 16, fontWeight: '600' },
-    pressed: { opacity: 0.7 },
 });
