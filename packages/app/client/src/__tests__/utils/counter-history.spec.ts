@@ -58,12 +58,12 @@ describe('history days', () => {
         expect(monthCells(2026, 11, 4)).toHaveLength(35);
     });
 
-    it('asks for the changes from the start of the period when a goal counts a week', () => {
+    it('asks for the changes from the start of the period of a counter that resets', () => {
         const weekly: ClientCounter = { ...counter, goal: 3, resetInterval: 'WEEKLY', resetZone: 'UTC' };
 
         // 1 November 2026 is a Sunday. Its week started on Monday 26 October.
         expect(iso(monthRange(weekly, utc, 2026, 11).from)).toBe('2026-10-26T00:00:00.000Z');
-        expect(iso(monthRange({ ...weekly, goal: null }, utc, 2026, 11).from)).toBe('2026-11-01T00:00:00.000Z');
+        expect(iso(monthRange(counter, utc, 2026, 11).from)).toBe('2026-11-01T00:00:00.000Z');
     });
 });
 
@@ -141,8 +141,8 @@ describe('history day summaries', () => {
         );
 
         expect([...summaries]).toEqual([
-            [17, { total: 1, count: 1, reached: false }],
-            [18, { total: 2, count: 2, reached: true }],
+            [17, { count: 1, reached: false }],
+            [18, { count: 2, reached: true }],
         ]);
     });
 
@@ -164,8 +164,8 @@ describe('history day summaries', () => {
 
         // Sunday 1 November ends the week of 26 October. Monday starts a new week.
         expect([...summaries]).toEqual([
-            [1, { total: 1, count: 3, reached: true }],
-            [2, { total: 1, count: 1, reached: false }],
+            [1, { count: 3, reached: true }],
+            [2, { count: 1, reached: false }],
         ]);
     });
 
@@ -180,8 +180,20 @@ describe('history day summaries', () => {
         );
 
         expect([...summaries]).toEqual([
-            [5, { total: 2, count: 19, reached: false }],
-            [20, { total: 3, count: 22, reached: true }],
+            [5, { count: 19, reached: false }],
+            [20, { count: 22, reached: true }],
         ]);
     });
 });
+
+    it('gives each day of a counter with no goal its count, with or without actions', () => {
+        const weekly: ClientCounter = { ...counter, resetInterval: 'WEEKLY', resetZone: 'UTC' };
+        const changes = [change('2026-10-30T08:00:00Z', 4), change('2026-11-03T08:00:00Z', 2)];
+        const days = (summaries: ReturnType<typeof monthSummaries>) =>
+            [1, 2, 3, 4].map((day) => summaries.get(day)?.count);
+
+        // The week of 26 October ends on Sunday 1 November. Monday starts a new week at zero.
+        expect(days(monthSummaries(weekly, utc, changes, null, 2026, 11))).toEqual([4, 0, 2, 2]);
+        // With no reset, the count continues from the count before the changes.
+        expect(days(monthSummaries(counter, utc, changes, 10, 2026, 11))).toEqual([14, 14, 16, 16]);
+    });
