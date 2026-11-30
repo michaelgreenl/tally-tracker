@@ -22,11 +22,12 @@ type HistoryCalendarProps = {
     onSelect: (date: HistoryDate) => void;
 };
 
-// The height of the bar at the top of a day, which has the date.
-const BAR_HEIGHT = 20;
-const BORDER = 1;
-// The space between the check mark and the sides of its area.
-const CHECK_INSET = 5;
+// The height of the date above the box of a day.
+const DATE_HEIGHT = 20;
+// The space between the boxes of two days.
+const GAP = 6;
+// The size of the check mark, as a part of the height of the box.
+const CHECK_SIZE = 0.6;
 
 // A date of the calendar, at noon. Its weekday and its month are the same in each time zone.
 const calendarDate = (year: number, month: number, day: number) => new Date(year, month - 1, day, 12);
@@ -57,20 +58,20 @@ export function HistoryWeekdays({ counter }: { counter: ClientCounter }) {
     );
 }
 
-// The days of one month. Each day is a box with its date in a bar, and its result in the space below.
+// The days of one month. Each day is its date above a box with round corners. The box has the result.
 export function HistoryCalendar({ counter, year, month, today, summaries, cellWidth, onSelect }: HistoryCalendarProps) {
     const cells = monthCells(year, month, firstWeekdayOf(counter));
-    // The height of the result of a day: almost a square below the bar.
-    const room = Math.min(64, Math.max(34, cellWidth - 10));
-    const height = BAR_HEIGHT + room + 2 * BORDER;
-    const textSize = Math.min(room / 1.25, cellWidth * 0.44, 32);
+    // The box of a day is a square. On a wide screen it is less high than wide.
+    const boxWidth = cellWidth - GAP;
+    const boxHeight = Math.min(64, boxWidth);
+    const textSize = Math.min(boxHeight * 0.36, 22);
 
     return (
         <View testID={`history-calendar-${year}-${twoDigits(month)}`}>
             {Array.from({ length: cells.length / 7 }, (_, row) => (
                 <View key={row} style={styles.week}>
                     {cells.slice(row * 7, row * 7 + 7).map((day, column) => {
-                        if (!day) return <View key={`empty-${column}`} style={[styles.cell, styles.empty]} />;
+                        if (!day) return <View key={`empty-${column}`} style={styles.cell} />;
                         const date = { year, month, day };
                         const id = dateId(date);
                         const summary = summaries.get(day);
@@ -101,65 +102,79 @@ export function HistoryCalendar({ counter, year, month, today, summaries, cellWi
                                     hapticFeedback();
                                     onSelect(date);
                                 }}
-                                style={({ pressed }) => [styles.cell, { height }, pressed && styles.pressed]}
+                                style={styles.cell}
                                 testID={`history-day-${id}`}
                             >
-                                <View style={[styles.bar, isToday && styles.today]}>
-                                    <Text
-                                        // The sizes of a day are in points, on each platform.
-                                        allowFontScaling={false}
-                                        style={[
-                                            styles.dateText,
-                                            isToday && styles.todayText,
-                                            future && styles.futureText,
-                                        ]}
-                                    >
-                                        {day}
-                                    </Text>
-                                </View>
-                                <View style={[styles.result, reached && styles.reached]}>
-                                    {reached ? (
-                                        // The view box is near the check mark, so the mark fills the space.
-                                        <Svg
-                                            aria-hidden
-                                            width={cellWidth - 2 * CHECK_INSET}
-                                            height={room - 2 * CHECK_INSET}
-                                            viewBox='3 4 18 14'
-                                            fill='none'
-                                            testID={`history-day-${id}-reached`}
-                                        >
-                                            <Path
-                                                d='M5 12l4 4L19 6'
-                                                stroke={colors.onPrimary}
-                                                strokeWidth={2.5}
-                                                strokeLinecap='round'
-                                                strokeLinejoin='round'
-                                            />
-                                        </Svg>
-                                    ) : (
-                                        Boolean(text) && (
+                                {({ pressed }) => (
+                                    <>
+                                        <View style={[styles.date, isToday && styles.today]}>
                                             <Text
+                                                // The sizes of a day are in points, on each platform.
                                                 allowFontScaling={false}
-                                                numberOfLines={1}
-                                                adjustsFontSizeToFit
-                                                minimumFontScale={0.6}
                                                 style={[
-                                                    styles.resultText,
-                                                    // A long result gets a smaller size. A character is about 0.7 of the size wide.
-                                                    {
-                                                        fontSize: Math.max(
-                                                            9,
-                                                            Math.min(textSize, (cellWidth - 8) / (0.7 * text.length)),
-                                                        ),
-                                                    },
+                                                    styles.dateText,
+                                                    isToday && styles.todayText,
+                                                    future && styles.futureText,
                                                 ]}
-                                                testID={`history-day-${id}-summary`}
                                             >
-                                                {text}
+                                                {day}
                                             </Text>
-                                        )
-                                    )}
-                                </View>
+                                        </View>
+                                        <View
+                                            style={[
+                                                styles.box,
+                                                { height: boxHeight },
+                                                future && styles.futureBox,
+                                                pressed && styles.pressed,
+                                                reached && styles.reached,
+                                            ]}
+                                        >
+                                            {reached ? (
+                                                <Svg
+                                                    aria-hidden
+                                                    width={boxHeight * CHECK_SIZE}
+                                                    height={boxHeight * CHECK_SIZE}
+                                                    viewBox='0 0 24 24'
+                                                    fill='none'
+                                                    testID={`history-day-${id}-reached`}
+                                                >
+                                                    <Path
+                                                        d='M5 12l4 4L19 6'
+                                                        stroke={colors.onPrimary}
+                                                        strokeWidth={2.5}
+                                                        strokeLinecap='round'
+                                                        strokeLinejoin='round'
+                                                    />
+                                                </Svg>
+                                            ) : (
+                                                Boolean(text) && (
+                                                    <Text
+                                                        allowFontScaling={false}
+                                                        numberOfLines={1}
+                                                        adjustsFontSizeToFit
+                                                        minimumFontScale={0.6}
+                                                        style={[
+                                                            styles.resultText,
+                                                            // A long result gets a smaller size. A character is about 0.7 of the size wide.
+                                                            {
+                                                                fontSize: Math.max(
+                                                                    9,
+                                                                    Math.min(
+                                                                        textSize,
+                                                                        (boxWidth - 8) / (0.7 * text.length),
+                                                                    ),
+                                                                ),
+                                                            },
+                                                        ]}
+                                                        testID={`history-day-${id}-summary`}
+                                                    >
+                                                        {text}
+                                                    </Text>
+                                                )
+                                            )}
+                                        </View>
+                                    </>
+                                )}
                             </Pressable>
                         );
                     })}
@@ -179,25 +194,18 @@ const styles = StyleSheet.create({
         fontWeight: '600',
         textAlign: 'center',
     },
-    // The border of a day is on the border of the next day, so the lines between days are thin.
-    cell: {
-        flex: 1,
-        marginRight: -BORDER,
-        marginBottom: -BORDER,
-        borderWidth: BORDER,
-        borderColor: colors.divider,
-    },
-    // A place with no day has a border too, so each column has one width. The border does not show.
-    empty: { borderColor: 'transparent' },
-    pressed: { backgroundColor: colors.surface },
-    bar: {
-        height: BAR_HEIGHT,
+    cell: { flex: 1, alignItems: 'center', paddingHorizontal: GAP / 2, paddingBottom: 10 },
+    // The date is near its box. The date of today has a white fill, a little wider than its number.
+    date: {
+        minWidth: 34,
+        height: DATE_HEIGHT,
         alignItems: 'center',
         justifyContent: 'center',
-        borderBottomWidth: BORDER,
-        borderBottomColor: colors.divider,
+        marginBottom: 4,
+        paddingHorizontal: 10,
+        borderRadius: DATE_HEIGHT / 2,
     },
-    today: { backgroundColor: colors.primary },
+    today: { backgroundColor: colors.text },
     dateText: {
         color: colors.muted,
         fontFamily: fonts.display,
@@ -205,10 +213,20 @@ const styles = StyleSheet.create({
         fontWeight: '600',
         fontVariant: ['tabular-nums'],
     },
-    todayText: { color: colors.onPrimary, fontWeight: '800' },
+    todayText: { color: colors.background, fontWeight: '800' },
     futureText: { color: colors.border },
-    result: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-    reached: { backgroundColor: colors.successFill },
+    box: {
+        alignSelf: 'stretch',
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderWidth: 1,
+        borderColor: colors.divider,
+        borderRadius: 10,
+        borderCurve: 'continuous',
+    },
+    futureBox: { opacity: 0.5 },
+    pressed: { backgroundColor: colors.surface },
+    reached: { borderColor: colors.successFill, backgroundColor: colors.successFill },
     resultText: {
         color: colors.muted,
         fontFamily: fonts.display,
