@@ -223,7 +223,7 @@ struct CounterWidgetView: View {
     let lines = CGFloat((line?.goal == nil ? 0 : 1) + (line?.period == nil ? 0 : 1))
     // The goal lines stay smaller than the digits, also below a long count.
     let progressFont = UIFont.systemFont(
-      ofSize: min(14, 64 * countScale * 0.68), weight: .semibold)
+      ofSize: min(16, 64 * countScale * 0.68), weight: .semibold)
     let hasMetric = !(counter.metric ?? "").isEmpty
     let name = nameFont.withSize(nameSize).lineHeight
     let group = digits.capHeight * countScale + lines * progressFont.lineHeight
