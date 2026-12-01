@@ -407,7 +407,7 @@ it('drains a healthy creation added while another counter is being rejected', as
 
 it('does not add a counter when this device refuses its reminder', async () => {
     await act(async () => {
-        const reminder = { hour: 9, minute: 0, weekdays: [2] };
+        const reminder = { times: [540], weekdays: [2] };
         expect((await state.createCounter('Meds', '#000000' as HexColor, '', {}, reminder)).success).toBe(false);
     });
     expect(await CounterStorage.getAll()).toEqual([initial, other]);
