@@ -87,8 +87,8 @@ export function dayActions(changes: readonly HistoryChange[], { start, end }: Wi
         .filter((action) => action.amount !== 0);
 }
 
-// The summary of each day of a month, by the day of the month. With a goal, only a day that
-// has actions has a summary. `countBefore` is the count before the first change, for a counter with no reset.
+// The summary of each day of a month, by the day of the month. Only a day that has actions
+// has a summary. `countBefore` is the count before the first change, for a counter with no reset.
 export function monthSummaries(
     counter: ClientCounter,
     rule: DayRule,
@@ -105,7 +105,7 @@ export function monthSummaries(
     const summaries = new Map<number, DaySummary>();
     for (let day = 1; day <= daysInMonth(year, month); day += 1) {
         const window = dayWindow(rule, { year, month, day });
-        if (counter.goal != null && !dayActions(changes, window).length) continue;
+        if (!dayActions(changes, window).length) continue;
         // A counter that resets starts each period at zero. A counter with no reset has one running count.
         const count = hasResetRule(counter)
             ? sum(periodStartAt(counter, window.start), window.end)

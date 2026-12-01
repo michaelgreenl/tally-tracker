@@ -193,15 +193,25 @@ describe('history day summaries', () => {
         ]);
     });
 
-    it('gives each day of a counter with no goal its count, with or without actions', () => {
+    it('gives a day with actions of a counter with no goal its count at the end of the day', () => {
         const weekly: ClientCounter = { ...counter, resetInterval: 'WEEKLY', resetZone: 'UTC' };
         const changes = [change('2026-10-30T08:00:00Z', 4), change('2026-11-03T08:00:00Z', 2)];
         const days = (summaries: ReturnType<typeof monthSummaries>) =>
             [1, 2, 3, 4].map((day) => summaries.get(day)?.count);
 
-        // The week of 26 October ends on Sunday 1 November. Monday starts a new week at zero.
-        expect(days(monthSummaries(weekly, utc, changes, null, 2026, 11))).toEqual([4, 0, 2, 2]);
+        // Monday 2 November starts a new week at zero. A day with no action has no result.
+        expect(days(monthSummaries(weekly, utc, changes, null, 2026, 11))).toEqual([
+            undefined,
+            undefined,
+            2,
+            undefined,
+        ]);
         // With no reset, the count continues from the count before the changes.
-        expect(days(monthSummaries(counter, utc, changes, 10, 2026, 11))).toEqual([14, 14, 16, 16]);
+        expect(days(monthSummaries(counter, utc, changes, 10, 2026, 11))).toEqual([
+            undefined,
+            undefined,
+            16,
+            undefined,
+        ]);
     });
 });
