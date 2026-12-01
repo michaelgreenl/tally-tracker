@@ -80,7 +80,7 @@ struct CounterWidgetView: View {
                 // height of the logo, because the logo is at the left.
                 VStack(spacing: 0) {
                   Spacer(minLength: metricHeight)
-                  VStack(spacing: 8) {
+                  VStack(spacing: 20) {
                     controls(counter, owner: owner, width: geometry.size.width * 3 / 4)
                     if let line {
                       progressLabel(line).frame(maxWidth: geometry.size.width / 2)
@@ -420,8 +420,8 @@ struct CounterWidgetView: View {
 
   private func progressLabel(_ progress: Progress) -> some View {
     // Lock Screen text follows the system text size, as the name and metric do.
-    let font: Font = isLockScreen ? .footnote.weight(.semibold) : .system(size: 16, weight: .semibold)
-    let checkFont: Font = isLockScreen ? .caption2.weight(.bold) : .system(size: 14, weight: .bold)
+    let font: Font = isLockScreen ? .footnote.weight(.semibold) : .system(size: 18, weight: .semibold)
+    let checkFont: Font = isLockScreen ? .caption2.weight(.bold) : .system(size: 16, weight: .bold)
     let line = { (caption: String) in
       HStack(spacing: 3) {
         if progress.reached {
