@@ -377,6 +377,7 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
                         value={settings.metric}
                         onChangeText={(metric) => change({ metric })}
                         placeholder='Unit'
+                        autoCapitalize='none'
                         maxLength={80}
                         returnKeyType='done'
                         testID='counter-metric'
