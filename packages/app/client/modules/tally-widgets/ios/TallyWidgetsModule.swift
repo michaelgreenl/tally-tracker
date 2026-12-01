@@ -8,10 +8,12 @@ public class TallyWidgetsModule: Module {
 
     // The option rows of the app use the system segmented control. It ignores the text size,
     // so this sets its text to the size of the other app text.
+    // A longer word gets a wider segment, so the space around each word looks equal.
     OnCreate {
       DispatchQueue.main.async {
-        let font = UIFont.systemFont(ofSize: 17, weight: .medium)
+        let font = UIFont.systemFont(ofSize: 18, weight: .medium)
         UISegmentedControl.appearance().setTitleTextAttributes([.font: font], for: .normal)
+        UISegmentedControl.appearance().apportionsSegmentWidthsByContent = true
       }
     }
 
