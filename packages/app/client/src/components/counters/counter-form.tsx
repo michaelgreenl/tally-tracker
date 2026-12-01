@@ -3,6 +3,7 @@ import { COUNTER_TITLE_MAX_LENGTH, counterGoalSchema, MONDAY, updateNeededMessag
 import { AppState, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, LinearTransition, ReduceMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 
 import { Text } from '../shared/text';
 import { colors } from '../../theme/colors';
@@ -59,7 +60,9 @@ type Settings = {
     resetMonthDay: number;
     resetMinute: number;
 };
-type ReminderSettings = { choice: ReminderChoice; day: number; minute: number };
+// A key keeps each time on its own picker when another time goes away.
+type ReminderTime = { key: number; minute: number };
+type ReminderSettings = { choice: ReminderChoice; day: number; times: ReminderTime[] };
 // An error shows next to the label of its setting. `form` is for the Add button.
 type Field = 'title' | 'metric' | 'goal' | 'reset' | 'reminder' | 'form';
 const FIELD_OF: Record<keyof Settings, Field> = {
@@ -76,6 +79,8 @@ const FIELD_OF: Record<keyof Settings, Field> = {
 const rowLayout = LinearTransition.duration(220).reduceMotion(ReduceMotion.System);
 const rowEntering = FadeIn.duration(180).delay(80).reduceMotion(ReduceMotion.System);
 const rowExiting = FadeOut.duration(120).reduceMotion(ReduceMotion.System);
+// No delay: an invisible view does not get taps, and the remove buttons must cover the pickers at once.
+const badgeEntering = FadeIn.duration(180).reduceMotion(ReduceMotion.System);
 
 const settingsOf = (counter?: ClientCounter): Settings => ({
     title: counter?.title ?? '',
@@ -102,16 +107,16 @@ function reminderSettingsOf(reminder?: Reminder): ReminderSettings {
         choice: days.length === 0 ? 'NEVER' : days.length === 7 ? 'DAILY' : 'WEEKLY',
         // A new weekly reminder starts with the day of today.
         day: days.length > 0 && days.length < 7 ? days[0] : new Date().getDay() + 1,
-        minute: (reminder?.hour ?? 9) * 60 + (reminder?.minute ?? 0),
+        // The times show in order when the sheet opens. An edit does not move them.
+        times: [...new Set(reminder?.times ?? [9 * 60])].sort((a, b) => a - b).map((minute, key) => ({ key, minute })),
     };
 }
 
-const reminderOf = ({ choice, day, minute }: ReminderSettings): Reminder | null =>
+const reminderOf = ({ choice, day, times }: ReminderSettings): Reminder | null =>
     choice === 'NEVER'
         ? null
         : {
-              hour: Math.floor(minute / 60),
-              minute: minute % 60,
+              times: times.map((time) => time.minute),
               weekdays: choice === 'DAILY' ? DAY_OPTIONS.map((option) => option.value) : [day],
           };
 
@@ -479,14 +484,11 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
                                     entering={rowEntering}
                                     exiting={rowExiting}
                                     layout={rowLayout}
-                                    style={styles.pickerRow}
+                                    style={styles.timesRow}
                                 >
-                                    <Text style={styles.label}>Time</Text>
-                                    <TimePicker
-                                        label='Reminder time'
-                                        minute={reminder.minute}
-                                        onChange={(minute) => void changeReminder({ minute })}
-                                        testID='counter-reminder-time'
+                                    <ReminderTimes
+                                        times={reminder.times}
+                                        onChange={(times) => void changeReminder({ times })}
                                     />
                                 </Animated.View>
                             )}
@@ -496,6 +498,141 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
             </View>
         </CounterSheet>
     );
+}
+
+const ICONS = {
+    add: 'M12 5v14M5 12h14',
+    edit: 'M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4',
+    done: 'M5 12l4 4L19 6',
+    remove: 'M7 7l10 10M7 17L17 7',
+};
+
+type RoundButtonProps = { icon: 'add' | 'edit' | 'done'; label: string; onPress: () => void; testID: string };
+
+function RoundButton({ icon, label, onPress, testID }: RoundButtonProps) {
+    return (
+        <Animated.View entering={rowEntering} exiting={rowExiting}>
+            <Pressable
+                accessibilityLabel={label}
+                accessibilityRole='button'
+                hitSlop={1}
+                onPress={() => {
+                    hapticFeedback();
+                    onPress();
+                }}
+                style={({ pressed }) => [
+                    styles.roundButton,
+                    icon === 'done' && styles.roundButtonOn,
+                    pressed && styles.pressed,
+                ]}
+                testID={testID}
+            >
+                <Svg aria-hidden width={20} height={20} viewBox='0 0 24 24' fill='none'>
+                    <Path
+                        d={ICONS[icon]}
+                        stroke={colors.text}
+                        strokeWidth={2.3}
+                        strokeLinecap='round'
+                        strokeLinejoin='round'
+                    />
+                </Svg>
+            </Pressable>
+        </Animated.View>
+    );
+}
+
+const timeText = (minute: number) =>
+    new Date(2000, 0, 1, 0, minute).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+
+type ReminderTimesProps = { times: ReminderTime[]; onChange: (times: ReminderTime[]) => void };
+
+// The times of a reminder. One time is at the end of the label row. Two or more times are below the label.
+function ReminderTimes({ times, onChange }: ReminderTimesProps) {
+    const [editing, setEditing] = useState(false);
+    const several = times.length > 1;
+
+    const label = (
+        <Text key='label' style={[styles.label, styles.timesLabel]}>
+            Time
+        </Text>
+    );
+    const pickers = times.map((time, index) => (
+        <Animated.View
+            key={time.key}
+            entering={rowEntering}
+            exiting={rowExiting}
+            layout={rowLayout}
+            style={several && styles.timeBelow}
+        >
+            <TimePicker
+                label={`Reminder time ${index + 1}`}
+                minute={time.minute}
+                onChange={(minute) => onChange(times.map((other) => (other === time ? { ...time, minute } : other)))}
+                testID={`counter-reminder-time-${index}`}
+            />
+            {editing && (
+                // The button covers the picker, so a tap on the time removes it.
+                <Animated.View entering={badgeEntering} exiting={rowExiting} style={StyleSheet.absoluteFill}>
+                    <Pressable
+                        accessibilityLabel={`Remove ${timeText(time.minute)}`}
+                        accessibilityRole='button'
+                        hitSlop={8}
+                        onPress={() => {
+                            hapticFeedback();
+                            // The edit ends with the last time that can go away.
+                            if (times.length === 2) setEditing(false);
+                            onChange(times.filter((other) => other !== time));
+                        }}
+                        style={({ pressed }) => [styles.remove, pressed && styles.removePressed]}
+                        testID={`counter-reminder-remove-${index}`}
+                    >
+                        <View style={styles.removeBadge}>
+                            <Svg aria-hidden width={12} height={12} viewBox='0 0 24 24' fill='none'>
+                                <Path
+                                    d={ICONS.remove}
+                                    stroke={colors.surface}
+                                    strokeWidth={3.4}
+                                    strokeLinecap='round'
+                                />
+                            </Svg>
+                        </View>
+                    </Pressable>
+                </Animated.View>
+            )}
+        </Animated.View>
+    ));
+    const edit = (
+        <RoundButton
+            // Done is a new button at the end of the row, so no button has to slide there.
+            key={editing ? 'done' : 'edit'}
+            icon={editing ? 'done' : 'edit'}
+            label={editing ? 'Done' : 'Edit the reminder times'}
+            onPress={() => setEditing(!editing)}
+            testID='counter-reminder-edit'
+        />
+    );
+    const add = (
+        <RoundButton
+            key='add'
+            icon='add'
+            label='Add a reminder time'
+            onPress={() =>
+                onChange([
+                    ...times,
+                    {
+                        key: Math.max(...times.map((time) => time.key)) + 1,
+                        // A new time is 4 hours after the last time.
+                        minute: (times[times.length - 1].minute + 240) % 1440,
+                    },
+                ])
+            }
+            testID='counter-reminder-add'
+        />
+    );
+    // One list with keys, so a picker that moves below the label keeps its view and slides.
+    return several
+        ? [label, edit, !editing && add, <View key='break' style={styles.rowBreak} />, ...pickers]
+        : [label, ...pickers, add];
 }
 
 const styles = StyleSheet.create({
@@ -528,6 +665,38 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'space-between',
         gap: 8,
+    },
+    // The label row of the reminder times. The times wrap below it.
+    timesRow: { minHeight: 36, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8 },
+    timesLabel: { flexGrow: 1 },
+    rowBreak: { width: '100%' },
+    // At the bottom of its line, the full margin is above the time.
+    timeBelow: { marginTop: 7, alignSelf: 'flex-end' },
+    // The size and the gray of the system time picker.
+    roundButton: {
+        width: 42,
+        height: 42,
+        borderRadius: 21,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: '#383b42',
+    },
+    roundButtonOn: { backgroundColor: colors.primary },
+    pressed: { opacity: 0.7 },
+    remove: { ...StyleSheet.absoluteFill, borderRadius: 21 },
+    removePressed: { backgroundColor: 'rgba(0, 0, 0, 0.3)' },
+    removeBadge: {
+        position: 'absolute',
+        top: -8,
+        left: -8,
+        width: 22,
+        height: 22,
+        borderRadius: 11,
+        borderWidth: 2,
+        borderColor: colors.surface,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: colors.muted,
     },
     formError: { flex: 1, color: colors.danger, fontSize: 13, fontWeight: '600' },
     actions: {

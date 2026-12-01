@@ -1,7 +1,7 @@
 import type { ClientCounter } from '@tally/core/client';
 
-// Weekdays use the notification numbers: 1 is Sunday and 7 is Saturday.
-export type Reminder = { hour: number; minute: number; weekdays: number[] };
+// Times are minutes after midnight. Weekdays use the notification numbers: 1 is Sunday and 7 is Saturday.
+export type Reminder = { times: number[]; weekdays: number[] };
 
 export type ReminderRequest = {
     identifier: string;
@@ -26,13 +26,19 @@ export function reminderRequests(
     return counters.flatMap((counter): ReminderRequest[] => {
         const reminder = reminders[counter.id];
         if (!reminder?.weekdays.length) return [];
-        const request = { counterId: counter.id, title: counter.title, hour: reminder.hour, minute: reminder.minute };
-        // A reminder on every day uses one of the 64 slots, not seven.
-        if (reminder.weekdays.length === 7) {
-            return [{ ...request, identifier: `${REMINDER_PREFIX}${counter.id}-daily`, weekday: null }];
-        }
-        return [...reminder.weekdays]
-            .sort((a, b) => a - b)
-            .map((weekday) => ({ ...request, identifier: `${REMINDER_PREFIX}${counter.id}-${weekday}`, weekday }));
+        // A time on every day uses one of the 64 slots, not seven.
+        const days = reminder.weekdays.length === 7 ? [null] : [...reminder.weekdays].sort((a, b) => a - b);
+        // Two equal times make one request.
+        const times = [...new Set(reminder.times)].sort((a, b) => a - b);
+        return days.flatMap((weekday) =>
+            times.map((time) => ({
+                identifier: `${REMINDER_PREFIX}${counter.id}-${weekday ?? 'daily'}-${time}`,
+                counterId: counter.id,
+                title: counter.title,
+                weekday,
+                hour: Math.floor(time / 60),
+                minute: time % 60,
+            })),
+        );
     });
 }
