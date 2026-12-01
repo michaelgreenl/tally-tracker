@@ -19,6 +19,7 @@ import { CounterSheet } from './counter-sheet';
 import { MenuPicker } from '../shared/menu-picker';
 import { SegmentedControl } from '../shared/segmented-control';
 import { TimePicker } from '../shared/time-picker';
+import { ToggleRow } from '../shared/toggle-row';
 
 import type { ClientCounter, HexColor, ResetIntervalType, UpdateCounterRequest } from '@tally/core/client';
 import type { Reminder } from '../../utils/reminders';
@@ -62,7 +63,7 @@ type Settings = {
 };
 // A key keeps each time on its own picker when another time goes away.
 type ReminderTime = { key: number; minute: number };
-type ReminderSettings = { choice: ReminderChoice; day: number; times: ReminderTime[] };
+type ReminderSettings = { choice: ReminderChoice; days: number[]; times: ReminderTime[] };
 // An error shows next to the label of its setting. `form` is for the Add button.
 type Field = 'title' | 'metric' | 'goal' | 'reset' | 'reminder' | 'form';
 const FIELD_OF: Record<keyof Settings, Field> = {
@@ -106,18 +107,18 @@ function reminderSettingsOf(reminder?: Reminder): ReminderSettings {
     return {
         choice: days.length === 0 ? 'NEVER' : days.length === 7 ? 'DAILY' : 'WEEKLY',
         // A new weekly reminder starts with the day of today.
-        day: days.length > 0 && days.length < 7 ? days[0] : new Date().getDay() + 1,
+        days: days.length > 0 && days.length < 7 ? days : [new Date().getDay() + 1],
         // The times show in order when the sheet opens. An edit does not move them.
         times: [...new Set(reminder?.times ?? [9 * 60])].sort((a, b) => a - b).map((minute, key) => ({ key, minute })),
     };
 }
 
-const reminderOf = ({ choice, day, times }: ReminderSettings): Reminder | null =>
+const reminderOf = ({ choice, days, times }: ReminderSettings): Reminder | null =>
     choice === 'NEVER'
         ? null
         : {
               times: times.map((time) => time.minute),
-              weekdays: choice === 'DAILY' ? DAY_OPTIONS.map((option) => option.value) : [day],
+              weekdays: choice === 'DAILY' ? DAY_OPTIONS.map((option) => option.value) : days,
           };
 
 const goalError = (text: string) =>
@@ -256,6 +257,14 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
         if (result.success) return;
         setReminder(last);
         setError('reminder', result.message);
+    }
+
+    // A weekly reminder keeps one day or more.
+    function toggleReminderDay(day: number) {
+        const days = reminder.days.includes(day)
+            ? reminder.days.filter((other) => other !== day)
+            : [...reminder.days, day];
+        if (days.length) void changeReminder({ days });
     }
 
     function dismiss() {
@@ -469,11 +478,10 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
                             />
                             {reminder.choice === 'WEEKLY' && (
                                 <Animated.View entering={rowEntering} exiting={rowExiting}>
-                                    <SegmentedControl
-                                        label='Reminder day'
-                                        selected={reminder.day}
+                                    <ToggleRow
+                                        selected={reminder.days}
                                         options={DAY_OPTIONS}
-                                        onSelect={(day) => void changeReminder({ day })}
+                                        onToggle={toggleReminderDay}
                                         disabled={loading}
                                         testID='counter-reminder-day'
                                     />
