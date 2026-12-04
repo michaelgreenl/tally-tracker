@@ -25,11 +25,23 @@ export type ResetRule = {
 };
 type ActiveRule = ResetRule & { resetInterval: ResetIntervalType; resetZone: string };
 
-export const hasResetRule = <T extends ResetRule>(rule: T): rule is T & ActiveRule =>
-    Boolean(rule.resetInterval && rule.resetZone);
-
 const HOUR = 3_600_000;
 const formatters = new Map<string, Intl.DateTimeFormat>();
+
+// A device can get a counter with a zone that it does not know. On that device the counter
+// does not reset, and its count comes from the server.
+function knowsZone(zone: string) {
+    if (formatters.has(zone)) return true;
+    try {
+        wallClock(zone, 0);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+export const hasResetRule = <T extends ResetRule>(rule: T): rule is T & ActiveRule =>
+    Boolean(rule.resetInterval && rule.resetZone && knowsZone(rule.resetZone));
 
 // The date and time that a clock in the zone shows at an instant.
 export function wallClock(zone: string, at: number) {

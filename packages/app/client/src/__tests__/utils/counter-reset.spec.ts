@@ -112,4 +112,10 @@ describe('rollCounter', () => {
         expect(rollCounter({ ...rolled, count: 2 }, Date.parse('2026-11-19T12:00:00Z')).count).toBe(2);
         expect(countsInPeriod(rolled, Date.parse('2026-11-18T23:59:59Z'))).toBe(false);
     });
+
+    it('leaves a counter as it is when this device does not know its time zone', () => {
+        const counter = { count: 4, resetInterval: 'DAILY' as const, resetZone: 'Mars/Olympus', periodStart: iso(0) };
+
+        expect(rollCounter(counter, Date.parse('2026-11-19T12:00:00Z'))).toBe(counter);
+    });
 });
