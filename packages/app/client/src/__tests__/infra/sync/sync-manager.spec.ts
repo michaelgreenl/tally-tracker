@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { RESET_BLOCKED } from '@tally/core/client';
 
 import { ApiError } from '../../../infra/http/api';
 import { SyncManager } from '../../../infra/sync/sync-manager';
@@ -13,6 +14,7 @@ const { apiError, apiFetch, authService, network, storage } = vi.hoisted(() => {
         constructor(
             message: string,
             public status?: number,
+            public data?: unknown,
         ) {
             super(message);
         }
@@ -215,6 +217,30 @@ describe('SyncManager', () => {
             'conflict',
         ]);
         expect((await SyncQueue.get()).map((item) => item.id)).toEqual(['conflict', 'removal']);
+    });
+
+    it('takes a refused first reset out of an edit, then sends the other changes of the counter', async () => {
+        const rule = {
+            resetInterval: 'DAILY',
+            resetZone: 'UTC',
+            resetWeekday: null,
+            resetMonthDay: null,
+            resetMinute: 0,
+        };
+        const edit = { ...command('edit', 'UPDATE'), entityId: 'counter-1', payload: { title: 'Steps', ...rule } };
+        const tap = { ...command('tap', 'INCREMENT'), entityId: 'counter-1', payload: { amount: 1 } };
+        await SyncQueue.save([edit, tap]);
+        apiFetch
+            .mockRejectedValueOnce(new ApiError('A member needs to update Tally', 409, { code: RESET_BLOCKED }))
+            .mockResolvedValue({ success: true });
+
+        await SyncManager.processQueue();
+
+        expect(apiFetch.mock.calls.slice(1).map(([, options]) => options.body)).toEqual([
+            { title: 'Steps' },
+            { amount: 1 },
+        ]);
+        expect(await SyncQueue.get()).toEqual([]);
     });
 
     it('applies an edit queued during a retry only after that request is definitely rejected', async () => {

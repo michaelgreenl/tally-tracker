@@ -6,6 +6,7 @@ import {
     NOT_FOUND,
     CONFLICT,
     JOIN_NEEDS_UPDATE_MESSAGE,
+    RESET_BLOCKED,
     supportsResets,
     updateNeededMessage,
 } from '@tally/core';
@@ -189,7 +190,10 @@ export const put = async (
             const blockers = await counterRepository.resetBlockers({ counterId, userId }, tx);
             if (blockers.length) {
                 const others = blockers.filter((member) => member.id !== userId).map((member) => member.username);
-                return { status: CONFLICT, body: { success: false, message: updateNeededMessage(others) } };
+                return {
+                    status: CONFLICT,
+                    body: { success: false, code: RESET_BLOCKED, message: updateNeededMessage(others) },
+                };
             }
         }
 

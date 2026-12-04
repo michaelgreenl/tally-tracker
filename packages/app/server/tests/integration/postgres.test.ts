@@ -932,7 +932,10 @@ describe('PostgreSQL integration', () => {
             prisma.refreshToken.updateMany({ where: { userId }, data: { appVersion: '1.2.0' } });
 
         // No device has reported a version, as with versions 1.1.0 and older.
-        expect((await setRule().expect(409)).body.message).toBe('A member needs to update Tally');
+        expect((await setRule().expect(409)).body).toMatchObject({
+            code: 'RESET_BLOCKED',
+            message: 'A member needs to update Tally',
+        });
         await update(member.id);
         expect((await setRule().expect(409)).body.message).toBe('Update Tally on your other devices');
         const members = await request(app)

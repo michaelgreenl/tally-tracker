@@ -18,6 +18,9 @@ export const supportsResets = (version: string | null | undefined) =>
 
 export const JOIN_NEEDS_UPDATE_MESSAGE = 'Update Tally to join this counter.';
 
+// The code of the answer that refuses the first reset of a shared counter. The refusal is final for that edit.
+export const RESET_BLOCKED = 'RESET_BLOCKED';
+
 // Tells who must update before a shared counter can get a reset. `names` are the other members.
 // With no names, the devices of the person who reads the message need the update.
 export function updateNeededMessage(names: (string | null)[]) {

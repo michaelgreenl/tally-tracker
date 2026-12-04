@@ -366,6 +366,54 @@ describe('Counter sheet', () => {
         cy.get('[data-testid="counter-reset-DAILY"]').should('be.disabled');
     });
 
+    it('returns Reset to Never when the server refuses the rule, and still syncs the taps of the counter', () => {
+        const user = {
+            id: 'owner-user',
+            username: 'owner',
+            email: 'owner@example.com',
+            tier: 'PREMIUM',
+            emailVerified: true,
+        };
+        const counter = {
+            id: crypto.randomUUID(),
+            userId: user.id,
+            title: 'Team water',
+            count: 0,
+            increment: 1,
+            type: 'SHARED',
+            inviteCode: 'invite',
+            color: '#000000',
+        };
+        const member = { id: 'member-user', username: 'Sam', isOwner: false, lastAction: null };
+        // The member signs in on a device with an older app after the sheet opens.
+        let refused = false;
+        cy.intercept('GET', '**/users/check-auth', { body: { success: true, data: { user } } });
+        cy.intercept('GET', '**/counters', { body: { success: true, data: { counters: [counter] } } });
+        cy.intercept('GET', `**/counters/${counter.id}/members`, (req) =>
+            req.reply({ success: true, data: [{ ...member, needsUpdate: refused }] }),
+        );
+        cy.intercept('PUT', `**/counters/update/${counter.id}`, (req) => {
+            refused = true;
+            req.reply(409, { success: false, code: 'RESET_BLOCKED', message: 'Sam needs to update Tally' });
+        });
+        cy.intercept('PUT', `**/counters/increment/${counter.id}`, {
+            body: { success: true, data: { counter: { ...counter, count: 1 } } },
+        }).as('tap');
+        cy.visit('/home', {
+            onBeforeLoad(win) {
+                win.localStorage.setItem('auth_user_profile', JSON.stringify(user));
+            },
+        });
+        cy.get(`[data-testid="counter-${counter.id}-menu"]`).click();
+        cy.get(`[data-testid="counter-${counter.id}-edit"]`).click();
+        cy.get('[data-testid="counter-reset-DAILY"]').check();
+        cy.get('[data-testid="counter-reset-NEVER"]').should('be.checked');
+        cy.get('[data-testid="counter-reset-error"]').should('be.visible');
+        cy.get('[data-testid="counter-form-backdrop"]').click(5, 5, { force: true });
+        cy.get(`[data-testid="counter-${counter.id}-increase"]`).click();
+        cy.wait('@tap');
+    });
+
     it('saves a new name when the field loses focus, and restores the first name when the sheet closes empty', () => {
         const savedTitle = (title: string) =>
             cy.window().should((win) => {

@@ -143,9 +143,12 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
     const counterState = useCounters();
     const userId = useSession().user?.id;
     const insets = useSafeAreaInsets();
+    // `counter` is the counter from when the sheet opened. Its reset rule comes from the list,
+    // because the server can refuse a rule after the sheet saved it.
+    const interval = counterState.counters.find((item) => item.id === counter?.id)?.resetInterval ?? null;
     // A shared counter gets its first reset only when each member has an updated app.
     // The server refuses the change in the same cases.
-    const gatedId = visible && counter?.type === 'SHARED' && !counter.resetInterval ? counter.id : '';
+    const gatedId = visible && counter?.type === 'SHARED' && !interval ? counter.id : '';
     const [block, setBlock] = useState({ counterId: '', message: '' });
     const resetBlock = block.counterId === gatedId ? block.message : '';
 
@@ -185,6 +188,13 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
             setReminder(reminderSettingsOf(savedReminder));
             setErrors({});
         }
+    }
+
+    // After the server refuses a rule, the counter has no rule again, and the sheet shows that.
+    const [shownInterval, setShownInterval] = useState(interval);
+    if (interval !== shownInterval) {
+        setShownInterval(interval);
+        if (visible) setSettings((current) => ({ ...current, reset: interval ?? 'NEVER' }));
     }
 
     useEffect(() => {

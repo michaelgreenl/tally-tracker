@@ -1,4 +1,4 @@
-import { NOT_FOUND } from '@tally/core/client';
+import { NOT_FOUND, RESET_BLOCKED } from '@tally/core/client';
 import * as Network from 'expo-network';
 
 import apiFetch, { ApiError } from '../http/api';
@@ -126,6 +126,18 @@ export const SyncManager = {
                 if (statusCode === NOT_FOUND && removal) {
                     await SyncQueue.removeCounter(userId, command.entityId);
                     assertSession(scope);
+                    onAcknowledged?.();
+                    continue;
+                }
+
+                // The rule goes away for good. The other commands of the counter wait for the next
+                // pass, so the other settings of this edit keep their place before them.
+                const code = error instanceof ApiError ? (error.data as { code?: unknown } | null)?.code : null;
+                if (command.type === 'UPDATE' && code === RESET_BLOCKED) {
+                    await SyncQueue.dropResetRule(command.id);
+                    assertSession(scope);
+                    blocked.set(command.entityId, 0);
+                    this.syncRequested = true;
                     onAcknowledged?.();
                     continue;
                 }

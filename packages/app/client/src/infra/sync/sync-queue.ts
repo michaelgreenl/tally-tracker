@@ -92,6 +92,20 @@ export const SyncQueue = {
         });
     },
 
+    // Takes the reset rule out of an edit that the server refused. The other settings of the edit go again.
+    dropResetRule(id: string) {
+        return mutateQueue(async () => {
+            const queue = await this.get();
+            const command = queue.find((item) => item.id === id);
+            if (!command) return;
+            const settings = Object.entries(command.payload as object).filter(([key]) => !key.startsWith('reset'));
+            if (!settings.length) return this.save(queue.filter((item) => item !== command));
+            // The request is different, so it needs a new key.
+            Object.assign(command, { id: Crypto.randomUUID(), payload: Object.fromEntries(settings) });
+            await this.save(queue);
+        });
+    },
+
     removeCounter(userId: string, entityId: string) {
         return mutateQueue(async () => {
             const queue = await this.get();
