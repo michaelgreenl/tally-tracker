@@ -8,13 +8,14 @@ import type { ClientCounter, HexColor } from '@tally/core/client';
 
 beforeEach(() => changeSession('user-1'));
 
-const { addCommand, processQueue, getQueue } = vi.hoisted(() => ({
+const { addCommand, processQueue, getQueue, randomUUID } = vi.hoisted(() => ({
     addCommand: vi.fn(),
     processQueue: vi.fn(),
     getQueue: vi.fn(),
+    randomUUID: vi.fn(),
 }));
 
-vi.mock('expo-crypto', () => ({ randomUUID: () => 'command-1' }));
+vi.mock('expo-crypto', () => ({ randomUUID }));
 vi.mock('../../../infra/http/api', () => ({ default: vi.fn() }));
 vi.mock('../../../services/auth/auth.service', () => ({
     AuthService: { getCachedUser: () => Promise.resolve({ id: 'user-1' }) },
@@ -40,6 +41,7 @@ describe('CounterService.increment', () => {
         addCommand.mockReset();
         addCommand.mockResolvedValue(undefined);
         processQueue.mockReset();
+        randomUUID.mockReturnValue('command-1');
     });
 
     it.each([
@@ -88,5 +90,24 @@ describe('CounterService.share', () => {
 
         await expect(sharing).resolves.toEqual(response);
         expect(apiFetch).toHaveBeenCalledWith('/counters/counter-1/share', expect.objectContaining({ method: 'POST' }));
+    });
+});
+
+describe('CounterService.editChanges', () => {
+    beforeEach(() => vi.resetAllMocks());
+
+    it('sends an edit that got no answer again with the same key, and the next edit with a new key', async () => {
+        const edits = { add: [{ amount: 1, at: '2026-01-05T08:30:00.000Z' }] };
+        randomUUID.mockReturnValueOnce('key-1').mockReturnValueOnce('key-2');
+        vi.mocked(apiFetch).mockRejectedValueOnce(new Error('Network timeout')).mockResolvedValue({ success: true });
+
+        await CounterService.editChanges('counter-1', edits).catch(() => undefined);
+        await CounterService.editChanges('counter-1', edits);
+        await CounterService.editChanges('counter-1', edits);
+
+        const keys = vi
+            .mocked(apiFetch)
+            .mock.calls.map(([, options]) => (options?.headers as Record<string, string>)['X-Idempotency-Key']);
+        expect(keys).toEqual(['key-1', 'key-1', 'key-2']);
     });
 });

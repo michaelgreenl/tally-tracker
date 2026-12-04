@@ -37,6 +37,9 @@ const command = async (
     void SyncManager.processQueue();
 };
 
+// The last History edit that has no answer from the server, and the key of its request.
+let unanswered: { request: string; key: string } | null = null;
+
 export const CounterService = {
     getAllLocal: CounterStorage.getAll,
     persist: CounterStorage.save,
@@ -68,12 +71,19 @@ export const CounterService = {
     },
 
     // The history of a counter is on the server only, so an edit does not wait in the sync queue.
-    editChanges(counterId: string, edits: EditCounterChangesRequest, sessionScope = getSessionScope()) {
-        return apiFetch<CounterResponse, EditCounterChangesRequest>(`/counters/${counterId}/changes`, {
+    // An edit that got no answer goes again with the same key. Then the server does not add its actions a second time.
+    async editChanges(counterId: string, edits: EditCounterChangesRequest, sessionScope = getSessionScope()) {
+        const request = JSON.stringify([sessionScope.userId, counterId, edits]);
+        if (unanswered?.request !== request) unanswered = { request, key: Crypto.randomUUID() };
+        const { key } = unanswered;
+        const response = await apiFetch<CounterResponse, EditCounterChangesRequest>(`/counters/${counterId}/changes`, {
             method: 'PUT',
             body: edits,
+            headers: { 'X-Idempotency-Key': key },
             sessionScope,
         });
+        if (unanswered?.key === key) unanswered = null;
+        return response;
     },
 
     presence(sessionScope = getSessionScope()) {
