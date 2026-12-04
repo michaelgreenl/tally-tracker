@@ -1,6 +1,14 @@
 import { addCounterAmount } from '@tally/core/client';
 import { useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import {
+    ActivityIndicator,
+    Platform,
+    Pressable,
+    ScrollView,
+    StyleSheet,
+    useWindowDimensions,
+    View,
+} from 'react-native';
 import Animated, {
     FadeIn,
     FadeOut,
@@ -20,6 +28,7 @@ import { Text } from '../shared/text';
 import { colors } from '../../theme/colors';
 import { fonts } from '../../theme/fonts';
 import { hapticFeedback } from '../../infra/feedback/haptics';
+import { REQUEST_FAILED_MESSAGE } from '../../infra/http/api';
 import {
     addDays,
     amountText,
@@ -46,8 +55,12 @@ type HistoryDaySheetProps = {
     rule: DayRule;
     date: HistoryDate;
     changes: readonly HistoryChange[];
-    // True when the server answered the last request for the changes.
-    loaded: boolean;
+    // False when the changes of the day are not known: they load, or the server gave no answer.
+    complete: boolean;
+    // The result of the last request for the changes.
+    status: 'loading' | 'loaded' | 'failed';
+    // Asks for the changes again.
+    onRetry: () => void;
     // The time at which the sheet opened.
     now: number;
     // A message about a save that failed.
@@ -83,7 +96,9 @@ export function HistoryDaySheet({
     rule,
     date,
     changes,
-    loaded,
+    complete,
+    status,
+    onRetry,
     now,
     notice,
     onDismissNotice,
@@ -128,7 +143,7 @@ export function HistoryDaySheet({
     const [seen, setSeen] = useState(changes);
     if (seen !== changes) {
         setSeen(changes);
-        if (loaded) setSavedDraft(null);
+        if (status === 'loaded') setSavedDraft(null);
     }
 
     async function save(next: { saved: HistoryAction[]; draft: HistoryAction[] }) {
@@ -296,121 +311,148 @@ export function HistoryDaySheet({
                                     testID='history-edit-done'
                                 />
                             ) : (
-                                <ToolbarButton
-                                    label='Edit actions'
-                                    icon='edit'
-                                    disabled={locked}
-                                    onPress={() => {
-                                        setEdit({ saved, draft: saved });
-                                        scroll.current?.scrollTo({ y: 0, animated: false });
-                                    }}
-                                    testID='history-edit'
-                                />
+                                // A day that did not load has no actions to edit.
+                                complete && (
+                                    <ToolbarButton
+                                        label='Edit actions'
+                                        icon='edit'
+                                        disabled={locked}
+                                        onPress={() => {
+                                            setEdit({ saved, draft: saved });
+                                            scroll.current?.scrollTo({ y: 0, animated: false });
+                                        }}
+                                        testID='history-edit'
+                                    />
+                                )
                             )}
                         </View>
                     </View>
 
                     <Animated.View style={[styles.slide, slideStyle]}>
-                        <ScrollView
-                            ref={scroll}
-                            contentContainerStyle={[styles.timeline, { paddingBottom: 96 + insets.bottom }]}
-                            testID='history-day-scroll'
-                        >
-                            {/* The rows of a sheet that opens do not fade in. */}
-                            <LayoutAnimationConfig skipEntering>
-                                {hours.map(({ hour, actions: inHour }) => (
-                                    <Animated.View
-                                        key={hour}
-                                        entering={rowEntering}
-                                        exiting={rowExiting}
-                                        layout={rowLayout}
-                                        onLayout={(event) => {
-                                            if (positioned.current || firstHour === null || firstHour < hour) return;
-                                            if (firstHour >= hour + HOUR) return;
-                                            positioned.current = true;
-                                            // The label of the hour is above the line of its row.
-                                            scroll.current?.scrollTo({
-                                                y: Math.max(0, event.nativeEvent.layout.y - HOUR_LABEL_SPACE),
-                                                animated: false,
-                                            });
-                                        }}
-                                        style={styles.hour}
-                                    >
-                                        <Text style={styles.hourLabel}>{hourText(hour)}</Text>
-                                        <View style={styles.hourActions}>
-                                            {inHour.map((action) => {
-                                                const index = actions.indexOf(action);
-                                                const label = `${amountText(action.amount)} at ${timeText(action.at)}`;
-                                                return (
-                                                    <Animated.View
-                                                        key={action.key}
-                                                        entering={rowEntering}
-                                                        exiting={rowExiting}
-                                                        layout={rowLayout}
-                                                        testID={`history-action-${index}`}
-                                                    >
-                                                        <SwipeToRemove
-                                                            label={`Remove ${label}`}
-                                                            // A tap that waits to sync has no place on the server to change.
-                                                            disabled={locked || action.pending}
-                                                            onRemove={() => removeAction(action)}
-                                                            button={
-                                                                <View style={styles.removeIcon}>
-                                                                    <Svg
-                                                                        aria-hidden
-                                                                        width={16}
-                                                                        height={16}
-                                                                        viewBox='0 0 24 24'
-                                                                    >
-                                                                        <Path
-                                                                            d='M5 12h14'
-                                                                            stroke={colors.onPrimary}
-                                                                            strokeWidth={3}
-                                                                            strokeLinecap='round'
-                                                                        />
-                                                                    </Svg>
-                                                                </View>
-                                                            }
-                                                            buttonStyle={styles.remove}
-                                                            testID={`history-action-${index}-remove`}
+                        {!complete && (
+                            <View style={styles.unknown}>
+                                {status === 'failed' ? (
+                                    <>
+                                        <Text style={styles.unknownText}>{REQUEST_FAILED_MESSAGE}</Text>
+                                        <Pressable
+                                            accessibilityRole='button'
+                                            onPress={onRetry}
+                                            style={styles.retry}
+                                            testID='history-day-retry'
+                                        >
+                                            <Text style={styles.retryText}>Try again</Text>
+                                        </Pressable>
+                                    </>
+                                ) : (
+                                    <ActivityIndicator color={colors.link} testID='history-day-loading' />
+                                )}
+                            </View>
+                        )}
+                        {complete && (
+                            <ScrollView
+                                ref={scroll}
+                                contentContainerStyle={[styles.timeline, { paddingBottom: 96 + insets.bottom }]}
+                                testID='history-day-scroll'
+                            >
+                                {/* The rows of a sheet that opens do not fade in. */}
+                                <LayoutAnimationConfig skipEntering>
+                                    {hours.map(({ hour, actions: inHour }) => (
+                                        <Animated.View
+                                            key={hour}
+                                            entering={rowEntering}
+                                            exiting={rowExiting}
+                                            layout={rowLayout}
+                                            onLayout={(event) => {
+                                                if (positioned.current || firstHour === null || firstHour < hour)
+                                                    return;
+                                                if (firstHour >= hour + HOUR) return;
+                                                positioned.current = true;
+                                                // The label of the hour is above the line of its row.
+                                                scroll.current?.scrollTo({
+                                                    y: Math.max(0, event.nativeEvent.layout.y - HOUR_LABEL_SPACE),
+                                                    animated: false,
+                                                });
+                                            }}
+                                            style={styles.hour}
+                                        >
+                                            <Text style={styles.hourLabel}>{hourText(hour)}</Text>
+                                            <View style={styles.hourActions}>
+                                                {inHour.map((action) => {
+                                                    const index = actions.indexOf(action);
+                                                    const label = `${amountText(action.amount)} at ${timeText(action.at)}`;
+                                                    return (
+                                                        <Animated.View
+                                                            key={action.key}
+                                                            entering={rowEntering}
+                                                            exiting={rowExiting}
+                                                            layout={rowLayout}
+                                                            testID={`history-action-${index}`}
                                                         >
-                                                            <View style={styles.action}>
-                                                                {/* A swipe on this button does not press it. */}
-                                                                <SwipePressable
-                                                                    accessibilityRole='button'
-                                                                    accessibilityLabel={`Change ${label}`}
-                                                                    accessibilityActions={[
-                                                                        { name: 'remove', label: 'Remove' },
-                                                                    ]}
-                                                                    onAccessibilityAction={() => removeAction(action)}
-                                                                    disabled={locked || action.pending}
-                                                                    onPress={() => {
-                                                                        hapticFeedback();
-                                                                        setEdited(action);
-                                                                    }}
-                                                                    style={({ pressed }) => [
-                                                                        styles.actionBody,
-                                                                        pressed && styles.pressed,
-                                                                    ]}
-                                                                    testID={`history-action-${index}-time`}
-                                                                >
-                                                                    <Text style={styles.amount}>
-                                                                        {amountText(action.amount)}
-                                                                    </Text>
-                                                                    <Text style={styles.time}>
-                                                                        {timeText(action.at)}
-                                                                    </Text>
-                                                                </SwipePressable>
-                                                            </View>
-                                                        </SwipeToRemove>
-                                                    </Animated.View>
-                                                );
-                                            })}
-                                        </View>
-                                    </Animated.View>
-                                ))}
-                            </LayoutAnimationConfig>
-                        </ScrollView>
+                                                            <SwipeToRemove
+                                                                label={`Remove ${label}`}
+                                                                // A tap that waits to sync has no place on the server to change.
+                                                                disabled={locked || action.pending}
+                                                                onRemove={() => removeAction(action)}
+                                                                button={
+                                                                    <View style={styles.removeIcon}>
+                                                                        <Svg
+                                                                            aria-hidden
+                                                                            width={16}
+                                                                            height={16}
+                                                                            viewBox='0 0 24 24'
+                                                                        >
+                                                                            <Path
+                                                                                d='M5 12h14'
+                                                                                stroke={colors.onPrimary}
+                                                                                strokeWidth={3}
+                                                                                strokeLinecap='round'
+                                                                            />
+                                                                        </Svg>
+                                                                    </View>
+                                                                }
+                                                                buttonStyle={styles.remove}
+                                                                testID={`history-action-${index}-remove`}
+                                                            >
+                                                                <View style={styles.action}>
+                                                                    {/* A swipe on this button does not press it. */}
+                                                                    <SwipePressable
+                                                                        accessibilityRole='button'
+                                                                        accessibilityLabel={`Change ${label}`}
+                                                                        accessibilityActions={[
+                                                                            { name: 'remove', label: 'Remove' },
+                                                                        ]}
+                                                                        onAccessibilityAction={() =>
+                                                                            removeAction(action)
+                                                                        }
+                                                                        disabled={locked || action.pending}
+                                                                        onPress={() => {
+                                                                            hapticFeedback();
+                                                                            setEdited(action);
+                                                                        }}
+                                                                        style={({ pressed }) => [
+                                                                            styles.actionBody,
+                                                                            pressed && styles.pressed,
+                                                                        ]}
+                                                                        testID={`history-action-${index}-time`}
+                                                                    >
+                                                                        <Text style={styles.amount}>
+                                                                            {amountText(action.amount)}
+                                                                        </Text>
+                                                                        <Text style={styles.time}>
+                                                                            {timeText(action.at)}
+                                                                        </Text>
+                                                                    </SwipePressable>
+                                                                </View>
+                                                            </SwipeToRemove>
+                                                        </Animated.View>
+                                                    );
+                                                })}
+                                            </View>
+                                        </Animated.View>
+                                    ))}
+                                </LayoutAnimationConfig>
+                            </ScrollView>
+                        )}
                     </Animated.View>
 
                     {edit && (
@@ -610,6 +652,11 @@ const styles = StyleSheet.create({
     amount: { color: colors.text, fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
     time: { color: colors.muted, fontSize: 14, fontVariant: ['tabular-nums'] },
     slide: { flex: 1 },
+    // The place of the timeline while the changes of the day are not known.
+    unknown: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, padding: 24 },
+    unknownText: { color: colors.muted, fontSize: 15, lineHeight: 22, textAlign: 'center' },
+    retry: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
+    retryText: { color: colors.link, fontSize: 15, fontWeight: '600' },
     // The button is as high as the action. The red circle is in its center.
     remove: { width: 48, alignItems: 'flex-end', justifyContent: 'center' },
     removeIcon: {

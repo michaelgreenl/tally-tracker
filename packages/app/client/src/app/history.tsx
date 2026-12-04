@@ -296,7 +296,9 @@ function CounterHistory({ counter }: { counter: ClientCounter }) {
                         rule={rule}
                         date={day}
                         changes={history.changes}
-                        loaded={history.status === 'loaded'}
+                        complete={history.complete}
+                        status={history.status}
+                        onRetry={() => setVersion((value) => value + 1)}
                         now={now}
                         notice={notice}
                         onDismissNotice={() => setNotice('')}

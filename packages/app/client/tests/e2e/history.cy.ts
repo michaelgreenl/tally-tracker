@@ -147,6 +147,21 @@ describe('Counter history', () => {
         cy.get('[data-testid="history-action-0"]').should('not.exist');
     });
 
+    it('loads a day again from the sheet after its request failed', () => {
+        const failed = { statusCode: 503, body: { success: false } };
+        cy.intercept('GET', `**/counters/${counter.id}/changes*`, failed);
+        // A new page has no changes from an earlier request.
+        cy.reload();
+        cy.get('[data-testid="history-day-2026-11-18"]').click();
+        cy.get('[data-testid="history-edit"]').should('not.exist');
+        cy.intercept('GET', `**/counters/${counter.id}/changes*`, {
+            body: { success: true, data: { changes, countBefore: 0 } },
+        });
+        cy.get('[data-testid="history-day-retry"]').click();
+
+        cy.get('[data-testid="history-action-0"]').should('exist');
+    });
+
     it('changes the amount of an action, and saves it at once without an edit', () => {
         cy.get('[data-testid="history-day-2026-11-18"]').click();
         cy.get('[data-testid="history-action-0-time"]').click();
