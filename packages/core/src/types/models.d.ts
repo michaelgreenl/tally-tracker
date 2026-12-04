@@ -47,6 +47,9 @@ export type ClientCounter = Omit<
     resetMinute?: number | null;
     // ISO time. The start of the period that count belongs to.
     periodStart?: string | null;
+    // ISO times from the server. A counter that only this device has does not have them.
+    createdAt?: string;
+    updatedAt?: string;
     shares?: CounterShare[];
 };
 
