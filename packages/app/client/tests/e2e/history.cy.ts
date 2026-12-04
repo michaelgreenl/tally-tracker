@@ -96,6 +96,20 @@ describe('Counter history', () => {
         cy.get('@edit.all').should('have.length', 1);
     });
 
+    it('opens the sheet again with its draft when the save of a closed sheet fails', () => {
+        cy.intercept('PUT', `**/counters/${counter.id}/changes`, { statusCode: 503, body: { success: false } }).as(
+            'refused',
+        );
+        cy.get('[data-testid="history-day-2026-11-18"]').click();
+        cy.get('[data-testid="history-edit"]').click();
+        removeFirstAction();
+        cy.get('[data-testid="counter-form-backdrop"]').click(5, 5, { force: true });
+        cy.wait('@refused');
+
+        cy.get('[data-testid="history-edit-done"]').should('exist');
+        cy.get('[data-testid="history-action-0"]').should('not.exist');
+    });
+
     it('changes the time of an action in an edit, and saves it with the check mark', () => {
         cy.get('[data-testid="history-day-2026-11-18"]').click();
         cy.get('[data-testid="history-edit"]').click();

@@ -1,7 +1,7 @@
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import Head from 'expo-router/head';
 import { useNetworkState } from 'expo-network';
-import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, FlatList, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -135,6 +135,8 @@ function CounterHistory({ counter }: { counter: ClientCounter }) {
     const [day, setDay] = useState<HistoryDate | null>(null);
     const [sheetOpen, setSheetOpen] = useState(false);
     const [notice, setNotice] = useState('');
+    const saving = useRef(false);
+    const closedAt = useRef(0);
     // The changes for the sheet, from the month of its day.
     const history = useCounterHistory(counter, rule, (day ?? today).year, (day ?? today).month, version);
     const others = counters.filter((item) => item.id !== counter.id);
@@ -149,6 +151,8 @@ function CounterHistory({ counter }: { counter: ClientCounter }) {
     }, []);
 
     const openDay = useCallback((selected: HistoryDate) => {
+        // The sheet keeps its day until its save ends. A save that fails opens that day again.
+        if (saving.current) return;
         setNow(Date.now());
         setDay(selected);
         setSheetOpen(true);
@@ -180,9 +184,15 @@ function CounterHistory({ counter }: { counter: ClientCounter }) {
     );
 
     async function save(edits: EditCounterChangesRequest) {
+        saving.current = true;
         const result = await editHistory(counter.id, edits);
+        saving.current = false;
         if (result.success) setVersion((value) => value + 1);
-        else setNotice(result.message);
+        else {
+            setNotice(result.message);
+            // A sheet that closed with a draft opens again, with the draft. It must be down first.
+            setTimeout(() => setSheetOpen(true), Math.max(0, closedAt.current + 500 - Date.now()));
+        }
         return result.success;
     }
 
@@ -286,7 +296,10 @@ function CounterHistory({ counter }: { counter: ClientCounter }) {
                         onDismissNotice={() => setNotice('')}
                         onSave={save}
                         onChangeDate={setDay}
-                        onClose={() => setSheetOpen(false)}
+                        onClose={() => {
+                            closedAt.current = Date.now();
+                            setSheetOpen(false);
+                        }}
                     />
                 )}
                 {/* The sheet shows the message while it is open. */}

@@ -154,12 +154,12 @@ export function HistoryDaySheet({
 
     function dismiss() {
         if (saving) return;
-        // A sheet that slides down saves the draft.
-        if (edit) void save(edit);
-        setEdit(null);
         setEdited(null);
         positioned.current = false;
         onClose();
+        // A sheet that slides down saves the draft. The draft stays until the save succeeds:
+        // after a save that failed, the page opens the sheet again.
+        if (edit) void save(edit).then((done) => done && setEdit(null));
     }
 
     // A new action of today has the time of the tap. On an earlier day it starts at noon.
