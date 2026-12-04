@@ -46,6 +46,8 @@ type HistoryDaySheetProps = {
     rule: DayRule;
     date: HistoryDate;
     changes: readonly HistoryChange[];
+    // True when the server answered the last request for the changes.
+    loaded: boolean;
     // The time at which the sheet opened.
     now: number;
     // A message about a save that failed.
@@ -81,6 +83,7 @@ export function HistoryDaySheet({
     rule,
     date,
     changes,
+    loaded,
     now,
     notice,
     onDismissNotice,
@@ -104,22 +107,28 @@ export function HistoryDaySheet({
     const positioned = useRef(false);
 
     const byTime = (list: HistoryAction[]) => [...list].sort((a, b) => a.at - b.at);
-    const actions = edit ? byTime(edit.draft) : savedDraft?.date === date ? savedDraft.actions : saved;
+    // The page makes a new date object for each day that it opens, so the parts of the dates compare.
+    const unconfirmed =
+        savedDraft?.date.year === date.year && savedDraft.date.month === date.month && savedDraft.date.day === date.day
+            ? savedDraft.actions
+            : null;
+    const actions = edit ? byTime(edit.draft) : (unconfirmed ?? saved);
     const hours = dayHours(window)
         .map((hour) => ({ hour, actions: actions.filter((action) => action.at >= hour && action.at < hour + HOUR) }))
         // In edit mode, the hours with no action go away, and the actions move together.
         .filter((row) => !edit || row.actions.length);
     const isToday = now >= window.start && now < window.end;
     // After a save, the actions have no ids from the server until the changes load again.
-    const locked = saving || savedDraft?.date === date;
+    const locked = saving || unconfirmed !== null;
     // The sheet opens at the first action, or at the current hour of today.
     const firstHour = actions.length ? actions[0].at : isToday ? now : null;
 
-    // New changes from the server replace the actions of the last save.
+    // New changes from the server replace the actions of the last save. A request with no answer
+    // gives the changes from before the save, so the actions of the save stay.
     const [seen, setSeen] = useState(changes);
     if (seen !== changes) {
         setSeen(changes);
-        setSavedDraft(null);
+        if (loaded) setSavedDraft(null);
     }
 
     async function save(next: { saved: HistoryAction[]; draft: HistoryAction[] }) {

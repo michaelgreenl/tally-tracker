@@ -109,6 +109,17 @@ describe('Counter history', () => {
             .should('deep.equal', [{ ids: ['2'], at: time(18, 8, 15) }]);
     });
 
+    it('keeps a removal on the sheet when the changes do not load again after the save', () => {
+        cy.get('[data-testid="history-day-2026-11-18"]').click();
+        cy.intercept('GET', `**/counters/${counter.id}/changes*`, { statusCode: 503, body: { success: false } });
+        removeFirstAction();
+        cy.wait('@edit');
+
+        // The page has the answer of the failed request when its icon shows the error.
+        cy.get('[data-testid="home-sync-error-icon"]').should('exist');
+        cy.get('[data-testid="history-action-0"]').should('not.exist');
+    });
+
     it('changes the amount of an action, and saves it at once without an edit', () => {
         cy.get('[data-testid="history-day-2026-11-18"]').click();
         cy.get('[data-testid="history-action-0-time"]').click();
