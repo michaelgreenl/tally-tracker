@@ -110,6 +110,19 @@ describe('Counter history', () => {
         cy.get('[data-testid="history-action-0"]').should('not.exist');
     });
 
+    it('adds an action to the day of the sheet after that day ended', () => {
+        cy.get('[data-testid="history-day-2026-11-18"]').click();
+        cy.get('[data-testid="history-edit"]').click();
+        // The sheet stays open until 01:00 of the next day.
+        cy.tick(10 * 3_600_000);
+        cy.get('[data-testid="history-add"]').click();
+        cy.get('[data-testid="history-edit-done"]').click();
+
+        cy.wait('@edit')
+            .its('request.body.add')
+            .should('deep.equal', [{ amount: 1, at: time(18, 12) }]);
+    });
+
     it('changes the time of an action in an edit, and saves it with the check mark', () => {
         cy.get('[data-testid="history-day-2026-11-18"]').click();
         cy.get('[data-testid="history-edit"]').click();

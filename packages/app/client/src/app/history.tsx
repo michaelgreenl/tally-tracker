@@ -18,7 +18,7 @@ import { HistoryDaySheet } from '../components/history/history-day-sheet';
 import { deviceTimeZone, useCounters } from '../contexts/counter-context';
 import { useSession } from '../contexts/session-context';
 import { useCounterHistory } from '../hooks/use-counter-history';
-import { dateOf, dayRuleOf, monthSummaries } from '../utils/counter-history';
+import { dateOf, dayRuleOf, dayWindow, monthSummaries } from '../utils/counter-history';
 
 import type { ClientCounter, EditCounterChangesRequest } from '@tally/core/client';
 import type { DayRule, DaySummary, HistoryDate } from '../utils/counter-history';
@@ -149,6 +149,12 @@ function CounterHistory({ counter }: { counter: ClientCounter }) {
         });
         return () => subscription.remove();
     }, []);
+
+    // When the day ends, the next day is today, and its cell opens.
+    useEffect(() => {
+        const timer = setTimeout(() => setNow(Date.now()), dayWindow(rule, today).end - Date.now() + 1000);
+        return () => clearTimeout(timer);
+    }, [rule, today]);
 
     const openDay = useCallback((selected: HistoryDate) => {
         // The sheet keeps its day until its save ends. A save that fails opens that day again.

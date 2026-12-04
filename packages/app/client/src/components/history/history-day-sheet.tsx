@@ -163,9 +163,11 @@ export function HistoryDaySheet({
     }
 
     // A new action of today has the time of the tap. On an earlier day it starts at noon.
+    // The day of the sheet can end while the sheet is open. Then it is an earlier day.
     function addAction(tappedAt: number) {
         if (!edit) return;
-        const at = isToday ? Math.floor(tappedAt / MINUTE) * MINUTE : instantInDay(window, 12 * 60);
+        const inDay = tappedAt >= window.start && tappedAt < window.end;
+        const at = inDay ? Math.floor(tappedAt / MINUTE) * MINUTE : instantInDay(window, 12 * 60);
         newKey.current += 1;
         const action = { key: `new-${newKey.current}`, ids: [], amount: counter.increment ?? 1, at, pending: false };
         setEdit({ ...edit, draft: [...edit.draft, action] });
