@@ -288,6 +288,12 @@ function AccountCounters({ children }: PropsWithChildren) {
                     return;
                 }
 
+                // A reset that is due shows at once. The answer of the server can take seconds.
+                const due = rollCounters(countersRef.current);
+                if (due.some((counter, index) => counter !== countersRef.current[index])) {
+                    countersRef.current = due;
+                    setCounters(due);
+                }
                 const beforeFetch = countersRef.current;
                 const localCounters = await CounterService.getAllLocal();
 

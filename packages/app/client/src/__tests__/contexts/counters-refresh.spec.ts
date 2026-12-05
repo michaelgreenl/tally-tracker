@@ -71,6 +71,29 @@ beforeEach(async () => {
 afterEach(async () => {
     await act(async () => root.unmount());
     vi.unstubAllGlobals();
+    vi.useRealTimers();
+});
+
+it('shows a reset that is due before the server answers', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime('2026-11-18T12:00:00Z');
+    const daily = {
+        ...local,
+        count: 8,
+        resetInterval: 'DAILY' as const,
+        resetZone: 'UTC',
+        periodStart: '2026-11-18T00:00:00.000Z',
+    };
+    vi.mocked(CounterService.getAllLocal).mockResolvedValue([daily]);
+    vi.mocked(CounterService.fetchRemote).mockResolvedValue([daily]);
+    await act(async () => state.refreshCounters());
+    // The next day starts, and the server gives no answer.
+    vi.setSystemTime('2026-11-19T12:00:00Z');
+    vi.mocked(CounterService.fetchRemote).mockReturnValueOnce(new Promise(() => {}));
+
+    await act(async () => state.refreshCounters());
+
+    expect(state.counters[0].count).toBe(0);
 });
 
 it.each(['success', 'failure'])('finishes a manual refresh after sync %s without losing counters', async (result) => {

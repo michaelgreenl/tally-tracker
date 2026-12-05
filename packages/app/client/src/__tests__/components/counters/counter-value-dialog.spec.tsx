@@ -32,7 +32,7 @@ vi.mock('../../../components/counters/counter-number', () => ({
 }));
 vi.mock('../../../infra/feedback/haptics', () => ({ hapticFeedback: vi.fn() }));
 vi.mock('../../../contexts/counter-context', () => ({
-    useCounters: () => ({ incrementCounter, updateCounter: vi.fn() }),
+    useCounters: () => ({ counters: [], incrementCounter, updateCounter: vi.fn() }),
 }));
 
 it('changes the count sign, clears draft errors, and saves a negative decimal change', async () => {

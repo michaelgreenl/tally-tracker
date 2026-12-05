@@ -20,7 +20,7 @@ export function CounterValueDialog({
     field: 'count' | 'increment';
     onClose: () => void;
 }) {
-    const { updateCounter, incrementCounter } = useCounters();
+    const { counters, updateCounter, incrementCounter } = useCounters();
     const keyboardToolbarID = useId();
     const isIncrement = field === 'increment';
     const [draft, setDraft] = useState(String(counter[field] ?? 1));
@@ -48,7 +48,10 @@ export function CounterValueDialog({
             return;
         }
         // Apply the change from the opened value, preserving taps received while editing.
-        const amount = addCounterAmount(value, -counter.count);
+        // After a reset, the opened value is from a period that ended, so the count of now is the base.
+        const current = counters.find((item) => item.id === counter.id);
+        const base = current && current.periodStart !== counter.periodStart ? current : counter;
+        const amount = addCounterAmount(value, -base.count);
         if (!isIncrement && !counterValueSchema.safeParse(amount).success) {
             setError('This change exceeds the counter limit.');
             return;

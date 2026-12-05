@@ -285,6 +285,27 @@ describe('Counter sheet', () => {
         cy.get('[data-testid$="-progress"]').should('not.exist');
     });
 
+    it('sets the count from zero when the period ends while the count dialog is open', () => {
+        const count = '[data-testid^="counter-"][data-testid$="-count"]';
+        cy.viewport(390, 844);
+        cy.get('[data-testid="add-counter-button"]').click();
+        cy.get('[data-testid="counter-title"]').type('Water');
+        cy.get('[data-testid="counter-reset-DAILY"]').check();
+        cy.get('[data-testid="counter-form-submit"]').click();
+        cy.get('[data-testid="home-counter-form"]').should('not.exist');
+        cy.get('[data-testid$="-increase"]').click().click();
+        cy.get(count).should('have.text', '2').click();
+
+        // The next day starts, and the app becomes active again.
+        cy.clock(Date.now() + 86_400_000, ['Date']);
+        cy.document().then((page) => page.dispatchEvent(new Event('visibilitychange')));
+        cy.get(count).should('have.text', '0');
+        cy.get('[data-testid="counter-count-value"]').clear().type('3');
+        cy.get('[data-testid="counter-count-save"]').click();
+
+        cy.get(count).should('have.text', '3');
+    });
+
     it('starts a weekly period on the chosen day', () => {
         // getDay gives 3 for Wednesday and 5 for Friday.
         const periodStartsOn = (day: number) =>
