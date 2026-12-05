@@ -346,7 +346,8 @@ describe('Counter sheet', () => {
         cy.get('[data-testid="counter-reset-month-day"]').select('31');
         cy.get('[data-testid="counter-reset-time"]').type('04:30');
         cy.get('[data-testid="counter-form-submit"]').click();
-        cy.get('[data-testid="home-counter-form"]').should('not.exist');
+        // The time row stays on the page for a moment after the sheet goes away, while it fades out.
+        cy.get('[data-testid="counter-reset-time"]').should('not.exist');
         periodStartsAt(4, 30);
 
         cy.get('[data-testid$="-menu"]').click();
