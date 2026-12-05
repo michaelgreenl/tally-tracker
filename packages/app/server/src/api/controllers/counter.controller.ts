@@ -2,6 +2,7 @@ import { OK, CREATED, BAD_REQUEST, FORBIDDEN, NOT_FOUND, CONFLICT } from '@tally
 import * as counterRepository from '../../db/repositories/counter.repository.js';
 import * as userRepository from '../../db/repositories/user.repository.js';
 import { runIdempotentMutation } from '../../services/idempotency.service.js';
+import { knowsResets } from '../../util/app-version.util.js';
 import { getOnlineParticipants } from '../../socket/presence.js';
 
 import type { Request, Response } from 'express';
@@ -228,7 +229,7 @@ export const increment = async (
         }
 
         const counter = await counterRepository.increment(
-            { counterId, userId, amount, at: at ? new Date(at) : undefined },
+            { counterId, userId, amount, at: at ? new Date(at) : undefined, knowsResets: knowsResets(req) },
             tx,
         );
 

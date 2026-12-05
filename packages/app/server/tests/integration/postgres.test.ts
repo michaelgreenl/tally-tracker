@@ -833,6 +833,25 @@ describe('PostgreSQL integration', () => {
         expect((await setRule(null, null)).body.data.counter).toMatchObject({ count: 2, resetInterval: null });
     });
 
+    it('stops a decrease from an app with no version at zero on a counter that resets', async () => {
+        const account = await sharingAccount('BASIC');
+        const created = await request(app)
+            .post('/counters')
+            .set('Authorization', account.authorization)
+            .send({ title: 'Water', resetInterval: 'DAILY', resetZone: 'UTC' })
+            .expect(201);
+        const tap = (amount: number) =>
+            request(app)
+                .put(`/counters/increment/${created.body.data.counter.id}`)
+                .set('Authorization', account.authorization)
+                .send({ amount });
+
+        // Version 1.1.0 sends no version. After a reset, its Reset sends the count of the day before.
+        expect((await tap(-37).expect(200)).body.data.counter.count).toBe(0);
+        // An app that applies resets can take the count below zero.
+        expect((await tap(-2).set('X-App-Version', '1.2.0').expect(200)).body.data.counter.count).toBe(-2);
+    });
+
     it('starts a weekly period on the chosen day, and on Monday when no day is sent', async () => {
         const account = await sharingAccount('BASIC');
         const midnight = new Date().setUTCHours(0, 0, 0, 0);

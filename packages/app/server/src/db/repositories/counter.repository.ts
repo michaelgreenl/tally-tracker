@@ -278,13 +278,16 @@ export const increment = async (
     {
         counterId,
         userId,
-        amount,
+        amount: sent,
         at,
+        knowsResets = true,
     }: {
         counterId: string;
         userId: string;
         amount: number;
         at?: Date;
+        // False for an app that does not apply resets.
+        knowsResets?: boolean;
     },
     db: DbClient = prisma,
 ) => {
@@ -293,6 +296,10 @@ export const increment = async (
 
     if (!counter) return null;
 
+    // An app that does not apply resets can show the count from before a reset. Its Reset sends
+    // that count as a decrease, so a decrease from such an app stops at zero.
+    const stale = !knowsResets && counter.resetInterval && sent < 0 && counter.count >= 0;
+    const amount = stale ? Math.max(sent, 0 - counter.count) : sent;
     const now = new Date();
     // A device clock can be ahead. Never record a change in the future.
     const changedAt = at && at < now ? at : now;
