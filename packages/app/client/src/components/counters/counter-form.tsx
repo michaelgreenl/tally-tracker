@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { COUNTER_TITLE_MAX_LENGTH, counterGoalSchema, MONDAY, updateNeededMessage } from '@tally/core/client';
+import { COUNTER_TITLE_MAX_LENGTH, counterGoalSchema, MONDAY } from '@tally/core/client';
 import { AppState, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, LinearTransition, ReduceMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,8 +11,6 @@ import { fonts } from '../../theme/fonts';
 import { hapticFeedback } from '../../infra/feedback/haptics';
 import { ReminderScheduler } from '../../infra/notifications/reminder-scheduler';
 import { useCounters } from '../../contexts/counter-context';
-import { useSession } from '../../contexts/session-context';
-import { CounterService } from '../../services/counters/counter.service';
 import { REMINDER_LIMIT_MESSAGE, REMINDER_PERMISSION_MESSAGE } from '../../utils/reminders';
 import { FieldLabel, FormField } from '../shared/auth-form';
 import { CounterSheet } from './counter-sheet';
@@ -141,33 +139,7 @@ type CounterFormProps = {
 
 export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormProps) {
     const counterState = useCounters();
-    const userId = useSession().user?.id;
     const insets = useSafeAreaInsets();
-    // `counter` is the counter from when the sheet opened. Its reset rule comes from the list,
-    // because the server can refuse a rule after the sheet saved it.
-    const interval = counterState.counters.find((item) => item.id === counter?.id)?.resetInterval ?? null;
-    // A shared counter gets its first reset only when each member has an updated app.
-    // The server refuses the change in the same cases.
-    const gatedId = visible && counter?.type === 'SHARED' && !interval ? counter.id : '';
-    const [block, setBlock] = useState({ counterId: '', message: '' });
-    const resetBlock = block.counterId === gatedId ? block.message : '';
-
-    useEffect(() => {
-        if (!gatedId) return;
-        let current = true;
-        void CounterService.members(gatedId)
-            .then(({ data }) => {
-                const behind = (data ?? []).filter((member) => member.needsUpdate);
-                const others = behind.filter((member) => member.id !== userId).map((member) => member.username);
-                if (current)
-                    setBlock({ counterId: gatedId, message: behind.length ? updateNeededMessage(others) : '' });
-            })
-            // Without an answer, the server checks the members when the change syncs.
-            .catch(() => undefined);
-        return () => {
-            current = false;
-        };
-    }, [gatedId, userId]);
     const [settings, setSettings] = useState(() => settingsOf(counter));
     // A reminder stays on this device. It does not go to the server with the other settings.
     const savedReminder = counter && counterState.reminders[counter.id];
@@ -188,13 +160,6 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
             setReminder(reminderSettingsOf(savedReminder));
             setErrors({});
         }
-    }
-
-    // After the server refuses a rule, the counter has no rule again, and the sheet shows that.
-    const [shownInterval, setShownInterval] = useState(interval);
-    if (interval !== shownInterval) {
-        setShownInterval(interval);
-        if (visible) setSettings((current) => ({ ...current, reset: interval ?? 'NEVER' }));
     }
 
     useEffect(() => {
@@ -412,7 +377,7 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
                     <Animated.View layout={rowLayout} style={styles.group}>
                         <FieldLabel
                             label='Reset'
-                            error={errors.reset || resetBlock}
+                            error={errors.reset}
                             style={styles.labelRow}
                             testID='counter-reset-error'
                         />
@@ -421,7 +386,7 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
                             selected={settings.reset}
                             options={RESET_OPTIONS}
                             onSelect={(reset) => change({ reset }, 'now')}
-                            disabled={loading || Boolean(resetBlock)}
+                            disabled={loading}
                             testID='counter-reset'
                         />
                         {settings.reset === 'WEEKLY' && (
