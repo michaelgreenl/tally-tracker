@@ -193,6 +193,24 @@ describe('history day summaries', () => {
         ]);
     });
 
+    it('starts the count of a counter at its period start after its reset rule went away', () => {
+        // The counter reset each day until 19 November. Its count is the 4 of that day.
+        const summaries = monthSummaries(
+            { ...counter, count: 4, periodStart: '2026-11-19T00:00:00.000Z' },
+            utc,
+            [change('2026-11-18T08:00:00Z', 8), change('2026-11-19T08:00:00Z', 3), change('2026-11-20T08:00:00Z', 1)],
+            0,
+            2026,
+            11,
+        );
+
+        expect([...summaries].map(([day, { count }]) => [day, count])).toEqual([
+            [18, 8],
+            [19, 3],
+            [20, 4],
+        ]);
+    });
+
     it('gives a day with actions of a counter with no goal its count at the end of the day', () => {
         const weekly: ClientCounter = { ...counter, resetInterval: 'WEEKLY', resetZone: 'UTC' };
         const changes = [change('2026-10-30T08:00:00Z', 4), change('2026-11-03T08:00:00Z', 2)];

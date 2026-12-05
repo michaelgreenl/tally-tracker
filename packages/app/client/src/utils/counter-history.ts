@@ -102,14 +102,19 @@ export function monthSummaries(
             (total, change) => (change.at >= from && change.at < to ? addCounterAmount(total, change.amount) : total),
             0,
         );
+    const countStart = counter.periodStart ? Date.parse(counter.periodStart) : -Infinity;
     const summaries = new Map<number, DaySummary>();
     for (let day = 1; day <= daysInMonth(year, month); day += 1) {
         const window = dayWindow(rule, { year, month, day });
         if (!dayActions(changes, window).length) continue;
-        // A counter that resets starts each period at zero. A counter with no reset has one running count.
+        // A counter that resets starts each period at zero. A counter with no reset has one running
+        // count. After its reset rule went away, that count starts at its period start, and an
+        // earlier day shows only its own changes.
         const count = hasResetRule(counter)
             ? sum(periodStartAt(counter, window.start), window.end)
-            : addCounterAmount(countBefore ?? 0, sum(-Infinity, window.end));
+            : window.end <= countStart
+              ? sum(window.start, window.end)
+              : addCounterAmount(countBefore ?? 0, sum(countStart, window.end));
         summaries.set(day, { count, reached: counter.goal != null && count >= counter.goal });
     }
     return summaries;

@@ -372,6 +372,41 @@ describe('PostgreSQL integration', () => {
         await read(account.authorization, '2026-01-10T00:00:00.000Z', '2026-09-01T00:00:00.000Z').expect(422);
     });
 
+    it('keeps the count of a counter whose reset rule went away apart from its earlier changes', async () => {
+        const account = await sharingAccount('BASIC');
+        const authorization = account.authorization;
+        const created = await request(app)
+            .post('/counters')
+            .set('Authorization', authorization)
+            .send({ title: 'Water', resetInterval: 'DAILY', resetZone: 'America/Chicago' })
+            .expect(201);
+        const counterId = created.body.data.counter.id;
+        // 36 hours ago is in a period that ended.
+        const before = new Date(Date.now() - 36 * 3_600_000);
+        for (const tap of [{ amount: 5, at: before.toISOString() }, { amount: 2 }]) {
+            await request(app).put(`/counters/increment/${counterId}`).set('Authorization', authorization).send(tap);
+        }
+        await request(app)
+            .put(`/counters/update/${counterId}`)
+            .set('Authorization', authorization)
+            .send({ resetInterval: null, resetZone: null })
+            .expect(200);
+
+        const history = await request(app)
+            .get(`/counters/${counterId}/changes`)
+            .set('Authorization', authorization)
+            .query({ from: new Date(before.getTime() - 3_600_000).toISOString(), to: new Date().toISOString() });
+        expect(history.body.data.countBefore).toBe(0);
+
+        const old = await prisma.counterChange.findFirstOrThrow({ where: { counterId, amount: 5 } });
+        const edited = await request(app)
+            .put(`/counters/${counterId}/changes`)
+            .set('Authorization', authorization)
+            .send({ remove: [String(old.id)] })
+            .expect(200);
+        expect(edited.body.data.counter.count).toBe(2);
+    });
+
     it('edits the history of a counter that resets, and counts only the changes of the current period', async () => {
         const account = await sharingAccount('BASIC');
         const created = await request(app)
@@ -795,7 +830,7 @@ describe('PostgreSQL integration', () => {
         expect((await read()).count).toBe(2);
         expect(await prisma.counterChange.count({ where: { counterId } })).toBe(4);
 
-        expect((await setRule(null, null)).body.data.counter).toMatchObject({ count: 2, periodStart: null });
+        expect((await setRule(null, null)).body.data.counter).toMatchObject({ count: 2, resetInterval: null });
     });
 
     it('starts a weekly period on the chosen day, and on Monday when no day is sent', async () => {

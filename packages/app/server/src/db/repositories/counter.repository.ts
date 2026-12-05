@@ -341,7 +341,7 @@ export const increment = async (
     return db.counter
         .update({
             where: { id: counterId },
-            data: counter.resetInterval
+            data: counter.periodStart
                 ? {
                       // The counter read above has any due reset applied. A late tap stays out of the new period.
                       count: countsInPeriod(counter, changedAt.getTime())
@@ -370,9 +370,11 @@ export const getChanges = async (
         select: { id: true, amount: true, at: true },
     });
     // A counter with no reset has one running count: the count now, without the changes from `from` on.
+    // After its reset rule went away, the count has only the changes from its period start on.
+    const start = counter.periodStart && new Date(counter.periodStart) > from ? new Date(counter.periodStart) : from;
     const later = counter.resetInterval
         ? null
-        : await db.counterChange.aggregate({ where: { counterId, at: { gte: from } }, _sum: { amount: true } });
+        : await db.counterChange.aggregate({ where: { counterId, at: { gte: start } }, _sum: { amount: true } });
 
     return {
         changes: changes.map((change) => ({
@@ -411,8 +413,7 @@ export const editChanges = async (
     // A device clock can be ahead. Never record a change in the future.
     const past = (at: Date) => (at < now ? at : now);
     // The count has only the changes of the current period. The counter read above has any due reset applied.
-    const counted = (amount: number, at: Date) =>
-        !counter.resetInterval || countsInPeriod(counter, at.getTime()) ? amount : 0;
+    const counted = (amount: number, at: Date) => (countsInPeriod(counter, at.getTime()) ? amount : 0);
 
     const rows = await db.counterChange.findMany({
         where: { counterId, id: { in: [...remove, ...move.flatMap((item) => item.ids)] } },

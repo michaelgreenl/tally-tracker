@@ -139,6 +139,7 @@ export function rollCounter<T extends Resettable>(counter: T, now: number): T {
 }
 
 // A change from a period that has ended stays in the history, but not in the current count.
+// A counter with no reset can have a period start too: the start of its count, from when its rule went away.
 export function countsInPeriod(counter: Resettable, at: number) {
     return !counter.periodStart || at >= Date.parse(counter.periodStart);
 }
@@ -154,7 +155,9 @@ export function withResetRule<T extends Resettable>(counter: T, rule: ResetRule,
             resetWeekday: null,
             resetMonthDay: null,
             resetMinute: null,
-            periodStart: null,
+            // The count is the count of the last period. Its start stays, so the history knows
+            // which changes the count has.
+            periodStart: current.periodStart ?? null,
         };
     }
     // Only the fields that the interval uses are kept.
