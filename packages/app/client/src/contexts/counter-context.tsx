@@ -490,7 +490,15 @@ function AccountCounters({ children }: PropsWithChildren) {
                             periodStart,
                         };
                     }),
-                session.isAuthenticated ? () => CounterService.update(counterId, cleanUpdates, scope) : undefined,
+                session.isAuthenticated
+                    ? () =>
+                          CounterService.update(
+                              counterId,
+                              // The server starts the rule at this time, also when the change syncs later.
+                              changesReset ? { ...cleanUpdates, at: new Date().toISOString() } : cleanUpdates,
+                              scope,
+                          )
+                    : undefined,
             );
             return ok();
         } catch (error: unknown) {

@@ -852,6 +852,37 @@ describe('PostgreSQL integration', () => {
         expect((await tap(-2).set('X-App-Version', '1.2.0').expect(200)).body.data.counter.count).toBe(-2);
     });
 
+    it('starts a rule that changed on a device offline at the time of the change', async () => {
+        const account = await sharingAccount('BASIC');
+        const authorization = account.authorization;
+        const created = await request(app)
+            .post('/counters')
+            .set('Authorization', authorization)
+            .send({ title: 'Water', resetInterval: 'DAILY', resetZone: 'UTC' })
+            .expect(201);
+        const counter = created.body.data.counter;
+        // The device has a count of 8 from the day before. It did not sync on that day.
+        const dayBefore = Date.parse(counter.periodStart) - 86_400_000;
+        await prisma.counter.update({
+            where: { id: counter.id },
+            data: { count: 8, periodStart: new Date(dayBefore) },
+        });
+        const time = (hours: number) => new Date(dayBefore + hours * 3_600_000).toISOString();
+
+        await request(app)
+            .put(`/counters/update/${counter.id}`)
+            .set('Authorization', authorization)
+            .send({ resetInterval: null, resetZone: null, at: time(10) })
+            .expect(200);
+        const tapped = await request(app)
+            .put(`/counters/increment/${counter.id}`)
+            .set('Authorization', authorization)
+            .send({ amount: 1, at: time(11) })
+            .expect(200);
+
+        expect(tapped.body.data.counter.count).toBe(9);
+    });
+
     it('starts a weekly period on the chosen day, and on Monday when no day is sent', async () => {
         const account = await sharingAccount('BASIC');
         const midnight = new Date().setUTCHours(0, 0, 0, 0);

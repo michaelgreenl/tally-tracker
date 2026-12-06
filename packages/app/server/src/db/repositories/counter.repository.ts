@@ -35,7 +35,7 @@ type SerializedCounter<T> = Omit<T, 'count' | 'increment' | 'goal' | 'periodStar
 };
 
 // A reset that is due shows in every response. The next count change saves it.
-const serializeCounter = <T extends CounterRow>(counter: T): SerializedCounter<T> =>
+const serializeCounter = <T extends CounterRow>(counter: T, now = Date.now()): SerializedCounter<T> =>
     rollCounter<SerializedCounter<T>>(
         {
             ...counter,
@@ -44,7 +44,7 @@ const serializeCounter = <T extends CounterRow>(counter: T): SerializedCounter<T
             goal: counter.goal === null ? null : Number(counter.goal),
             periodStart: counter.periodStart?.toISOString() ?? null,
         },
-        Date.now(),
+        now,
     );
 
 // A reset reads the count and writes it again. The lock makes a concurrent tap wait.
@@ -130,12 +130,14 @@ export const getAllByUser = async (userId: string) =>
                 updatedAt: 'desc',
             },
         })
-        .then((counters) => counters.map(serializeCounter));
+        .then((counters) => counters.map((counter) => serializeCounter(counter)));
 
-// Authorization check: user must be the owner OR have an accepted share
+// Authorization check: user must be the owner OR have an accepted share.
+// `now` is the time at which a due reset applies.
 export const getByIdOrShare = async (
     { counterId, userId }: { counterId: string; userId: string },
     db: DbClient = prisma,
+    now = Date.now(),
 ) =>
     await db.counter
         .findFirst({
@@ -154,7 +156,7 @@ export const getByIdOrShare = async (
                 ],
             },
         })
-        .then((counter) => counter && serializeCounter(counter));
+        .then((counter) => counter && serializeCounter(counter, now));
 
 export const share = async (input: { counterId: string; userId: string }, db: DbClient = prisma) => {
     const counter = await getByIdOrShare(input, db);
@@ -234,11 +236,25 @@ export const getMembers = async (counterId: string, userId: string): Promise<Cou
     });
 };
 
+// The time at which a new reset rule starts. A device can send a rule change long after the user
+// made it. The rule starts at the time of the change when the server recorded nothing for the
+// counter after that time. If not, it starts now.
+const ruleTime = async (counterId: string, at: string | undefined, db: DbClient) => {
+    const now = Date.now();
+    const changedAt = at ? new Date(at) : null;
+    if (!changedAt || changedAt.getTime() >= now) return now;
+    const [later, saved] = await Promise.all([
+        db.counterChange.findFirst({ where: { counterId, at: { gt: changedAt } }, select: { id: true } }),
+        db.counter.findUnique({ where: { id: counterId }, select: { periodStart: true } }),
+    ]);
+    return later || (saved?.periodStart && saved.periodStart > changedAt) ? now : changedAt.getTime();
+};
+
 export const put = async (
     {
         counterId,
         userId,
-        data: { resetInterval, resetZone, resetWeekday, resetMonthDay, resetMinute, ...fields },
+        data: { resetInterval, resetZone, resetWeekday, resetMonthDay, resetMinute, at, ...fields },
     }: {
         counterId: string;
         userId: string;
@@ -248,13 +264,14 @@ export const put = async (
 ) => {
     const changesRule = resetInterval !== undefined && resetZone !== undefined;
     if (changesRule) await lockCounter(counterId, db);
-    const counter = await getByIdOrShare({ counterId, userId }, db);
+    const changedAt = changesRule ? await ruleTime(counterId, at, db) : Date.now();
+    const counter = await getByIdOrShare({ counterId, userId }, db, changedAt);
 
     if (!counter) return null;
 
     // A request that does not change the rule leaves these columns as they are.
     const rule = changesRule
-        ? withResetRule(counter, { resetInterval, resetZone, resetWeekday, resetMonthDay, resetMinute }, Date.now())
+        ? withResetRule(counter, { resetInterval, resetZone, resetWeekday, resetMonthDay, resetMinute }, changedAt)
         : undefined;
 
     return db.counter

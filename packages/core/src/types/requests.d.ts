@@ -81,6 +81,8 @@ export interface UpdateCounterRequest {
     // Send the interval and the zone together. The zone is an IANA name, for example America/Chicago.
     resetInterval?: ResetIntervalType | null;
     resetZone?: string | null;
+    // ISO time at which the user changed the reset rule. A device can send the change much later.
+    at?: string;
     // The day that starts a weekly period: 1 is Sunday and 7 is Saturday.
     resetWeekday?: number | null;
     // The day of the month that starts a monthly period, 1 to 31. A shorter month uses its last day.

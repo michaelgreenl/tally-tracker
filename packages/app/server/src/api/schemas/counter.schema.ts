@@ -89,6 +89,7 @@ export const updateCounterSchema = z.object({
             resetWeekday: resetWeekdaySchema.optional(),
             resetMonthDay: resetMonthDaySchema.optional(),
             resetMinute: resetMinuteSchema.optional(),
+            at: z.iso.datetime().optional(),
         })
         .refine(hasWholeResetRule, resetRuleError),
 });
