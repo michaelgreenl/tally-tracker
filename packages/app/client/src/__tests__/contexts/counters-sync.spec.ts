@@ -413,6 +413,25 @@ it('does not add a counter when this device refuses its reminder', async () => {
     expect(await CounterStorage.getAll()).toEqual([initial, other]);
 });
 
+it('removes a reminder when the other saved reminders are above the iOS limit', async () => {
+    await act(async () => root.unmount());
+    // Reminders of a guest and of the account can add up above the limit after a sign-in.
+    const everyDay = [1, 2, 3, 4, 5, 6, 7];
+    const times = Array.from({ length: 65 }, (_, minute) => minute);
+    bridge.values.set(
+        'app_reminders',
+        JSON.stringify({
+            [initial.id]: { times: [540], weekdays: everyDay },
+            [other.id]: { times, weekdays: everyDay },
+        }),
+    );
+    root = createRoot(document.createElement('div'));
+    await act(async () => root.render(createElement(CounterProvider, null, createElement(Probe))));
+    await act(async () => {
+        expect((await state.setReminder(initial.id, null)).success).toBe(true);
+    });
+});
+
 it('rejects an overlong name before changing local storage or the queue', async () => {
     await act(async () => {
         expect((await state.createCounter('x'.repeat(51), '#000000' as HexColor)).success).toBe(false);

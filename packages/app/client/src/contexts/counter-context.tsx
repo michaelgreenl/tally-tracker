@@ -540,7 +540,8 @@ function AccountCounters({ children }: PropsWithChildren) {
             const { [counterId]: _old, ...others } = await savedReminders.current!;
             const next = reminder ? { ...others, [counterId]: reminder } : others;
             const counters = draft ? [...countersRef.current, draft] : countersRef.current;
-            if (reminderRequests(counters, next).length > REMINDER_LIMIT) {
+            // A removal always works, also when the saved reminders are above the limit.
+            if (reminder && reminderRequests(counters, next).length > REMINDER_LIMIT) {
                 return fail(REMINDER_LIMIT_MESSAGE);
             }
             await ReminderStorage.set(counterId, reminder);

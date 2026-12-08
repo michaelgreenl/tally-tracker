@@ -7,6 +7,7 @@ import type { ReminderRequest } from '../../utils/reminders';
 
 // The app sets no foreground handler, so iOS does not show a reminder while Tally is open.
 let applied: string | null = null;
+let latest: ReminderRequest[] = [];
 let queue = Promise.resolve();
 
 const isAllowed = (settings: Notifications.NotificationPermissionsStatus) =>
@@ -23,9 +24,10 @@ export const ReminderScheduler = {
 
     openSettings: () => Linking.openSettings(),
 
-    // Runs one at a time, so the latest requests win.
+    // Runs one at a time. Each run applies the latest requests, so a quick series of changes schedules once.
     apply(requests: ReminderRequest[]) {
-        const run = queue.then(() => applyNow(requests));
+        latest = requests;
+        const run = queue.then(() => applyNow(latest));
         queue = run.catch(() => undefined);
         return run;
     },
@@ -35,6 +37,8 @@ export const ReminderScheduler = {
 async function applyNow(requests: ReminderRequest[]) {
     const signature = JSON.stringify(requests);
     if (signature === applied) return;
+    // The schedule changes from here. It matches a set again only after each request of the set is scheduled.
+    applied = null;
     const keep = new Set(requests.map((request) => request.identifier));
     const scheduled = await Notifications.getAllScheduledNotificationsAsync();
     await Promise.all(
@@ -42,6 +46,8 @@ async function applyNow(requests: ReminderRequest[]) {
             .filter(({ identifier }) => identifier.startsWith(REMINDER_PREFIX) && !keep.has(identifier))
             .map(({ identifier }) => Notifications.cancelScheduledNotificationAsync(identifier)),
     );
+    // iOS refuses each request while notifications are off. A later apply schedules them.
+    if (!isAllowed(await Notifications.getPermissionsAsync())) return;
     // A request with an existing identifier replaces it, with the current title and time.
     for (const { identifier, counterId, title, weekday, hour, minute } of requests) {
         await Notifications.scheduleNotificationAsync({

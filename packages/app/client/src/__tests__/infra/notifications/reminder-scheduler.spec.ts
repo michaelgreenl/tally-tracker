@@ -1,13 +1,16 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 
 // The mock keeps the device's scheduled identifiers, so tests check the final schedule.
-const device = vi.hoisted(() => ({ scheduled: [] as string[] }));
+const device = vi.hoisted(() => ({ scheduled: [] as string[], allowed: true }));
 const notifications = vi.hoisted(() => ({
     getAllScheduledNotificationsAsync: vi.fn(async () => device.scheduled.map((identifier) => ({ identifier }))),
     cancelScheduledNotificationAsync: vi.fn(async (identifier: string) => {
         device.scheduled = device.scheduled.filter((item) => item !== identifier);
     }),
+    getPermissionsAsync: vi.fn(async () => ({ granted: device.allowed })),
+    // iOS refuses a request while notifications are off.
     scheduleNotificationAsync: vi.fn(async ({ identifier }: { identifier: string; trigger: unknown }) => {
+        if (!device.allowed) throw new Error('Notifications are not allowed');
         device.scheduled = [...device.scheduled.filter((item) => item !== identifier), identifier];
     }),
 }));
@@ -24,6 +27,7 @@ const steps = { identifier: 'reminder-b-2', counterId: 'b', title: 'Steps', week
 beforeEach(() => {
     vi.resetModules();
     vi.clearAllMocks();
+    device.allowed = true;
 });
 
 it('replaces stale reminders, keeps other notifications, and schedules each reminder trigger', async () => {
@@ -37,7 +41,7 @@ it('replaces stale reminders, keeps other notifications, and schedules each remi
     ]);
 });
 
-it('skips an unchanged set, and keeps the latest of two quick changes', async () => {
+it('skips an unchanged set, and applies only the latest of two quick changes', async () => {
     const { ReminderScheduler } = await import('../../../infra/notifications/reminder-scheduler.ios');
     device.scheduled = [];
     await ReminderScheduler.apply([water]);
@@ -45,4 +49,17 @@ it('skips an unchanged set, and keeps the latest of two quick changes', async ()
     expect(notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
     await Promise.all([ReminderScheduler.apply([steps]), ReminderScheduler.apply([])]);
     expect(device.scheduled).toEqual([]);
+    expect(notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
+});
+
+it('removes a reminder while notifications are off, and schedules it again after they are on', async () => {
+    const { ReminderScheduler } = await import('../../../infra/notifications/reminder-scheduler.ios');
+    device.scheduled = [];
+    await ReminderScheduler.apply([water, steps]);
+    device.allowed = false;
+    await ReminderScheduler.apply([water]);
+    expect(device.scheduled).toEqual(['reminder-a-daily']);
+    device.allowed = true;
+    await ReminderScheduler.apply([water, steps]);
+    expect(device.scheduled.sort()).toEqual(['reminder-a-daily', 'reminder-b-2']);
 });
