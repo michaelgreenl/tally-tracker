@@ -1,7 +1,8 @@
 import { OK, UNAUTHORIZED } from '@tally/core/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import apiFetch, { ApiError, REQUEST_FAILED_MESSAGE, setUnauthorizedHandler } from '../../../infra/http/api';
+import { REQUEST_FAILED_MESSAGE } from '@tally/core/client';
+import apiFetch, { ApiError, setUnauthorizedHandler } from '../../../infra/http/api';
 import { changeSession, SessionChangedError, writeSession } from '../../../services/session/session-scope';
 
 const { fetchMock, tokens, tokenStorage } = vi.hoisted(() => ({
@@ -330,10 +331,7 @@ describe('apiFetch', () => {
                 }),
         );
 
-        const request = expect(apiFetch('/counters')).rejects.toMatchObject({
-            message: 'Network timeout',
-            status: 408,
-        });
+        const request = expect(apiFetch('/counters')).rejects.toMatchObject({ status: 408 });
         await vi.advanceTimersByTimeAsync(10_000);
 
         await request;

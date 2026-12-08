@@ -102,7 +102,7 @@ function MethodsDialog({ onClose, onBusyChange }: { onClose: () => void; onBusyC
             dismissOnBackdropPress
             onRequestClose={close}
             title='Sign-in methods'
-            description='Connect another way to sign in.'
+            description='Connect another way'
             testID='sign-in-methods-dialog'
         >
             {loading ? (
@@ -126,7 +126,7 @@ function MethodsDialog({ onClose, onBusyChange }: { onClose: () => void; onBusyC
                                 onSuccess={() => connected('google')}
                             />
                         ) : (
-                            <Text style={styles.unavailable}>Google sign-in is unavailable.</Text>
+                            <Text style={styles.unavailable}>Unavailable</Text>
                         )}
                         {methods.apple ? (
                             <Connected provider='Apple' />
@@ -139,7 +139,7 @@ function MethodsDialog({ onClose, onBusyChange }: { onClose: () => void; onBusyC
                                 onSuccess={() => connected('apple')}
                             />
                         ) : (
-                            <Text style={styles.unavailable}>Connect Apple in the iOS app.</Text>
+                            <Text style={styles.unavailable}>Connect in the iOS app</Text>
                         )}
                     </View>
                 )

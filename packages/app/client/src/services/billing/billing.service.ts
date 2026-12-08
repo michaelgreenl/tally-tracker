@@ -81,16 +81,15 @@ export const BillingService = {
 };
 
 export function purchaseNotice(error: unknown, fallback = 'Purchase failed. Try again.'): string | null {
-    if (error instanceof ApiError && error.status === 403) return 'Verify your email to continue.';
+    if (error instanceof ApiError && error.status === 403) return 'Verify your email first';
     if (typeof error === 'object' && error !== null) {
         if ('userCancelled' in error && error.userCancelled === true) return null;
         if ('code' in error) {
             // RevenueCat's stable purchase error codes; do not expose provider diagnostics in the UI.
             if (String(error.code) === '1') return null;
-            if (String(error.code) === '20') return 'Payment awaiting approval.';
-            if (['7', '13'].includes(String(error.code)))
-                return 'Sign in to the Tally account that owns this purchase.';
-            if (String(error.code) === '6') return 'Already purchased. Try Restore purchases.';
+            if (String(error.code) === '20') return 'Payment needs approval';
+            if (['7', '13'].includes(String(error.code))) return 'On another Tally account';
+            if (String(error.code) === '6') return 'Tap Restore purchases';
         }
     }
     return fallback;

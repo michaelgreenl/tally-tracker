@@ -14,6 +14,7 @@ import { Snackbar } from '../components/shared/snackbar';
 import { TallyBrand } from '../components/shared/tally-brand';
 import { billingApiKey, BillingService, purchaseNotice } from '../services/billing/billing.service';
 import { useSession } from '../contexts/session-context';
+import { REQUEST_FAILED_MESSAGE } from '@tally/core/client';
 
 // Guests and the web can preview plans; native checkout always uses the store's package and price.
 const plans = [
@@ -93,23 +94,16 @@ function UpgradeContent({ session }: { session: ReturnType<typeof useSession> })
                     ? 'Premium is active.'
                     : action === 'restore'
                       ? 'No purchases to restore.'
-                      : 'Purchase received. Try Restore purchases.',
+                      : 'Tap Restore purchases',
             );
         } catch (error) {
             if (currentUserId.current !== userId) return;
             if (completed) {
                 if (action === 'purchase') setNeedsRestore(true);
-                setMessage(
-                    action === 'purchase'
-                        ? 'Couldn’t verify purchase. Try Restore purchases.'
-                        : 'Couldn’t restore purchases. Try again.',
-                );
+                setMessage(action === 'purchase' ? 'Tap Restore purchases' : 'Restore failed. Try again.');
             } else {
                 setMessage(
-                    purchaseNotice(
-                        error,
-                        action === 'restore' ? 'Couldn’t restore purchases. Try again.' : undefined,
-                    ) ?? '',
+                    purchaseNotice(error, action === 'restore' ? 'Restore failed. Try again.' : undefined) ?? '',
                 );
             }
         } finally {
@@ -158,9 +152,7 @@ function UpgradeContent({ session }: { session: ReturnType<typeof useSession> })
                         {!session.isAuthenticated && (
                             <View style={styles.freeAccount} testID='upgrade-free-account'>
                                 <Text style={styles.sectionTitle}>Just need more counters?</Text>
-                                <Text style={styles.copy}>
-                                    A free account includes unlimited personal counters and sync across devices.
-                                </Text>
+                                <Text style={styles.copy}>Free: unlimited counters and sync</Text>
                                 <AuthLink
                                     href='/register'
                                     style={StyleSheet.flatten([styles.textAction, styles.accountAction])}
@@ -184,9 +176,6 @@ function UpgradeContent({ session }: { session: ReturnType<typeof useSession> })
                         {session.isPremium ? (
                             <View style={styles.activeAccess} testID='upgrade-active'>
                                 <Text style={styles.sectionTitle}>Premium is active</Text>
-                                <Text style={styles.copy}>
-                                    Your account already has access to all Premium features.
-                                </Text>
                             </View>
                         ) : (
                             <View style={styles.planSection} testID='upgrade-plans'>
@@ -291,7 +280,7 @@ function UpgradeContent({ session }: { session: ReturnType<typeof useSession> })
                                         onPress={() => {
                                             if (managementURL)
                                                 void Linking.openURL(managementURL).catch(() =>
-                                                    setMessage('Couldn’t open subscriptions. Try again.'),
+                                                    setMessage(REQUEST_FAILED_MESSAGE),
                                                 );
                                         }}
                                         style={({ pressed }) => [styles.restoreButton, pressed && styles.pressed]}
@@ -307,10 +296,10 @@ function UpgradeContent({ session }: { session: ReturnType<typeof useSession> })
                                         lineBreakStrategyIOS='standard'
                                     >
                                         {managementURL
-                                            ? 'Finish cancellation in your store settings.'
+                                            ? 'Finish in your store settings'
                                             : apiKey.startsWith('test_')
-                                              ? 'Test subscriptions expire automatically.'
-                                              : 'Cancel in the store where you subscribed.'}
+                                              ? 'Test subscriptions expire'
+                                              : 'Cancel in your store settings'}
                                     </Text>
                                 </View>
                             )}
@@ -356,19 +345,17 @@ function UpgradeContent({ session }: { session: ReturnType<typeof useSession> })
                                         testID='upgrade-disclosure'
                                     >
                                         {Platform.OS === 'web'
-                                            ? 'Purchase and restore in the Tally iOS or Android app.'
+                                            ? 'Purchase in the Tally mobile app'
                                             : !available
                                               ? 'Purchases are unavailable in this build.'
                                               : !session.isAuthenticated
-                                                ? 'Sign in or create an account to purchase or restore.'
-                                                : 'Subscriptions renew automatically. Cancel in your store settings. Lifetime is a one-time purchase.'}
+                                                ? 'Sign in to purchase or restore'
+                                                : 'Subscriptions renew until you cancel'}
                                     </Text>
                                 </>
                             )}
                             {session.isPremium && Platform.OS === 'web' && (
-                                <Text style={[styles.copy, styles.disclosure]}>
-                                    Manage subscriptions in the Tally iOS or Android app.
-                                </Text>
+                                <Text style={[styles.copy, styles.disclosure]}>Manage in the Tally mobile app</Text>
                             )}
                             <View style={styles.legalLinks}>
                                 <AuthLink href='/legal/terms' style={styles.textAction} textStyle={styles.legalText}>

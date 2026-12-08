@@ -73,7 +73,7 @@ export function CounterMembersDialog({
                 .catch((error: unknown) => {
                     if (request !== version || scope !== getSessionScope()) return;
                     setMembers([]);
-                    setError(getErrorMessage(error, 'Could not load members.'));
+                    setError(getErrorMessage(error));
                 })
                 .finally(() => {
                     if (request === version) setLoading(false);
@@ -104,7 +104,7 @@ export function CounterMembersDialog({
             setRetry((value) => value + 1);
             void refreshCounters();
         } catch (error) {
-            if (scope === getSessionScope()) setRemoveError(getErrorMessage(error, 'Could not remove participant.'));
+            if (scope === getSessionScope()) setRemoveError(getErrorMessage(error));
         } finally {
             setRemoving(false);
         }

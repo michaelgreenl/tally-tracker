@@ -14,7 +14,7 @@ export type ReminderRequest = {
 };
 
 export const REMINDER_PREFIX = 'reminder-';
-export const REMINDER_PERMISSION_MESSAGE = 'Notifications are off - Settings';
+export const REMINDER_PERMISSION_MESSAGE = 'Turn on notifications';
 export const REMINDER_LIMIT_MESSAGE = 'Too many reminders';
 // iOS keeps at most 64 scheduled notifications for each app.
 export const REMINDER_LIMIT = 64;

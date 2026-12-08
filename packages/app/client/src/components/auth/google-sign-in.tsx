@@ -90,8 +90,8 @@ export function GoogleSignIn({ connect = false, disabled, busy, rememberMe, onBu
             } else if (!connect && 'code' in result && result.code === 'GOOGLE_LINK_REQUIRED') {
                 setLinkToken(idToken);
             } else if (existingPassword !== undefined) {
-                setLinkError(result.message || 'Google sign-in failed. Try again.');
-            } else onError(result.message || 'Google sign-in failed. Try again.');
+                setLinkError(result.message || 'Google sign-in failed');
+            } else onError(result.message || 'Google sign-in failed');
         } catch (error) {
             if (active.current && scope.current === getSessionScope()) onError(getErrorMessage(error));
         } finally {

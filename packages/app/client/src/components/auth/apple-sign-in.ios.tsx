@@ -52,7 +52,7 @@ export function AppleSignIn({
             const result = connect ? await AuthService.connectApple(request) : await session.login(request);
             if (focus.current !== startedFocus) return;
             if (!result.success) {
-                onError(result.message || 'Apple sign-in failed. Try again.');
+                onError(result.message || 'Apple sign-in failed');
                 return;
             }
             if (connect) {
@@ -68,7 +68,7 @@ export function AppleSignIn({
                 scope === getSessionScope() &&
                 !(error && typeof error === 'object' && 'code' in error && error.code === 'ERR_REQUEST_CANCELED')
             ) {
-                onError(error instanceof ApiError ? getErrorMessage(error) : 'Apple sign-in failed. Try again.');
+                onError(error instanceof ApiError ? getErrorMessage(error) : 'Apple sign-in failed');
             }
         } finally {
             pending.current = false;

@@ -6,8 +6,8 @@ export const COUNTER_TITLE_MAX_LENGTH = 50;
 export const counterTitleSchema = z
     .string()
     .trim()
-    .min(1, 'Name is required.')
-    .max(COUNTER_TITLE_MAX_LENGTH, 'Name must be 50 characters or less.');
+    .min(1, 'Required')
+    .max(COUNTER_TITLE_MAX_LENGTH, 'Must be 50 characters or less');
 
 export const counterValueSchema = z
     .number()
@@ -15,7 +15,7 @@ export const counterValueSchema = z
     .max(COUNTER_MAX)
     .refine((value) => value === Math.round(value * COUNTER_SCALE) / COUNTER_SCALE, 'Use at most 6 decimal places.');
 export const counterIncrementSchema = counterValueSchema.positive('Enter an increment greater than 0.');
-export const counterMetricSchema = z.string().trim().max(80, 'Metric must be 80 characters or less.').nullable();
+export const counterMetricSchema = z.string().trim().max(80, 'Must be 80 characters or less').nullable();
 export const counterGoalSchema = counterValueSchema.positive('Enter a goal greater than 0.').nullable();
 
 export function addCounterAmount(count: number, amount: number) {

@@ -9,3 +9,6 @@ export const REQUEST_TIMEOUT = 408;
 export const CONFLICT = 409;
 export const UNPROCESSABLE_ENTITY = 422;
 export const SERVER_ERROR = 500;
+
+// The text that a person sees when a request fails for a reason that they cannot fix.
+export const REQUEST_FAILED_MESSAGE = 'Something went wrong';

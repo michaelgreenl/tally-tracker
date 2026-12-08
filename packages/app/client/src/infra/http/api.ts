@@ -1,4 +1,11 @@
-import { APP_VERSION_HEADER, OK_NO_CONTENT, REQUEST_TIMEOUT, SERVER_ERROR, UNAUTHORIZED } from '@tally/core/client';
+import {
+    APP_VERSION_HEADER,
+    OK_NO_CONTENT,
+    REQUEST_FAILED_MESSAGE,
+    REQUEST_TIMEOUT,
+    SERVER_ERROR,
+    UNAUTHORIZED,
+} from '@tally/core/client';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
@@ -20,9 +27,10 @@ interface ApiRequestOptions<T = unknown> extends Omit<RequestInit, 'body'> {
     sessionScope?: SessionScope | null;
 }
 
-export const REQUEST_FAILED_MESSAGE = 'Something happened. Try again later.';
+// The app shows the text of these errors. Other errors show the general text.
+export class MessageError extends Error {}
 
-export class ApiError extends Error {
+export class ApiError extends MessageError {
     success = false;
 
     constructor(
@@ -35,8 +43,8 @@ export class ApiError extends Error {
     }
 }
 
-export const getErrorMessage = (error: unknown, fallback = 'Unknown error') =>
-    error instanceof Error && error.message ? error.message : fallback;
+export const getErrorMessage = (error: unknown) =>
+    error instanceof MessageError && error.message ? error.message : REQUEST_FAILED_MESSAGE;
 
 const isNative = Platform.OS !== 'web';
 // The version in app.json. The server uses it to protect people who have an older app.
@@ -87,7 +95,7 @@ async function executeRefresh(scope: SessionScope): Promise<boolean> {
         assertSession(scope);
         if (error instanceof ApiError && error.status === UNAUTHORIZED) return false;
         // Keep the session and queued mutations when refresh is temporarily unavailable.
-        throw new ApiError('Session refresh unavailable. Please try again.', SERVER_ERROR, error);
+        throw new ApiError(REQUEST_FAILED_MESSAGE, SERVER_ERROR, error);
     }
 }
 
@@ -199,7 +207,7 @@ async function apiFetch<ResT = unknown, ReqT = unknown>(
         if (sessionScope) assertSession(sessionScope);
         if (error instanceof SessionChangedError) throw error;
         if (typeof error === 'object' && error !== null && 'name' in error && error.name === 'AbortError') {
-            throw new ApiError('Network timeout', REQUEST_TIMEOUT);
+            throw new ApiError(REQUEST_FAILED_MESSAGE, REQUEST_TIMEOUT);
         }
 
         if (error instanceof ApiError) throw error;

@@ -33,7 +33,7 @@ export default function JoinScreen() {
                 return;
             }
             if (!session.isAuthenticated) {
-                Alert.alert('Sign in to join shared counters');
+                Alert.alert('Sign in to join');
                 router.replace({ pathname: '/login', params: { inviteCode: code } });
                 return;
             }
@@ -46,7 +46,7 @@ export default function JoinScreen() {
             }
 
             const result = await counters.joinCounter(code);
-            Alert.alert(result.success ? 'Counter accepted!' : `Failed to join: ${result.message}`);
+            Alert.alert(result.success ? 'Joined' : result.message);
             router.replace('/home');
         })();
     }, [counters, params.code, router, session.isAuthenticated, session.user]);

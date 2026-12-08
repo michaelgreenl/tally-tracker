@@ -41,9 +41,11 @@ export function CounterValueDialog({
         if (saving) return;
         if (!valid) {
             setError(
-                isIncrement
-                    ? 'Enter a positive number. Use up to 6 decimals.'
-                    : 'Enter a number. Use up to 6 decimals.',
+                /^-?\d*[.,]\d{7,}$/.test(draft.trim())
+                    ? 'Use up to 6 decimals'
+                    : isIncrement
+                      ? 'Use a number above 0'
+                      : 'Use a number',
             );
             return;
         }
@@ -53,7 +55,7 @@ export function CounterValueDialog({
         const base = current && current.periodStart !== counter.periodStart ? current : counter;
         const amount = addCounterAmount(value, -base.count);
         if (!isIncrement && !counterValueSchema.safeParse(amount).success) {
-            setError('This change exceeds the counter limit.');
+            setError('Count limit reached');
             return;
         }
         if (!isIncrement && amount === 0) {

@@ -16,7 +16,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { Text } from '../shared/text';
 import { colors } from '../../theme/colors';
 import { fonts } from '../../theme/fonts';
-import { REQUEST_FAILED_MESSAGE } from '../../infra/http/api';
+import { REQUEST_FAILED_MESSAGE } from '@tally/core/client';
 import { hapticFeedback } from '../../infra/feedback/haptics';
 import { useCounters } from '../../contexts/counter-context';
 import { useSession } from '../../contexts/session-context';

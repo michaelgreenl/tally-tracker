@@ -8,6 +8,7 @@ import {
     counterGoalSchema,
     hasResetRule,
     nextResetAt,
+    REQUEST_FAILED_MESSAGE,
     resetIntervalSchema,
     resetMinuteSchema,
     resetMonthDaySchema,
@@ -19,7 +20,7 @@ import {
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { ApiError, getErrorMessage, REQUEST_FAILED_MESSAGE } from '../infra/http/api';
+import { ApiError, getErrorMessage, MessageError } from '../infra/http/api';
 import { CounterService } from '../services/counters/counter.service';
 import { SyncManager } from '../infra/sync/sync-manager';
 import { SyncQueue } from '../infra/sync/sync-queue';
@@ -59,8 +60,6 @@ type ActionResult = { success: true } | { success: false; message: string };
 // The parts of a reset rule that a screen sets. The time zone comes from the device.
 type ResetSettings = Pick<UpdateCounterRequest, 'resetInterval' | 'resetWeekday' | 'resetMonthDay' | 'resetMinute'>;
 type CounterSettings = Pick<UpdateCounterRequest, 'goal'> & ResetSettings;
-const GOAL_MESSAGE = 'Enter a positive goal with up to 6 decimal places.';
-const RESET_MESSAGE = 'Choose when the count resets.';
 const validResetSettings = (rule: ResetSettings) =>
     resetIntervalSchema.optional().safeParse(rule.resetInterval).success &&
     resetWeekdaySchema.optional().safeParse(rule.resetWeekday).success &&
@@ -361,9 +360,9 @@ function AccountCounters({ children }: PropsWithChildren) {
     ): Promise<ActionResult> {
         const parsedTitle = counterTitleSchema.safeParse(title);
         if (!parsedTitle.success) return fail(parsedTitle.error.issues[0].message);
-        if (!counterMetricSchema.safeParse(metric).success) return fail('Metric must be 80 characters or less.');
-        if (!counterGoalSchema.safeParse(goal).success) return fail(GOAL_MESSAGE);
-        if (!validResetSettings(rule)) return fail(RESET_MESSAGE);
+        if (!counterMetricSchema.safeParse(metric).success) return fail('Must be 80 characters or less');
+        if (!counterGoalSchema.safeParse(goal).success) return fail(REQUEST_FAILED_MESSAGE);
+        if (!validResetSettings(rule)) return fail(REQUEST_FAILED_MESSAGE);
         const draft: ClientCounter = {
             id: Crypto.randomUUID(),
             title: parsedTitle.data,
@@ -392,7 +391,7 @@ function AccountCounters({ children }: PropsWithChildren) {
             await persistMutation(
                 (current) => {
                     if (!session.isAuthenticated && isGuestCounterLimitReached(current)) {
-                        throw new Error(GUEST_COUNTER_LIMIT_MESSAGE);
+                        throw new MessageError(GUEST_COUNTER_LIMIT_MESSAGE);
                     }
                     return [...current, counter];
                 },
@@ -401,7 +400,7 @@ function AccountCounters({ children }: PropsWithChildren) {
             return ok();
         } catch (error: unknown) {
             if (reminder) void setReminder(counter.id, null);
-            return fail(getErrorMessage(error, 'Failed to create counter'));
+            return fail(getErrorMessage(error));
         }
     }
 
@@ -416,36 +415,35 @@ function AccountCounters({ children }: PropsWithChildren) {
             );
             return ok();
         } catch {
-            return fail('Could not save the counter order. Please try again.');
+            return fail('Order not saved');
         }
     }
 
     async function incrementCounter(counterId: string, amount: number): Promise<ActionResult> {
         const counter = countersRef.current.find((item) => item.id === counterId);
-        if (!counter) return fail('Counter not found');
+        if (!counter) return fail(REQUEST_FAILED_MESSAGE);
 
-        if (!counterValueSchema.safeParse(amount).success) return fail('Enter a valid increment.');
+        if (!counterValueSchema.safeParse(amount).success) return fail(REQUEST_FAILED_MESSAGE);
         try {
             await persistMutation(
                 (current) =>
                     current.map((item) => {
                         if (item.id !== counterId) return item;
                         const count = addCounterAmount(item.count, amount);
-                        if (!counterValueSchema.safeParse(count).success)
-                            throw new Error('This change exceeds the counter limit.');
+                        if (!counterValueSchema.safeParse(count).success) throw new MessageError('Count limit reached');
                         return { ...item, count };
                     }),
                 session.isAuthenticated ? () => CounterService.increment(counter, amount, scope) : undefined,
             );
             return ok();
         } catch (error: unknown) {
-            return fail(getErrorMessage(error, 'Failed to update counter'));
+            return fail(getErrorMessage(error));
         }
     }
 
     async function updateCounter(counterId: string, updates: UpdateCounterRequest): Promise<ActionResult> {
         const existing = countersRef.current.find((counter) => counter.id === counterId);
-        if (!existing) return fail('Counter not found');
+        if (!existing) return fail(REQUEST_FAILED_MESSAGE);
 
         const title = updates.title?.trim();
         if (title !== undefined) {
@@ -453,14 +451,15 @@ function AccountCounters({ children }: PropsWithChildren) {
             if (!parsedTitle.success) return fail(parsedTitle.error.issues[0].message);
         }
         if (updates.increment !== undefined && !counterIncrementSchema.safeParse(updates.increment).success) {
-            return fail('Enter a positive increment with up to 6 decimal places.');
+            return fail(REQUEST_FAILED_MESSAGE);
         }
         if (updates.metric !== undefined && !counterMetricSchema.safeParse(updates.metric).success) {
-            return fail('Metric must be 80 characters or less.');
+            return fail('Must be 80 characters or less');
         }
-        if (updates.goal !== undefined && !counterGoalSchema.safeParse(updates.goal).success) return fail(GOAL_MESSAGE);
+        if (updates.goal !== undefined && !counterGoalSchema.safeParse(updates.goal).success)
+            return fail(REQUEST_FAILED_MESSAGE);
         const changesReset = updates.resetInterval !== undefined;
-        if (!validResetSettings(updates)) return fail(RESET_MESSAGE);
+        if (!validResetSettings(updates)) return fail(REQUEST_FAILED_MESSAGE);
         const cleanUpdates = {
             ...updates,
             ...(title ? { title } : {}),
@@ -502,7 +501,7 @@ function AccountCounters({ children }: PropsWithChildren) {
             );
             return ok();
         } catch (error: unknown) {
-            return fail(getErrorMessage(error, 'Failed to update counter'));
+            return fail(getErrorMessage(error));
         }
     }
 
@@ -514,7 +513,7 @@ function AccountCounters({ children }: PropsWithChildren) {
             );
             return ok();
         } catch (error: unknown) {
-            return fail(getErrorMessage(error, 'Failed to delete counter'));
+            return fail(getErrorMessage(error));
         }
     }
 
@@ -550,7 +549,7 @@ function AccountCounters({ children }: PropsWithChildren) {
             await applyReminders(countersRef.current);
             return ok();
         } catch {
-            return fail('Could not save the reminder. Please try again.');
+            return fail('Reminder not saved');
         }
     }
 
@@ -588,13 +587,13 @@ function AccountCounters({ children }: PropsWithChildren) {
 
             const response = await CounterService.join(code, scope);
             const counter = response.data?.counter;
-            if (!response.success || !counter) return fail(response.message || 'Failed to join counter');
+            if (!response.success || !counter) return fail(response.message || REQUEST_FAILED_MESSAGE);
             if (!countersRef.current.some((item) => item.id === counter.id)) {
                 await persistMutation((current) => [...current, counter]);
             }
             return ok();
         } catch (error: unknown) {
-            return fail(getErrorMessage(error, 'Network error'));
+            return fail(getErrorMessage(error));
         } finally {
             setLoading(false);
         }

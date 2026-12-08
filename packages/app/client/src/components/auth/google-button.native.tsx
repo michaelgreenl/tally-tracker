@@ -18,7 +18,7 @@ export function GoogleButton({ disabled, busy, onCredential, onError, onBusyChan
             if (idToken) await onCredential(idToken);
         } catch (error) {
             if (!GoogleSignIn.isErrorWithCode(error) || error.code !== GoogleSignIn.statusCodes.SIGN_IN_CANCELLED) {
-                onError('Google sign-in failed. Try again.');
+                onError('Google sign-in failed');
             }
         } finally {
             pending.current = false;

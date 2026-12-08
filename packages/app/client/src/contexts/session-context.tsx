@@ -2,12 +2,13 @@ import { useRouter } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 
-import { ApiError, getErrorMessage, setUnauthorizedHandler } from '../infra/http/api';
+import { ApiError, getErrorMessage, MessageError, setUnauthorizedHandler } from '../infra/http/api';
 import { AuthService, USER_KEY } from '../services/auth/auth.service';
 import { usePurchaseSync } from '../hooks/use-purchase-sync';
 import { restoreSession } from '../services/session/restore-session';
 import { assertSession, changeSession, getSessionScope } from '../services/session/session-scope';
 
+import { REQUEST_FAILED_MESSAGE } from '@tally/core/client';
 import type { AuthRequest, AuthResponse, GoogleLoginRequest, AppleLoginRequest, ClientUser } from '@tally/core/client';
 import type { PropsWithChildren } from 'react';
 
@@ -62,11 +63,11 @@ export function SessionProvider({ children }: PropsWithChildren) {
     const refreshUser = useCallback(async () => {
         const scope = getSessionScope();
         const userId = userRef.current?.id;
-        if (!userId) throw new Error('Sign in to continue.');
+        if (!userId) throw new MessageError('Sign in to continue.');
         const response = await AuthService.checkAuth();
         const verifiedUser = response.data?.user;
         if (!response.success || !verifiedUser || verifiedUser.id !== userId || userRef.current?.id !== userId) {
-            throw new Error('The account changed. Sign in again.');
+            throw new MessageError('Sign in again');
         }
         await AuthService.cacheUser(verifiedUser, scope);
         assertSession(scope);
@@ -129,7 +130,6 @@ export function SessionProvider({ children }: PropsWithChildren) {
     async function startSession<T extends { rememberMe?: boolean }>(
         send: (request: T) => Promise<AuthResponse>,
         request: T,
-        failure: string,
     ): Promise<ActionResult> {
         await AuthService.waitForLogout();
         const scope = getSessionScope();
@@ -137,7 +137,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
         const response = await send({ ...request, rememberMe: Platform.OS === 'web' ? request.rememberMe : true });
         const authenticatedUser = response.data?.user;
 
-        if (!response.success || !authenticatedUser) return fail(response.message || failure);
+        if (!response.success || !authenticatedUser) return fail(response.message || REQUEST_FAILED_MESSAGE);
 
         assertSession(scope);
         const nextScope = changeSession(authenticatedUser.id);
@@ -155,7 +155,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
 
     async function login(request: AuthRequest | GoogleLoginRequest | AppleLoginRequest): Promise<ActionResult> {
         try {
-            const result = await startSession(AuthService.login, request, 'Login Failed');
+            const result = await startSession(AuthService.login, request);
             if (result.success) setPromptSessionId(getSessionScope().id);
             return result;
         } catch (error: unknown) {
@@ -169,17 +169,17 @@ export function SessionProvider({ children }: PropsWithChildren) {
             ) {
                 return { success: false, message: error.message, code: 'GOOGLE_LINK_REQUIRED' };
             }
-            return fail(getErrorMessage(error, 'Login Failed'));
+            return fail(getErrorMessage(error));
         }
     }
 
     async function register(request: AuthRequest): Promise<ActionResult> {
-        if (!request.email) return fail('Registration requires email as input');
+        if (!request.email) return fail(REQUEST_FAILED_MESSAGE);
 
         try {
-            return await startSession(AuthService.register, request, 'Registration failed');
+            return await startSession(AuthService.register, request);
         } catch (error: unknown) {
-            return fail(getErrorMessage(error, 'Registration failed'));
+            return fail(getErrorMessage(error));
         }
     }
 
@@ -192,7 +192,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
         setNotice('');
         router.replace('/login');
         void Promise.resolve(AuthService.logout(scope, userId, allDevices)).catch((error: unknown) => {
-            if (scope === getSessionScope()) setNotice(getErrorMessage(error, 'Could not finish logging out.'));
+            if (scope === getSessionScope()) setNotice(getErrorMessage(error));
         });
         return ok();
     }
@@ -202,7 +202,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
         try {
             const response = await AuthService.setUsername(username);
             const updated = response.data?.user;
-            if (!response.success || !updated) return fail(response.message || 'Could not save username.');
+            if (!response.success || !updated) return fail(response.message || REQUEST_FAILED_MESSAGE);
             assertSession(scope);
             await AuthService.cacheUser(updated, scope);
             assertSession(scope);
@@ -212,17 +212,17 @@ export function SessionProvider({ children }: PropsWithChildren) {
             if (error instanceof ApiError && error.status === 409) {
                 return { success: false, message: error.message, code: 'USERNAME_TAKEN' };
             }
-            return fail(getErrorMessage(error, 'Could not save username.'));
+            return fail(getErrorMessage(error));
         }
     }
 
     async function deleteAccount(): Promise<ActionResult> {
         const scope = getSessionScope();
         const userId = userRef.current?.id;
-        if (!userId) return fail('Sign in to delete your account.');
+        if (!userId) return fail(REQUEST_FAILED_MESSAGE);
         try {
             const response = await AuthService.deleteAccount();
-            if (!response.success) return fail(response.message || 'Failed to delete account');
+            if (!response.success) return fail(response.message || REQUEST_FAILED_MESSAGE);
             assertSession(scope);
             const nextScope = changeSession();
             setSessionId(nextScope.id);
@@ -230,11 +230,11 @@ export function SessionProvider({ children }: PropsWithChildren) {
             setNotice('');
             router.replace('/login');
             await AuthService.clearDeletedAccount(userId, nextScope).catch(() => {
-                if (nextScope === getSessionScope()) setNotice('Account deleted. Could not clear all device data.');
+                if (nextScope === getSessionScope()) setNotice('Account deleted');
             });
             return ok();
         } catch (error: unknown) {
-            return fail(getErrorMessage(error, 'Failed to delete account'));
+            return fail(getErrorMessage(error));
         }
     }
 

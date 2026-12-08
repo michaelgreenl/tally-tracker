@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import apiFetch from '../../infra/http/api';
+import apiFetch, { MessageError } from '../../infra/http/api';
 import { tokenStorage } from '../../infra/storage/token-storage';
 import { CounterStorage } from '../../infra/storage/counter-storage';
 import { SyncQueue } from '../../infra/sync/sync-queue';
@@ -142,11 +142,7 @@ export const AuthService = {
             }).catch(() => null);
             if (localFailed) throw new Error('Could not clear this device. Restart and try again.');
             if (!response?.success || access.status === 'rejected' || refresh.status === 'rejected') {
-                throw new Error(
-                    allDevices
-                        ? 'Signed out here. Other devices may still be signed in.'
-                        : 'Signed out here. Could not end the server session.',
-                );
+                throw new MessageError('Signed out on this device');
             }
             return response;
         })();

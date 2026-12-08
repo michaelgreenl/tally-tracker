@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Text, TextInput } from '../shared/text';
 import { colors } from '../../theme/colors';
-import { getErrorMessage, REQUEST_FAILED_MESSAGE } from '../../infra/http/api';
+import { getErrorMessage, MessageError } from '../../infra/http/api';
 import { AuthService } from '../../services/auth/auth.service';
 import { useSession } from '../../contexts/session-context';
 import { FormField, styles } from '../shared/auth-form';
@@ -73,10 +73,10 @@ export function EmailAuthScreen({ mode }: EmailAuthScreenProps) {
                 : await AuthService.requestPasswordReset({ email });
             setStep('code');
             setCode('');
-            if (step === 'code') setStatusMessage(response.message || 'Check your email for a code.');
+            if (step === 'code') setStatusMessage(response.message || 'Check your email');
             requestAnimationFrame(() => codeInputRef.current?.focus());
         } catch (error: unknown) {
-            setErrorMessage(getErrorMessage(error, 'Could not request a code.'));
+            setErrorMessage(getErrorMessage(error));
         } finally {
             setLoading(false);
         }
@@ -130,7 +130,7 @@ export function EmailAuthScreen({ mode }: EmailAuthScreenProps) {
             setConfirmPassword('');
             setStep('complete');
         } catch (error: unknown) {
-            setErrorMessage(getErrorMessage(error, REQUEST_FAILED_MESSAGE));
+            setErrorMessage(getErrorMessage(error));
         } finally {
             setLoading(false);
         }
@@ -153,10 +153,10 @@ export function EmailAuthScreen({ mode }: EmailAuthScreenProps) {
                 setErrorMessage('');
                 try {
                     const user = await session.refreshUser();
-                    if (!user.emailVerified) throw new Error('Verify your account email to continue.');
+                    if (!user.emailVerified) throw new MessageError('Verify your email first');
                     router.replace(inviteCode ? { pathname: '/join', params: { code: inviteCode } } : returnTo);
                 } catch (error) {
-                    setErrorMessage(getErrorMessage(error, 'Could not refresh your account. Try again.'));
+                    setErrorMessage(getErrorMessage(error));
                 } finally {
                     setLoading(false);
                 }
@@ -170,7 +170,7 @@ export function EmailAuthScreen({ mode }: EmailAuthScreenProps) {
     const copy = {
         email: {
             title: isVerification ? 'Verify Email' : 'Reset Password',
-            description: 'Enter your email to request a code.',
+            description: 'Enter your email for a code',
             action: 'Send Code',
         },
         code: {
@@ -188,8 +188,8 @@ export function EmailAuthScreen({ mode }: EmailAuthScreenProps) {
             description: isVerification
                 ? resumeSession
                     ? 'Your email is verified.'
-                    : 'Email verified. You can now log in.'
-                : 'Password updated. You can now log in.',
+                    : 'Email verified. Log in now.'
+                : 'Password updated. Log in.',
             action: resumeSession ? 'Continue' : 'Continue to Login',
         },
     }[step];
@@ -285,7 +285,6 @@ export function EmailAuthScreen({ mode }: EmailAuthScreenProps) {
                                         autoCapitalize='none'
                                         autoComplete='new-password'
                                         editable={!loading}
-                                        help='Choose a password that differs from your current password.'
                                         label='New Password'
                                         onChangeText={setPassword}
                                         onSubmitEditing={() => confirmPasswordInputRef.current?.focus()}

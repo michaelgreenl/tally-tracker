@@ -28,7 +28,7 @@ export function GoogleButton({ disabled, busy, onCredential, onError }: GoogleBu
             >
                 {failed ? (
                     <MessageText accessibilityRole='alert' style={styles.error}>
-                        Google sign-in is unavailable. Reload to retry.
+                        Google sign-in is unavailable
                     </MessageText>
                 ) : (
                     <>
@@ -47,9 +47,9 @@ export function GoogleButton({ disabled, busy, onCredential, onError }: GoogleBu
                                     onSuccess={({ credential }) => {
                                         if (disabled) return;
                                         if (credential) void onCredential(credential);
-                                        else onError('Google sign-in failed. Try again.');
+                                        else onError('Google sign-in failed');
                                     }}
-                                    onError={() => onError('Google sign-in failed. Try again.')}
+                                    onError={() => onError('Google sign-in failed')}
                                 />
                             </div>
                         )}

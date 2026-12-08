@@ -20,7 +20,7 @@ export function UpdateGate({ children }: PropsWithChildren) {
             <Text accessibilityRole='header' style={styles.title}>
                 Update Tally
             </Text>
-            <Text style={styles.body}>This version no longer syncs your counters. Update to keep counting.</Text>
+            <Text style={styles.body}>Update to keep counting</Text>
             <Pressable
                 accessibilityRole='button'
                 onPress={() => void Linking.openURL(storeUrl)}

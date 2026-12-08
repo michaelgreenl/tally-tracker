@@ -1,4 +1,4 @@
-import { addCounterAmount } from '@tally/core/client';
+import { addCounterAmount, REQUEST_FAILED_MESSAGE } from '@tally/core/client';
 import { useEffect, useRef, useState } from 'react';
 import {
     ActivityIndicator,
@@ -28,7 +28,6 @@ import { Text } from '../shared/text';
 import { colors } from '../../theme/colors';
 import { fonts } from '../../theme/fonts';
 import { hapticFeedback } from '../../infra/feedback/haptics';
-import { REQUEST_FAILED_MESSAGE } from '../../infra/http/api';
 import {
     addDays,
     amountText,

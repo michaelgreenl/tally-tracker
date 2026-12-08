@@ -138,9 +138,7 @@ export default function SettingsScreen() {
                                 <>
                                     <View style={styles.guestRow}>
                                         <Text style={styles.guestTitle}>Guest mode</Text>
-                                        <Text style={styles.guestCopy}>
-                                            Sign in to sync counters, view account status, and manage account options.
-                                        </Text>
+                                        <Text style={styles.guestCopy}>Sign in to sync your counters</Text>
                                     </View>
                                     <View style={styles.accountActions}>
                                         <Link href='/login' asChild>
@@ -173,7 +171,7 @@ export default function SettingsScreen() {
                                                         ? session.isPremium
                                                             ? 'Premium access is active'
                                                             : 'No paid subscription'
-                                                        : 'Sign in to view subscription status'}
+                                                        : 'Sign in to see your plan'}
                                                 </Text>
                                             </View>
                                             <Chevron />
