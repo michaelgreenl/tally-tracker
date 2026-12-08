@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 
+import { REQUEST_FAILED_MESSAGE } from '@tally/core';
 import type { ApiResponse } from '@tally/core';
 
 export const errorHandler = (err: unknown, req: Request, res: Response, next: NextFunction) => {
@@ -20,9 +21,6 @@ export const errorHandler = (err: unknown, req: Request, res: Response, next: Ne
     // Error messages and stacks can contain request data or database credentials.
     // Sentry handles diagnostics before this middleware; log only safe request metadata here.
     console.error('Request failed', { method: req.method, route: req.route?.path, status });
-    const response: ApiResponse<null> = {
-        success: false,
-        message: status === 500 ? 'Something went wrong. Please try again later.' : 'Invalid request.',
-    };
+    const response: ApiResponse<null> = { success: false, message: REQUEST_FAILED_MESSAGE };
     res.status(status).json(response);
 };

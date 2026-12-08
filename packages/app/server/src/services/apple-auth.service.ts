@@ -14,7 +14,7 @@ const identityClaims = z.object({
 
 export class AppleAuthError extends Error {
     constructor(public status: number) {
-        super(status === 401 ? 'Apple sign-in failed. Try again.' : 'Apple sign-in is unavailable. Try again later.');
+        super(status === 401 ? 'Apple sign-in failed' : 'Apple sign-in is unavailable. Try again later.');
     }
 }
 

@@ -109,7 +109,7 @@ describe('Password recovery', () => {
             request.reply(
                 request.body.code === '123456'
                     ? { body: { success: true } }
-                    : { statusCode: 422, body: { success: false, message: 'The code is invalid or expired.' } },
+                    : { statusCode: 422, body: { success: false, message: 'Wrong or expired code' } },
             );
         }).as('verifyCode');
         cy.intercept('POST', '**/users/reset-password', { body: { success: true } }).as('resetPassword');

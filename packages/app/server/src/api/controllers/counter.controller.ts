@@ -1,4 +1,4 @@
-import { OK, CREATED, BAD_REQUEST, FORBIDDEN, NOT_FOUND, CONFLICT } from '@tally/core';
+import { OK, CREATED, BAD_REQUEST, FORBIDDEN, NOT_FOUND, CONFLICT, REQUEST_FAILED_MESSAGE } from '@tally/core';
 import * as counterRepository from '../../db/repositories/counter.repository.js';
 import * as userRepository from '../../db/repositories/user.repository.js';
 import { runIdempotentMutation } from '../../services/idempotency.service.js';
@@ -34,7 +34,7 @@ export const post = async (
         const { id, title, count, color, metric, increment, goal, ...resetRule } = req.body;
 
         if (!userId) {
-            return { status: BAD_REQUEST, body: { success: false, message: 'Invalid userId' } };
+            return { status: BAD_REQUEST, body: { success: false, message: REQUEST_FAILED_MESSAGE } };
         }
 
         const counter = await counterRepository.post(
@@ -43,7 +43,7 @@ export const post = async (
         );
 
         if (!counter) {
-            return { status: NOT_FOUND, body: { success: false, message: 'Counter not found' } };
+            return { status: NOT_FOUND, body: { success: false, message: REQUEST_FAILED_MESSAGE } };
         }
 
         return {
@@ -66,11 +66,11 @@ export const post = async (
 export const share = async (req: Request, res: Response<CounterResponse>) => {
     const result = await runIdempotentMutation<CounterResponse>(req, async (tx) => {
         const userId = req.user?.id;
-        if (!userId) return { status: BAD_REQUEST, body: { success: false, message: 'Invalid userId' } };
+        if (!userId) return { status: BAD_REQUEST, body: { success: false, message: REQUEST_FAILED_MESSAGE } };
 
         const input = { counterId: req.params.counterId as string, userId };
         const existing = await counterRepository.getByIdOrShare(input, tx);
-        if (!existing) return { status: NOT_FOUND, body: { success: false, message: 'Counter not found' } };
+        if (!existing) return { status: NOT_FOUND, body: { success: false, message: REQUEST_FAILED_MESSAGE } };
         const participants = await counterRepository.getParticipants(existing.id, tx);
         if (existing.inviteCode && participants.length > 1) {
             return { status: OK, body: { success: true, data: { counter: existing } } };
@@ -81,18 +81,18 @@ export const share = async (req: Request, res: Response<CounterResponse>) => {
                 body: {
                     success: false,
                     code: 'EMAIL_VERIFICATION_REQUIRED',
-                    message: 'Verify your email to continue.',
+                    message: 'Verify your email first',
                 },
             };
         }
         const user = await userRepository.getUserTierById(userId, tx);
-        if (!user) return { status: NOT_FOUND, body: { success: false, message: 'User not found' } };
+        if (!user) return { status: NOT_FOUND, body: { success: false, message: REQUEST_FAILED_MESSAGE } };
         if (user.tier !== 'PREMIUM') {
-            return { status: FORBIDDEN, body: { success: false, message: 'Sharing requires premium access.' } };
+            return { status: FORBIDDEN, body: { success: false, message: 'Sharing needs Premium' } };
         }
 
         const counter = await counterRepository.share(input, tx);
-        if (!counter) return { status: NOT_FOUND, body: { success: false, message: 'Counter not found' } };
+        if (!counter) return { status: NOT_FOUND, body: { success: false, message: REQUEST_FAILED_MESSAGE } };
         return { status: OK, body: { success: true, data: { counter } } };
     });
     if (!result.replayed && result.body?.data?.counter) {
@@ -112,7 +112,7 @@ export const remove = async (req: Request, res: Response<CounterResponse>) => {
                 status: BAD_REQUEST,
                 body: {
                     success: false,
-                    message: 'Invalid userId or counterId',
+                    message: REQUEST_FAILED_MESSAGE,
                 },
             };
         }
@@ -121,7 +121,7 @@ export const remove = async (req: Request, res: Response<CounterResponse>) => {
         const deleted = await counterRepository.remove({ counterId, userId }, tx);
 
         if (!deleted) {
-            return { status: NOT_FOUND, body: { success: false, message: 'Counter not found' } };
+            return { status: NOT_FOUND, body: { success: false, message: REQUEST_FAILED_MESSAGE } };
         }
 
         return { status: OK, body: { success: true } };
@@ -137,13 +137,13 @@ export const getAllByUser = async (req: Request, res: Response<CounterResponse>)
     const userId = req.user?.id;
 
     if (!userId) {
-        return res.status(BAD_REQUEST).json({ success: false, message: 'Invalid userId' });
+        return res.status(BAD_REQUEST).json({ success: false, message: REQUEST_FAILED_MESSAGE });
     }
 
     const counters = await counterRepository.getAllByUser(userId);
 
     if (!counters) {
-        return res.status(NOT_FOUND).json({ success: false, message: 'Counters not found' });
+        return res.status(NOT_FOUND).json({ success: false, message: REQUEST_FAILED_MESSAGE });
     }
 
     res.json({ success: true, data: { counters } });
@@ -156,7 +156,7 @@ export const presence = async (req: Request, res: Response<ApiResponse<string[]>
 
 export const members = async (req: Request, res: Response<ApiResponse<CounterMember[]>>) => {
     const members = await counterRepository.getMembers(req.params.counterId as string, req.user!.id);
-    if (!members) return res.status(NOT_FOUND).json({ success: false, message: 'Counter not found' });
+    if (!members) return res.status(NOT_FOUND).json({ success: false, message: REQUEST_FAILED_MESSAGE });
     res.json({ success: true, data: members });
 };
 
@@ -171,7 +171,7 @@ export const put = async (
         const { title, color, metric, increment, goal, ...resetRule } = req.body;
 
         if (!userId) {
-            return { status: BAD_REQUEST, body: { success: false, message: 'Invalid userId' } };
+            return { status: BAD_REQUEST, body: { success: false, message: REQUEST_FAILED_MESSAGE } };
         }
 
         const counter = await counterRepository.put(
@@ -184,7 +184,7 @@ export const put = async (
         );
 
         if (!counter) {
-            return { status: NOT_FOUND, body: { success: false, message: 'Counter not found' } };
+            return { status: NOT_FOUND, body: { success: false, message: REQUEST_FAILED_MESSAGE } };
         }
 
         participants = await counterRepository.getParticipants(counterId, tx);
@@ -223,7 +223,7 @@ export const increment = async (
                 status: BAD_REQUEST,
                 body: {
                     success: false,
-                    message: 'Invalid userId',
+                    message: REQUEST_FAILED_MESSAGE,
                 },
             };
         }
@@ -234,7 +234,7 @@ export const increment = async (
         );
 
         if (!counter) {
-            return { status: NOT_FOUND, body: { success: false, message: 'Counter not found' } };
+            return { status: NOT_FOUND, body: { success: false, message: REQUEST_FAILED_MESSAGE } };
         }
 
         if (counter.type === 'SHARED' && amount !== 0) {
@@ -276,7 +276,7 @@ export const changes = async (req: Request, res: Response<CounterChangesResponse
         from: new Date(from),
         to: new Date(to),
     });
-    if (!history) return res.status(NOT_FOUND).json({ success: false, message: 'Counter not found' });
+    if (!history) return res.status(NOT_FOUND).json({ success: false, message: REQUEST_FAILED_MESSAGE });
     res.json({ success: true, data: history });
 };
 
@@ -301,7 +301,7 @@ export const editChanges = async (
         );
 
         if (!counter) {
-            return { status: NOT_FOUND, body: { success: false, message: 'Counter not found' } };
+            return { status: NOT_FOUND, body: { success: false, message: REQUEST_FAILED_MESSAGE } };
         }
 
         participants = await counterRepository.getParticipants(counterId, tx);
@@ -326,7 +326,7 @@ export const join = async (
         const { inviteCode } = req.body;
 
         if (!userId || !inviteCode) {
-            return { status: BAD_REQUEST, body: { success: false, message: 'Invalid userId or inviteCode' } };
+            return { status: BAD_REQUEST, body: { success: false, message: REQUEST_FAILED_MESSAGE } };
         }
 
         // Serialize this account's quota check and membership write, including requests without retry keys.
@@ -334,11 +334,11 @@ export const join = async (
         const counter = await counterRepository.join(inviteCode, tx);
 
         if (!counter || counter.type !== 'SHARED') {
-            return { status: NOT_FOUND, body: { success: false, message: 'Invalid or expired invite link' } };
+            return { status: NOT_FOUND, body: { success: false, message: 'This link does not work' } };
         }
 
         if (counter.userId === userId) {
-            return { status: CONFLICT, body: { success: false, message: 'User owns this counter' } };
+            return { status: CONFLICT, body: { success: false, message: 'You own this counter' } };
         }
 
         const share = counter.shares.find((item) => item.userId === userId);
@@ -350,7 +350,7 @@ export const join = async (
         const user = await userRepository.getUserTierById(userId, tx);
 
         if (!user) {
-            return { status: NOT_FOUND, body: { success: false, message: 'User not found' } };
+            return { status: NOT_FOUND, body: { success: false, message: REQUEST_FAILED_MESSAGE } };
         }
 
         if (user.tier === 'BASIC') {
@@ -361,7 +361,7 @@ export const join = async (
                     status: FORBIDDEN,
                     body: {
                         success: false,
-                        message: 'Basic accounts can only join one shared counter.',
+                        message: 'Join more with Premium',
                     },
                 };
             }
@@ -409,27 +409,27 @@ export const removeShare = async (
         const counterId = req.params.counterId as string;
 
         if (!userId || !counterId) {
-            return { status: BAD_REQUEST, body: { success: false, message: 'Invalid userId or counterId' } };
+            return { status: BAD_REQUEST, body: { success: false, message: REQUEST_FAILED_MESSAGE } };
         }
 
         const counter = await counterRepository.getByIdOrShare({ counterId, userId }, tx);
 
         if (!counter) {
-            return { status: NOT_FOUND, body: { success: false, message: 'Counter not found' } };
+            return { status: NOT_FOUND, body: { success: false, message: REQUEST_FAILED_MESSAGE } };
         }
 
         const memberId = req.params.memberId ?? userId;
         if (req.params.memberId && counter.userId !== userId) {
-            return { status: FORBIDDEN, body: { success: false, message: 'Only the owner can remove participants.' } };
+            return { status: FORBIDDEN, body: { success: false, message: REQUEST_FAILED_MESSAGE } };
         }
 
         if (counter.userId === memberId) {
-            return { status: CONFLICT, body: { success: false, message: 'User owns this counter' } };
+            return { status: CONFLICT, body: { success: false, message: 'You own this counter' } };
         }
 
         participants = await counterRepository.getParticipants(counter.id, tx);
         if (!participants.includes(memberId)) {
-            return { status: NOT_FOUND, body: { success: false, message: 'Participant not found' } };
+            return { status: NOT_FOUND, body: { success: false, message: REQUEST_FAILED_MESSAGE } };
         }
         await counterRepository.updateShare(
             {

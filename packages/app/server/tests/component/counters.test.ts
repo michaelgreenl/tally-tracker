@@ -1,4 +1,4 @@
-import { OK, CREATED, NOT_FOUND, UNPROCESSABLE_ENTITY, SERVER_ERROR } from '@tally/core';
+import { OK, CREATED, NOT_FOUND, UNPROCESSABLE_ENTITY, SERVER_ERROR, REQUEST_FAILED_MESSAGE } from '@tally/core';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Request, Response, NextFunction } from 'express';
 import request from 'supertest';
@@ -327,7 +327,7 @@ describe('Counter Routes', () => {
                 .send({ title: 'Retried Title' });
 
             expect(first.status).toBe(SERVER_ERROR);
-            expect(first.body).toEqual({ success: false, message: 'Something went wrong. Please try again later.' });
+            expect(first.body).toEqual({ success: false, message: REQUEST_FAILED_MESSAGE });
             expect(second.status).toBe(OK);
             expect(counterRepository.put).toHaveBeenCalledTimes(2);
             expect(second.body.data.counter.title).toBe('Retried Title');

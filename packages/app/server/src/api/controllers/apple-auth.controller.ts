@@ -3,13 +3,14 @@ import * as users from '../../db/repositories/user.repository.js';
 import { AppleAuthError, exchangeAppleCode, verifyAppleNotification } from '../../services/apple-auth.service.js';
 import { sendSession } from './user.controller.js';
 import type { AppleIdentity } from '../../services/apple-auth.service.js';
+import { REQUEST_FAILED_MESSAGE } from '@tally/core';
 import type { AuthResponse } from '@tally/core';
 import type { NextFunction, Request, Response } from 'express';
 import type { Server } from 'socket.io';
 
 export const verifyApple = async (req: Request, res: Response<AuthResponse>, next: NextFunction) => {
     if (!req.is('application/json')) {
-        return res.status(422).json({ success: false, message: 'Invalid sign-in request.' });
+        return res.status(422).json({ success: false, message: REQUEST_FAILED_MESSAGE });
     }
     try {
         const identity = await exchangeAppleCode(req.body.authorizationCode, req.body.nonce);
@@ -39,19 +40,19 @@ export const appleLogin = async (req: Request, res: Response<AuthResponse>) => {
             if (await users.getUserByEmail(identity.email)) {
                 return res.status(409).json({
                     success: false,
-                    message: 'Sign in first. Connect Apple in Settings.',
+                    message: 'Sign in, then connect Apple',
                 });
             }
             user = await users.createAppleUser({ ...identity, email: identity.email });
         }
-        if (!user) return res.status(401).json({ success: false, message: 'Please sign in again.' });
+        if (!user) return res.status(401).json({ success: false, message: 'Sign in again' });
         return sendSession(user, req.body.rememberMe, res);
     } catch (error) {
         if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
             const existing = await users.getUserByAppleSubject(identity.subject);
             const user = existing && (await users.saveAppleIdentity(existing, identity));
             if (user) return sendSession(user, req.body.rememberMe, res);
-            return res.status(409).json({ success: false, message: 'Sign in first. Connect Apple in Settings.' });
+            return res.status(409).json({ success: false, message: 'Sign in, then connect Apple' });
         }
         throw error;
     }
@@ -61,18 +62,18 @@ export const connectApple = async (req: Request, res: Response<AuthResponse>) =>
     const identity = res.locals.appleIdentity as AppleIdentity;
     const current = await users.getUserByEmail(req.user!.email);
     if (!current || current.id !== req.user!.id || current.sessionVersion !== req.user!.sessionVersion) {
-        return res.status(401).json({ success: false, message: 'Please sign in again.' });
+        return res.status(401).json({ success: false, message: 'Sign in again' });
     }
     if (current.appleSubject && current.appleSubject !== identity.subject) {
-        return res.status(409).json({ success: false, message: 'Another Apple account is already connected.' });
+        return res.status(409).json({ success: false, message: 'Apple is already connected' });
     }
     try {
         const user = await users.saveAppleIdentity(current, identity, req.user!.sessionId);
-        if (!user) return res.status(401).json({ success: false, message: 'Please sign in again.' });
+        if (!user) return res.status(401).json({ success: false, message: 'Sign in again' });
         return res.json({ success: true });
     } catch (error) {
         if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-            return res.status(409).json({ success: false, message: 'This Apple account is already in use.' });
+            return res.status(409).json({ success: false, message: 'Apple account already in use' });
         }
         throw error;
     }

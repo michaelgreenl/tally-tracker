@@ -1,4 +1,4 @@
-import { OK, CREATED, FORBIDDEN, NOT_FOUND, CONFLICT } from '@tally/core';
+import { OK, CREATED, FORBIDDEN, NOT_FOUND, CONFLICT, REQUEST_FAILED_MESSAGE } from '@tally/core';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Request, Response, NextFunction } from 'express';
 import request from 'supertest';
@@ -80,7 +80,7 @@ describe('Sharing Routes', () => {
             const res = await request(app).post('/counters/join').send({ inviteCode: 'ABC123' });
 
             expect(res.status).toBe(NOT_FOUND);
-            expect(res.body.message).toBe('Invalid or expired invite link');
+            expect(res.body.message).toBe('This link does not work');
             expect(userRepo.getUserTierById).not.toHaveBeenCalled();
             expect(counterRepo.countAcceptedJoinedSharesByUserId).not.toHaveBeenCalled();
             expect(counterRepo.createShare).not.toHaveBeenCalled();
@@ -131,7 +131,7 @@ describe('Sharing Routes', () => {
             const res = await request(app).post('/counters/join').send({ inviteCode: 'ABC123' });
 
             expect(res.status).toBe(NOT_FOUND);
-            expect(res.body.message).toBe('User not found');
+            expect(res.body.message).toBe(REQUEST_FAILED_MESSAGE);
             expect(counterRepo.countAcceptedJoinedSharesByUserId).not.toHaveBeenCalled();
             expect(counterRepo.createShare).not.toHaveBeenCalled();
             expect(counterRepo.updateShare).not.toHaveBeenCalled();
@@ -176,7 +176,7 @@ describe('Sharing Routes', () => {
             const res = await request(app).post('/counters/join').send({ inviteCode: 'ABC123' });
 
             expect(res.status).toBe(FORBIDDEN);
-            expect(res.body.message).toBe('Basic accounts can only join one shared counter.');
+            expect(res.body.message).toBe('Join more with Premium');
             expect(counterRepo.createShare).not.toHaveBeenCalled();
             expect(counterRepo.updateShare).not.toHaveBeenCalled();
         });
@@ -215,7 +215,7 @@ describe('Sharing Routes', () => {
             const res = await request(app).post('/counters/join').send({ inviteCode: 'ABC123' });
 
             expect(res.status).toBe(FORBIDDEN);
-            expect(res.body.message).toBe('Basic accounts can only join one shared counter.');
+            expect(res.body.message).toBe('Join more with Premium');
             expect(counterRepo.createShare).not.toHaveBeenCalled();
             expect(counterRepo.updateShare).not.toHaveBeenCalled();
         });

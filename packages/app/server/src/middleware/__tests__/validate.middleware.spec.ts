@@ -1,3 +1,4 @@
+import { REQUEST_FAILED_MESSAGE } from '@tally/core';
 import express from 'express';
 import request from 'supertest';
 import { expect, it } from 'vitest';
@@ -50,5 +51,5 @@ it('forwards unexpected schema failures without exposing an invalid status or in
 
     const response = await request(app).post('/').expect(500);
     expect(reported).toBe(failure);
-    expect(response.body).toEqual({ success: false, message: 'Something went wrong. Please try again later.' });
+    expect(response.body).toEqual({ success: false, message: REQUEST_FAILED_MESSAGE });
 });

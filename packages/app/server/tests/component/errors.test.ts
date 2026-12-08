@@ -1,3 +1,4 @@
+import { REQUEST_FAILED_MESSAGE } from '@tally/core';
 import { expect, it, vi } from 'vitest';
 import request from 'supertest';
 import app from '../../src/app.js';
@@ -10,7 +11,7 @@ it.each([
     const response = await request(app).post('/users/login').set('Content-Type', contentType).send(body);
 
     expect(response.status).toBe(status);
-    expect(response.body).toEqual({ success: false, message: 'Invalid request.' });
+    expect(response.body).toEqual({ success: false, message: REQUEST_FAILED_MESSAGE });
 });
 
 it('publishes the minimum app version from the environment', async () => {

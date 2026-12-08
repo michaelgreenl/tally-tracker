@@ -18,7 +18,7 @@ export const limiter = rateLimit({
 export const emailAuthLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     max: 5,
-    message: { success: false, message: 'Too many email requests. Try again later.' },
+    message: { success: false, message: 'Too many attempts' },
     standardHeaders: true,
     legacyHeaders: false,
     skip: (_req: Request) => process.env.NODE_ENV !== 'production',
@@ -26,7 +26,7 @@ export const emailAuthLimiter = rateLimit({
 
 const loginOptions = {
     windowMs: 15 * 60 * 1000,
-    message: { success: false, message: 'Too many sign-in attempts. Try again later.' },
+    message: { success: false, message: 'Too many attempts' },
     standardHeaders: true,
     legacyHeaders: false,
     skip: (_req: Request) => process.env.NODE_ENV !== 'production',

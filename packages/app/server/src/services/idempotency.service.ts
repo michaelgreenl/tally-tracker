@@ -1,5 +1,5 @@
 import { createHash } from 'crypto';
-import { CONFLICT, OK_NO_CONTENT } from '@tally/core';
+import { CONFLICT, OK_NO_CONTENT, REQUEST_FAILED_MESSAGE } from '@tally/core';
 import { Prisma } from '@prisma/client';
 import prisma from '../db/prisma.js';
 
@@ -55,11 +55,11 @@ const toJsonValue = (body: unknown) => {
 const isUniqueConstraintError = (error: unknown): error is Prisma.PrismaClientKnownRequestError =>
     typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002';
 
-const conflictResponse = (message: string): IdempotentResult<ApiResponse<null>> => ({
+const conflictResponse: IdempotentResult<ApiResponse<null>> = {
     status: CONFLICT,
-    body: { success: false, message },
+    body: { success: false, message: REQUEST_FAILED_MESSAGE },
     replayed: true,
-});
+};
 
 const replayExisting = async <TBody>(
     key: string,
@@ -73,15 +73,15 @@ const replayExisting = async <TBody>(
     }
 
     if (existing.userId !== userId) {
-        return conflictResponse('Idempotency key was already used by another user.');
+        return conflictResponse;
     }
 
     if (existing.requestHash && existing.requestHash !== requestHash) {
-        return conflictResponse('Idempotency key was already used for a different request.');
+        return conflictResponse;
     }
 
     if (existing.status !== 'COMPLETED') {
-        return conflictResponse('Idempotent request is still processing.');
+        return conflictResponse;
     }
 
     if (!existing.responseStatus) {

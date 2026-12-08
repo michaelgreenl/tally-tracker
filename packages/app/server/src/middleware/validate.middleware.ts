@@ -1,4 +1,4 @@
-import { UNPROCESSABLE_ENTITY } from '@tally/core';
+import { REQUEST_FAILED_MESSAGE, UNPROCESSABLE_ENTITY } from '@tally/core';
 import { Request, Response, NextFunction } from 'express';
 import { ZodType, ZodError, ZodIssue } from 'zod';
 
@@ -25,7 +25,7 @@ export const validate =
             if (error instanceof ZodError) {
                 return res.status(UNPROCESSABLE_ENTITY).json({
                     success: false,
-                    message: 'Validation failed',
+                    message: REQUEST_FAILED_MESSAGE,
                     errors: error.issues.map((e: ZodIssue) => ({
                         field: e.path.join('.'),
                         message: e.message,

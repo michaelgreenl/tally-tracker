@@ -6,7 +6,7 @@ export const verifiedEmail: RequestHandler = (req, res, next) => {
         res.status(403).json({
             success: false,
             code: 'EMAIL_VERIFICATION_REQUIRED',
-            message: 'Verify your email to continue.',
+            message: 'Verify your email first',
         });
         return;
     }

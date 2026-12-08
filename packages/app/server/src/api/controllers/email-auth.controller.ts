@@ -9,9 +9,9 @@ import { digestEmailOtp, issueEmailOtp } from '../../services/email-otp.service.
 import type { AuthResponse, EmailAddressRequest, EmailOtpRequest, PasswordResetRequest } from '@tally/core';
 import type { Request, Response } from 'express';
 
-const REQUEST_MESSAGE = 'If an account exists, a code will be sent.';
-const INVALID_CODE_MESSAGE = 'The code is invalid or expired.';
-const REUSED_PASSWORD_MESSAGE = 'New password must be different from your current password.';
+const REQUEST_MESSAGE = 'Check your email';
+const INVALID_CODE_MESSAGE = 'Wrong or expired code';
+const REUSED_PASSWORD_MESSAGE = 'Use a new password';
 const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
 const requestCode = async (

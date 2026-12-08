@@ -1,4 +1,4 @@
-import { CREATED, UNAUTHORIZED, NOT_FOUND, UNPROCESSABLE_ENTITY, CONFLICT } from '@tally/core';
+import { CREATED, UNAUTHORIZED, NOT_FOUND, UNPROCESSABLE_ENTITY, CONFLICT, REQUEST_FAILED_MESSAGE } from '@tally/core';
 import * as userRepository from '../../db/repositories/user.repository.js';
 import { getSharedParticipantIds } from '../../db/repositories/counter.repository.js';
 import * as tokenRepository from '../../db/repositories/token.repository.js';
@@ -41,7 +41,7 @@ export const usernameAvailability = async (req: Request, res: Response<ApiRespon
 export const setUsername = async (req: Request, res: Response<AuthResponse>) => {
     try {
         const user = await userRepository.setUsername(req.user!.id, req.body.username);
-        if (!user) return res.status(UNAUTHORIZED).json({ success: false, message: 'Sign in again.' });
+        if (!user) return res.status(UNAUTHORIZED).json({ success: false, message: 'Sign in again' });
         const participants = await getSharedParticipantIds(user.id);
         (req.app.get('io') as Server | undefined)?.to(participants).emit('counters-changed');
         return res.json({ success: true, data: { user: toClientUser(user) } });
@@ -64,7 +64,7 @@ export const checkAuth = async (req: Request, res: Response<AuthResponse>) => {
 
     const user = await userRepository.getUserById(userId);
     if (!user) {
-        return res.status(NOT_FOUND).json({ success: false, message: 'User not found' });
+        return res.status(NOT_FOUND).json({ success: false, message: REQUEST_FAILED_MESSAGE });
     }
     // The app calls this when it starts, so an updated app reports its new version here.
     await tokenRepository.reportAppVersion(userId, req.user!.sessionId, appVersionOf(req));
@@ -77,7 +77,7 @@ export const checkAuth = async (req: Request, res: Response<AuthResponse>) => {
 
 export const signInMethods = async (req: Request, res: Response<ApiResponse<SignInMethods>>) => {
     const methods = await userRepository.getSignInMethods(req.user!.id);
-    if (!methods) return res.status(UNAUTHORIZED).json({ success: false, message: 'Sign in again.' });
+    if (!methods) return res.status(UNAUTHORIZED).json({ success: false, message: 'Sign in again' });
     res.json({ success: true, data: methods });
 };
 
@@ -133,7 +133,7 @@ export const login = async (
 
     const match = await verifyPassword(password, user?.password ?? DUMMY_PASSWORD_HASH);
     if (!user?.password || !match) {
-        return res.status(UNAUTHORIZED).json({ success: false, message: 'Email or password is incorrect.' });
+        return res.status(UNAUTHORIZED).json({ success: false, message: 'Wrong email or password' });
     }
 
     return sendSession(user, rememberMe, res);
@@ -168,7 +168,7 @@ export const sendSession = async (user: User, rememberMe: boolean | undefined, r
         );
         return { user: toClientUser(current), accessToken, refreshToken: rememberMe ? token.id : undefined };
     });
-    if (!credentials) return res.status(UNAUTHORIZED).json({ success: false, message: 'Please sign in again.' });
+    if (!credentials) return res.status(UNAUTHORIZED).json({ success: false, message: 'Sign in again' });
     const { accessToken, refreshToken } = credentials;
 
     if (rememberMe) {

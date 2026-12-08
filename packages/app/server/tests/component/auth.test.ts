@@ -1,4 +1,12 @@
-import { OK, CREATED, OK_NO_CONTENT, UNAUTHORIZED, UNPROCESSABLE_ENTITY, SERVER_ERROR } from '@tally/core';
+import {
+    OK,
+    CREATED,
+    OK_NO_CONTENT,
+    UNAUTHORIZED,
+    UNPROCESSABLE_ENTITY,
+    SERVER_ERROR,
+    REQUEST_FAILED_MESSAGE,
+} from '@tally/core';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import request from 'supertest';
 import { randomUUID } from 'crypto';
@@ -184,7 +192,7 @@ describe('Auth Routes', () => {
                 .send({ email: 'test@test.com', password: 'Password123' });
 
             expect(res.status).toBe(SERVER_ERROR);
-            expect(res.body).toEqual({ success: false, message: 'Something went wrong. Please try again later.' });
+            expect(res.body).toEqual({ success: false, message: REQUEST_FAILED_MESSAGE });
             expect(log.mock.calls.flat().join(' ')).not.toContain(secret);
         });
 
