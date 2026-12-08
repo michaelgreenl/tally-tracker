@@ -1,7 +1,6 @@
-import { OK, UNAUTHORIZED } from '@tally/core/client';
+import { OK, REQUEST_FAILED_MESSAGE, UNAUTHORIZED } from '@tally/core/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { REQUEST_FAILED_MESSAGE } from '@tally/core/client';
 import apiFetch, { ApiError, setUnauthorizedHandler } from '../../../infra/http/api';
 import { changeSession, SessionChangedError, writeSession } from '../../../services/session/session-scope';
 
