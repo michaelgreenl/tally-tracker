@@ -209,6 +209,30 @@ export function CounterForm({ visible, counter, onCancel, onDone }: CounterFormP
         return () => subscription.remove();
     });
 
+    // A saved reminder does not arrive while notifications are off. The sheet checks when it opens and when the app returns.
+    useEffect(() => {
+        if (!visible || !savedReminder) return;
+        let active = true;
+        const check = () =>
+            void ReminderScheduler.enabled().then((on) => {
+                if (!active) return;
+                // Another reminder error stays until the next change.
+                setErrors((current) =>
+                    current.reminder && current.reminder !== REMINDER_PERMISSION_MESSAGE
+                        ? current
+                        : { ...current, reminder: on ? '' : REMINDER_PERMISSION_MESSAGE },
+                );
+            });
+        check();
+        const subscription = AppState.addEventListener('change', (state) => {
+            if (state === 'active') check();
+        });
+        return () => {
+            active = false;
+            subscription.remove();
+        };
+    }, [visible, savedReminder]);
+
     // Changes one setting. Its error goes away.
     function change(patch: Partial<Settings>, saves?: 'now' | 'soon') {
         const next = { ...settings, ...patch };

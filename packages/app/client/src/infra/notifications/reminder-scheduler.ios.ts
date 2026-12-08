@@ -16,6 +16,11 @@ const isAllowed = (settings: Notifications.NotificationPermissionsStatus) =>
 export const ReminderScheduler = {
     supported: true,
 
+    // Reads the setting only. It does not ask for permission.
+    async enabled() {
+        return isAllowed(await Notifications.getPermissionsAsync());
+    },
+
     async allowed() {
         const settings = await Notifications.getPermissionsAsync();
         if (isAllowed(settings)) return true;
@@ -47,7 +52,7 @@ async function applyNow(requests: ReminderRequest[]) {
             .map(({ identifier }) => Notifications.cancelScheduledNotificationAsync(identifier)),
     );
     // iOS refuses each request while notifications are off. A later apply schedules them.
-    if (!isAllowed(await Notifications.getPermissionsAsync())) return;
+    if (!(await ReminderScheduler.enabled())) return;
     // A request with an existing identifier replaces it, with the current title and time.
     for (const { identifier, counterId, title, weekday, hour, minute } of requests) {
         await Notifications.scheduleNotificationAsync({
