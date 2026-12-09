@@ -31,8 +31,6 @@ describe('Counter history', () => {
         cy.clearCookies();
         cy.clearLocalStorage();
         cy.clock(new Date(2026, 10, 18, 15), ['Date']);
-        cy.intercept('GET', '**/users/check-auth', { body: { success: true, data: { user } } });
-        cy.intercept('GET', '**/counters', { body: { success: true, data: { counters: [counter, other] } } });
         cy.intercept('GET', `**/counters/${counter.id}/changes*`, {
             body: { success: true, data: { changes, countBefore: 0 } },
         });
@@ -42,14 +40,29 @@ describe('Counter history', () => {
         cy.intercept('PUT', `**/counters/${counter.id}/changes`, { body: { success: true, data: { counter } } }).as(
             'edit',
         );
+        open();
+    });
+
+    // Opens the History of the counter. A test opens it again for a different account or counter.
+    function open(account: object = user, shown: object = counter) {
+        cy.intercept('GET', '**/users/check-auth', { body: { success: true, data: { user: account } } });
+        cy.intercept('GET', '**/counters', { body: { success: true, data: { counters: [shown, other] } } });
         cy.visit('/home', {
             onBeforeLoad(win) {
-                win.localStorage.setItem('auth_user_profile', JSON.stringify(user));
+                win.localStorage.setItem('auth_user_profile', JSON.stringify(account));
             },
         });
         cy.get(`[data-testid="counter-${counter.id}-menu"]`).click();
         cy.get(`[data-testid="counter-${counter.id}-history"]`).click();
-    });
+    }
+
+    const premium = { ...user, tier: 'PREMIUM' };
+    const startedInSeptember = { ...counter, createdAt: new Date(2026, 8, 20).toISOString() };
+    // The list is upside down in the page, so its end is the earliest month. It makes a few
+    // months for each scroll.
+    const scrollToEarliest = ($list: JQuery) => {
+        $list[0].scrollTop = $list[0].scrollHeight;
+    };
 
     it('shows the part of the goal of a day below its goal, and a check mark on a day that reached it', () => {
         cy.get('[data-testid="history-day-2026-11-17-summary"]').should('have.text', '50%');
@@ -57,13 +70,24 @@ describe('Counter history', () => {
     });
 
     it('adds earlier months when the user scrolls to the earliest month', () => {
+        open(premium);
         // The list starts with 12 months. November 2025 is the month before the earliest of them.
         cy.get('[data-testid="history-months"]', { timeout: 15000 }).should(($list) => {
-            // The list is upside down in the page, so its end is the earliest month. It makes a
-            // few months for each scroll.
-            $list[0].scrollTop = $list[0].scrollHeight;
+            scrollToEarliest($list);
             expect($list.find('[data-testid="history-month-2025-11"]')).to.have.length(1);
         });
+    });
+
+    it('ends the list at the month in which the counter started', () => {
+        open(premium, startedInSeptember);
+        cy.get('[data-testid="history-months"]', { timeout: 15000 }).should(($list) => {
+            scrollToEarliest($list);
+            expect($list.find('[data-testid="history-month-2026-09"]')).to.have.length(1);
+        });
+        // A list with no end makes the month before in this time.
+        cy.wait(500);
+        cy.get('[data-testid="history-months"]').then(scrollToEarliest);
+        cy.get('[data-testid="history-month-2026-08"]').should('not.exist');
     });
 
     it('changes the counter on the same page', () => {

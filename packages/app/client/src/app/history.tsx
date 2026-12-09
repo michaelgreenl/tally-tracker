@@ -120,13 +120,20 @@ function CounterHistory({ counter }: { counter: ClientCounter }) {
     );
     // The months of the list, from the month of today to earlier months.
     const [monthCount, setMonthCount] = useState(MONTH_BATCH);
+    // The list ends at the month in which the counter started. A counter that the server did not
+    // send at this time has no start, so its list has no end.
+    const started = counter.createdAt ? dateOf(rule, Date.parse(counter.createdAt)) : null;
+    const monthLimit = started
+        ? Math.max(1, (today.year - started.year) * 12 + today.month - started.month + 1)
+        : Infinity;
+    const shownMonths = Math.min(monthCount, monthLimit);
     const months = useMemo(
         () =>
-            Array.from({ length: monthCount }, (_, index): Month => {
+            Array.from({ length: shownMonths }, (_, index): Month => {
                 const first = new Date(Date.UTC(today.year, today.month - 1 - index, 1));
                 return { year: first.getUTCFullYear(), month: first.getUTCMonth() + 1 };
             }),
-        [monthCount, today.year, today.month],
+        [shownMonths, today.year, today.month],
     );
     // A new version after an edit. Each month then loads again.
     const [version, setVersion] = useState(0);
@@ -277,7 +284,7 @@ function CounterHistory({ counter }: { counter: ClientCounter }) {
                     data={months}
                     keyExtractor={(item) => `${item.year}-${item.month}`}
                     renderItem={renderMonth}
-                    onEndReached={() => setMonthCount((value) => value + MONTH_BATCH)}
+                    onEndReached={() => setMonthCount((value) => Math.min(value + MONTH_BATCH, monthLimit))}
                     onEndReachedThreshold={1}
                     // A month loads its changes when the list makes it. The list makes only the months near the screen.
                     initialNumToRender={2}
