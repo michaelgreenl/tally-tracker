@@ -309,6 +309,38 @@ describe('PostgreSQL integration', () => {
         expect(changes[1].at.getTime()).toBeLessThanOrEqual(Date.now());
     });
 
+    it('keeps the taps of one minute as one change, and removes a change with a sum of zero', async () => {
+        const account = await sharingAccount('BASIC');
+        const created = await request(app)
+            .post('/counters')
+            .set('Authorization', account.authorization)
+            .send({ title: 'Minutes' })
+            .expect(201);
+        const counterId = created.body.data.counter.id;
+        const tap = (amount: number, at: string) =>
+            request(app)
+                .put(`/counters/increment/${counterId}`)
+                .set('Authorization', account.authorization)
+                .send({ amount, at })
+                .expect(200);
+        const rows = async () =>
+            (await prisma.counterChange.findMany({ where: { counterId }, orderBy: { at: 'asc' } })).map((change) => [
+                change.at.toISOString(),
+                change.amount.toNumber(),
+            ]);
+
+        await tap(1, '2026-01-05T08:30:05.000Z');
+        await tap(2, '2026-01-05T08:30:40.000Z');
+        await tap(1, '2026-01-05T08:31:00.000Z');
+        expect(await rows()).toEqual([
+            ['2026-01-05T08:30:05.000Z', 3],
+            ['2026-01-05T08:31:00.000Z', 1],
+        ]);
+
+        await tap(-3, '2026-01-05T08:30:59.000Z');
+        expect(await rows()).toEqual([['2026-01-05T08:31:00.000Z', 1]]);
+    });
+
     it('keeps a shared counter change after its member deletes their account', async () => {
         const owner = await sharingAccount('PREMIUM');
         const member = await sharingAccount('BASIC');
@@ -476,7 +508,8 @@ describe('PostgreSQL integration', () => {
             await request(app)
                 .put(`/counters/increment/${counterId}`)
                 .set('Authorization', owner.authorization)
-                .send({ amount })
+                // Two taps in one minute are one change.
+                .send({ amount, at: `2026-01-0${amount}T08:00:00.000Z` })
                 .expect(200);
         }
         const [first] = await prisma.counterChange.findMany({ where: { counterId }, orderBy: { id: 'asc' } });
@@ -828,7 +861,8 @@ describe('PostgreSQL integration', () => {
         // Two taps arrive together after the reset. A tap made before the reset syncs late.
         await Promise.all([tap({ amount: 1 }), tap({ amount: 1 }), tap({ amount: 5, at: yesterday.toISOString() })]);
         expect((await read()).count).toBe(2);
-        expect(await prisma.counterChange.count({ where: { counterId } })).toBe(4);
+        const recorded = await prisma.counterChange.aggregate({ where: { counterId }, _sum: { amount: true } });
+        expect(recorded._sum.amount?.toNumber()).toBe(10);
 
         expect((await setRule(null, null)).body.data.counter).toMatchObject({ count: 2, resetInterval: null });
     });

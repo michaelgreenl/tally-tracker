@@ -320,7 +320,22 @@ export const increment = async (
     const now = new Date();
     // A device clock can be ahead. Never record a change in the future.
     const changedAt = at && at < now ? at : now;
-    if (amount !== 0) await db.counterChange.create({ data: { counterId, userId, amount, at: changedAt } });
+    if (amount !== 0) {
+        // The taps of one member in one minute are one row, as History shows a minute as one action.
+        const minute = Math.floor(changedAt.getTime() / 60_000) * 60_000;
+        const rows = await db.counterChange.findMany({
+            where: { counterId, userId, at: { gte: new Date(minute), lt: new Date(minute + 60_000) } },
+            orderBy: { id: 'asc' },
+        });
+        // A period can start in the middle of a minute. A row from before that start stays apart.
+        const inPeriod = countsInPeriod(counter, changedAt.getTime());
+        const row = rows.find((item) => countsInPeriod(counter, item.at.getTime()) === inPeriod);
+        const sum = row ? addCounterAmount(Number(row.amount), amount) : amount;
+        if (!row) await db.counterChange.create({ data: { counterId, userId, amount, at: changedAt } });
+        // A sum of zero is no action.
+        else if (sum === 0) await db.counterChange.delete({ where: { id: row.id } });
+        else await db.counterChange.update({ where: { id: row.id }, data: { amount: sum } });
+    }
 
     return db.counter
         .update({
