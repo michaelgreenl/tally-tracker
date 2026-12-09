@@ -51,6 +51,8 @@ import type { DayRule, HistoryAction, HistoryChange, HistoryDate } from '../../u
 type HistoryDaySheetProps = {
     visible: boolean;
     counter: ClientCounter;
+    // The account that looks at the day.
+    viewerId: string;
     rule: DayRule;
     date: HistoryDate;
     changes: readonly HistoryChange[];
@@ -92,6 +94,7 @@ const timeText = (at: number) => new Date(at).toLocaleTimeString([], { hour: 'nu
 export function HistoryDaySheet({
     visible,
     counter,
+    viewerId,
     rule,
     date,
     changes,
@@ -121,6 +124,19 @@ export function HistoryDaySheet({
     const positioned = useRef(false);
 
     const byTime = (list: HistoryAction[]) => [...list].sort((a, b) => a.at - b.at);
+    // A shared counter shows who made each action. A personal counter shows no names.
+    const nameOf = ({ userId, username }: HistoryAction) =>
+        userId === undefined
+            ? null
+            : userId === viewerId
+              ? 'You'
+              : userId === null
+                ? 'Former member'
+                : (username ?? 'Member');
+    // A tap that waits to sync has no place on the server to change. In a shared counter, a member
+    // changes only their own actions, and the owner changes each action.
+    const fixed = (action: HistoryAction) =>
+        action.pending || (action.userId !== undefined && action.userId !== viewerId && counter.userId !== viewerId);
     // The page makes a new date object for each day that it opens, so the parts of the dates compare.
     const unconfirmed =
         savedDraft?.date.year === date.year && savedDraft.date.month === date.month && savedDraft.date.day === date.day
@@ -183,7 +199,14 @@ export function HistoryDaySheet({
         const inDay = tappedAt >= window.start && tappedAt < window.end;
         const at = inDay ? Math.floor(tappedAt / MINUTE) * MINUTE : instantInDay(window, 12 * 60);
         newKey.current += 1;
-        const action = { key: `new-${newKey.current}`, ids: [], amount: counter.increment ?? 1, at, pending: false };
+        const action = {
+            key: `new-${newKey.current}`,
+            ids: [],
+            amount: counter.increment ?? 1,
+            at,
+            pending: false,
+            ...(counter.type === 'SHARED' && { userId: viewerId }),
+        };
         setEdit({ ...edit, draft: [...edit.draft, action] });
     }
 
@@ -200,6 +223,8 @@ export function HistoryDaySheet({
     }
 
     function removeAction(action: HistoryAction) {
+        // A screen reader can ask for this on an action that does not change.
+        if (locked || fixed(action)) return;
         hapticFeedback();
         change((list) => list.filter((item) => item.key !== action.key));
     }
@@ -378,7 +403,8 @@ export function HistoryDaySheet({
                                             <View style={styles.hourActions}>
                                                 {inHour.map((action) => {
                                                     const index = actions.indexOf(action);
-                                                    const label = `${amountText(action.amount)} at ${timeText(action.at)}`;
+                                                    const name = nameOf(action);
+                                                    const label = `${name ? `${name}, ` : ''}${amountText(action.amount)} at ${timeText(action.at)}`;
                                                     return (
                                                         <Animated.View
                                                             key={action.key}
@@ -389,8 +415,7 @@ export function HistoryDaySheet({
                                                         >
                                                             <SwipeToRemove
                                                                 label={`Remove ${label}`}
-                                                                // A tap that waits to sync has no place on the server to change.
-                                                                disabled={locked || action.pending}
+                                                                disabled={locked || fixed(action)}
                                                                 onRemove={() => removeAction(action)}
                                                                 button={
                                                                     <View style={styles.removeIcon}>
@@ -423,7 +448,9 @@ export function HistoryDaySheet({
                                                                         onAccessibilityAction={() =>
                                                                             removeAction(action)
                                                                         }
-                                                                        disabled={locked || action.pending}
+                                                                        disabled={locked || fixed(action)}
+                                                                        // A screen reader says that the action does not change.
+                                                                        aria-disabled={locked || fixed(action)}
                                                                         onPress={() => {
                                                                             hapticFeedback();
                                                                             setEdited(action);
@@ -437,6 +464,15 @@ export function HistoryDaySheet({
                                                                         <Text style={styles.amount}>
                                                                             {amountText(action.amount)}
                                                                         </Text>
+                                                                        {name && (
+                                                                            <Text
+                                                                                numberOfLines={1}
+                                                                                style={styles.name}
+                                                                                testID={`history-action-${index}-name`}
+                                                                            >
+                                                                                {name}
+                                                                            </Text>
+                                                                        )}
                                                                         <Text style={styles.time}>
                                                                             {timeText(action.at)}
                                                                         </Text>
@@ -649,6 +685,8 @@ const styles = StyleSheet.create({
         paddingRight: 12,
     },
     amount: { color: colors.text, fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
+    // The name takes the space between the amount and the time.
+    name: { flex: 1, color: colors.muted, fontSize: 14 },
     time: { color: colors.muted, fontSize: 14, fontVariant: ['tabular-nums'] },
     slide: { flex: 1 },
     // The place of the timeline while the changes of the day are not known.

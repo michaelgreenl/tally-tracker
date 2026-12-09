@@ -105,6 +105,22 @@ describe('history actions', () => {
         expect(iso(instantInDay(late, clockMinute('2026-11-18T05:00:00Z')))).toBe('2026-11-18T05:00:00.000Z');
     });
 
+    it('keeps the changes of two members in one minute as two actions', () => {
+        const actions = dayActions(
+            [
+                { ...change('2026-11-18T09:41:05Z', 1, 'a'), userId: 'ana', username: 'Ana' },
+                { ...change('2026-11-18T09:41:20Z', 2, 'b'), userId: 'ben', username: 'Ben' },
+                { ...change('2026-11-18T09:41:40Z', 1, 'c'), userId: 'ana', username: 'Ana' },
+            ],
+            day,
+        );
+
+        expect(actions.map(({ userId, ids, amount }) => [userId, ids, amount])).toEqual([
+            ['ana', ['a', 'c'], 2],
+            ['ben', ['b'], 2],
+        ]);
+    });
+
     it('sends only the differences between the saved actions and the draft', () => {
         const [kept, moved, removed, waiting] = dayActions(
             [

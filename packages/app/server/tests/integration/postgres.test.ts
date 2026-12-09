@@ -485,7 +485,7 @@ describe('PostgreSQL integration', () => {
         ]);
     });
 
-    it('lets each member edit the history of a shared counter, but not an outsider', async () => {
+    it('lets a member edit only their own changes of a shared counter, and the owner each change', async () => {
         const owner = await sharingAccount('PREMIUM');
         const member = await sharingAccount('BASIC');
         const outsider = await sharingAccount('BASIC');
@@ -513,23 +513,45 @@ describe('PostgreSQL integration', () => {
                 .expect(200);
         }
         const [first] = await prisma.counterChange.findMany({ where: { counterId }, orderBy: { id: 'asc' } });
-        const remove = (authorization: string) =>
-            request(app)
-                .put(`/counters/${counterId}/changes`)
-                .set('Authorization', authorization)
-                .send({ remove: [String(first.id)] });
+        const edit = (authorization: string, edits: object) =>
+            request(app).put(`/counters/${counterId}/changes`).set('Authorization', authorization).send(edits);
+        const remove = (authorization: string, id: bigint) => edit(authorization, { remove: [String(id)] });
 
-        await remove(outsider.authorization).expect(404);
+        await remove(outsider.authorization, first.id).expect(404);
+        await remove(member.authorization, first.id).expect(403);
         expect(await prisma.counterChange.count({ where: { counterId } })).toBe(2);
 
         // A counter with no reset has each change in its count, also a change at a time long ago.
-        expect((await remove(member.authorization).expect(200)).body.data.counter.count).toBe(4);
-        const added = await request(app)
-            .put(`/counters/${counterId}/changes`)
-            .set('Authorization', member.authorization)
-            .send({ add: [{ amount: 10, at: '2026-01-05T08:30:00.000Z' }] })
+        const add = [
+            { amount: 10, at: '2026-01-05T08:30:00.000Z' },
+            { amount: 20, at: '2026-01-06T08:30:00.000Z' },
+        ];
+        expect((await edit(member.authorization, { add }).expect(200)).body.data.counter.count).toBe(37);
+
+        // The changes of a shared counter show who made them.
+        await prisma.user.update({ where: { id: member.id }, data: { username: 'Ana' } });
+        const history = await request(app)
+            .get(`/counters/${counterId}/changes`)
+            .query({ from: '2026-01-01T00:00:00.000Z', to: '2026-01-31T00:00:00.000Z' })
+            .set('Authorization', owner.authorization)
             .expect(200);
-        expect(added.body.data.counter.count).toBe(14);
+        const made = history.body.data.changes.map((change: { userId: string; username: string | null }) => [
+            change.userId,
+            change.username,
+        ]);
+        expect(made).toEqual([
+            [owner.id, null],
+            [owner.id, null],
+            [member.id, 'Ana'],
+            [member.id, 'Ana'],
+        ]);
+
+        const [ten, twenty] = await prisma.counterChange.findMany({
+            where: { counterId, userId: member.id },
+            orderBy: { at: 'asc' },
+        });
+        expect((await remove(member.authorization, ten.id).expect(200)).body.data.counter.count).toBe(27);
+        expect((await remove(owner.authorization, twenty.id).expect(200)).body.data.counter.count).toBe(7);
     });
 
     it('does not expose a credential or tier update through an ordinary session', async () => {

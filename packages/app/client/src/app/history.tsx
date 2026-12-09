@@ -106,6 +106,7 @@ const HistoryMonth = memo(function HistoryMonth({
 
 function CounterHistory({ counter }: { counter: ClientCounter }) {
     const router = useRouter();
+    const session = useSession();
     const network = useNetworkState();
     const { counters, editHistory } = useCounters();
     const { width } = useWindowDimensions();
@@ -300,6 +301,7 @@ function CounterHistory({ counter }: { counter: ClientCounter }) {
                     <HistoryDaySheet
                         visible={sheetOpen}
                         counter={counter}
+                        viewerId={session.user?.id ?? ''}
                         rule={rule}
                         date={day}
                         changes={history.changes}

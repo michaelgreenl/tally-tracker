@@ -66,4 +66,7 @@ export type ClientCounterChange = {
     amount: number;
     // ISO time. The time of the tap on the device.
     at: string;
+    // In a shared counter: the member who made the change. The id is null after the account was deleted.
+    userId?: string | null;
+    username?: string | null;
 };

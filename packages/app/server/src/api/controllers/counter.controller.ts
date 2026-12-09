@@ -300,8 +300,9 @@ export const editChanges = async (
             tx,
         );
 
-        if (!counter) {
-            return { status: NOT_FOUND, body: { success: false, message: REQUEST_FAILED_MESSAGE } };
+        if (!counter || counter === 'forbidden') {
+            const status = counter ? FORBIDDEN : NOT_FOUND;
+            return { status, body: { success: false, message: REQUEST_FAILED_MESSAGE } };
         }
 
         participants = await counterRepository.getParticipants(counterId, tx);

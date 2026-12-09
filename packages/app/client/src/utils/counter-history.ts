@@ -2,17 +2,20 @@ import { addCounterAmount, hasResetRule, MONDAY, periodStartAt, wallClock, wallI
 
 import type { ClientCounter, EditCounterChangesRequest } from '@tally/core/client';
 
+// The member who made a change of a shared counter. The id is null after the account was deleted.
+// A personal counter has no members.
+type Member = { userId?: string | null; username?: string | null };
 // One count change. `at` is epoch milliseconds. A pending change waits in the sync queue.
-export type HistoryChange = { id: string; amount: number; at: number; pending?: boolean };
+export type HistoryChange = Member & { id: string; amount: number; at: number; pending?: boolean };
 // A calendar date. The month is 1 to 12.
 export type HistoryDate = { year: number; month: number; day: number };
 // A history day starts at the reset time of the counter, in the time zone of its reset rule.
 // A counter with no reset uses midnight in the time zone of the device.
 export type DayRule = { zone: string; minute: number };
 type Window = { start: number; end: number };
-// What the user sees as one action: the changes of one minute, as one amount.
+// What the user sees as one action: the changes of one member in one minute, as one amount.
 // `ids` are the changes on the server. A new action in a draft has none.
-export type HistoryAction = { key: string; ids: string[]; amount: number; at: number; pending: boolean };
+export type HistoryAction = Member & { key: string; ids: string[]; amount: number; at: number; pending: boolean };
 // What a date shows: the count that the counter had at the end of the day.
 export type DaySummary = { count: number; reached: boolean };
 
@@ -69,22 +72,25 @@ export function monthRange(counter: ClientCounter, rule: DayRule, year: number, 
 
 // The actions of a day, the earliest first. An action with a sum of zero does not show.
 export function dayActions(changes: readonly HistoryChange[], { start, end }: Window): HistoryAction[] {
-    const minutes = new Map<number, HistoryChange[]>();
+    const groups = new Map<string, HistoryChange[]>();
     for (const change of changes) {
         if (change.at < start || change.at >= end) continue;
         const minute = Math.floor(change.at / MINUTE) * MINUTE;
-        minutes.set(minute, [...(minutes.get(minute) ?? []), change]);
+        // In a shared counter, each member has their own action in a minute.
+        const key = change.userId === undefined ? String(minute) : `${minute}:${change.userId}`;
+        groups.set(key, [...(groups.get(key) ?? []), change]);
     }
-    return [...minutes]
-        .sort(([a], [b]) => a - b)
-        .map(([at, group]) => ({
-            key: String(at),
+    return [...groups]
+        .map(([key, group]) => ({
+            key,
             ids: group.filter((change) => !change.pending).map((change) => change.id),
             amount: group.reduce((sum, change) => addCounterAmount(sum, change.amount), 0),
-            at,
+            at: Math.floor(group[0].at / MINUTE) * MINUTE,
             pending: group.some((change) => change.pending),
+            ...(group[0].userId !== undefined && { userId: group[0].userId, username: group[0].username }),
         }))
-        .filter((action) => action.amount !== 0);
+        .filter((action) => action.amount !== 0)
+        .sort((a, b) => a.at - b.at);
 }
 
 // The summary of each day of a month, by the day of the month. Only a day that has actions

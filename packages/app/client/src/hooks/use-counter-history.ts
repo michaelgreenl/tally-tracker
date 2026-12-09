@@ -17,13 +17,15 @@ const NO_CHANGES: HistoryChange[] = [];
 const requests = new Map<string, Promise<CounterChangesResponse['data']>>();
 
 // The taps of a counter that wait in the sync queue. The server does not have them at this time.
-async function pendingChanges(counterId: string): Promise<HistoryChange[]> {
+async function pendingChanges(counter: ClientCounter): Promise<HistoryChange[]> {
     const userId = getSessionScope().userId;
+    // In a shared counter, each change has its member.
+    const member = counter.type === 'SHARED' ? { userId } : {};
     return (await SyncQueue.get())
-        .filter((item) => item.type === 'INCREMENT' && item.entityId === counterId && item.queuedByUserId === userId)
+        .filter((item) => item.type === 'INCREMENT' && item.entityId === counter.id && item.queuedByUserId === userId)
         .map((item) => {
             const { amount, at } = item.payload as IncrementCounterRequest;
-            return { id: item.id, amount, at: at ? Date.parse(at) : Date.now(), pending: true };
+            return { id: item.id, amount, at: at ? Date.parse(at) : Date.now(), pending: true, ...member };
         });
 }
 
@@ -75,7 +77,7 @@ export function useCounterHistory(counter: ClientCounter, rule: DayRule, year: n
                     countBefore: answer.countBefore,
                 });
             }
-            const pending = await pendingChanges(counter.id).catch(() => []);
+            const pending = await pendingChanges(counter).catch(() => []);
             if (!current) return;
             const saved = answers.get(key);
             setShown({

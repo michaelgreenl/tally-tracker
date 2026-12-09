@@ -90,6 +90,27 @@ describe('Counter history', () => {
         cy.get('[data-testid="history-month-2026-08"]').should('not.exist');
     });
 
+    it('shows who made each action of a shared counter, and lets a member change only their own action', () => {
+        cy.intercept('GET', `**/counters/${counter.id}/changes*`, {
+            body: {
+                success: true,
+                data: {
+                    changes: [
+                        { id: '1', amount: 1, at: time(18, 9), userId: 'owner-user', username: 'ana' },
+                        { id: '2', amount: 1, at: time(18, 10), userId: user.id, username: user.username },
+                    ],
+                    countBefore: 0,
+                },
+            },
+        });
+        open(user, { ...counter, type: 'SHARED', userId: 'owner-user' });
+        cy.get('[data-testid="history-day-2026-11-18"]').click();
+        cy.get('[data-testid="history-action-0-name"]').should('exist');
+        cy.get('[data-testid="history-action-0-time"]').should('have.attr', 'aria-disabled', 'true');
+        cy.get('[data-testid="history-action-1-time"]').click();
+        cy.get('[data-testid="history-time-editor"]').should('exist');
+    });
+
     it('changes the counter on the same page', () => {
         cy.get('[data-testid="history-counter-menu"]').click();
         cy.get(`[data-testid="history-counter-${other.id}"]`).click();

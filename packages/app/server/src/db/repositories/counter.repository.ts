@@ -366,7 +366,7 @@ export const getChanges = async (
     const changes = await db.counterChange.findMany({
         where: { counterId, at: { gte: from, lt: to } },
         orderBy: [{ at: 'asc' }, { id: 'asc' }],
-        select: { id: true, amount: true, at: true },
+        select: { id: true, amount: true, at: true, userId: true, user: { select: { username: true } } },
     });
     // A counter with no reset has one running count: the count now, without the changes from `from` on.
     // After its reset rule went away, the count has only the changes from its period start on.
@@ -380,13 +380,16 @@ export const getChanges = async (
             id: String(change.id),
             amount: Number(change.amount),
             at: change.at.toISOString(),
+            // The members of a shared counter see who made each change.
+            ...(counter.type === 'SHARED' && { userId: change.userId, username: change.user?.username ?? null }),
         })),
         countBefore: later ? addCounterAmount(counter.count, -Number(later._sum.amount ?? 0)) : null,
     };
 };
 
 // Deletes, moves, and adds changes in the history of a counter, and corrects the count.
-// Members can edit each change of a shared counter, as they can change its count.
+// A member edits only their own changes. The owner edits each change. `forbidden` is the answer
+// to a member who sends a change of another member.
 export const editChanges = async (
     {
         counterId,
@@ -417,6 +420,7 @@ export const editChanges = async (
     const rows = await db.counterChange.findMany({
         where: { counterId, id: { in: [...remove, ...move.flatMap((item) => item.ids)] } },
     });
+    if (counter.userId !== userId && rows.some((row) => row.userId !== userId)) return 'forbidden' as const;
     const amounts = new Map(rows.map((row) => [row.id, { amount: Number(row.amount), at: row.at }]));
     let count = counter.count;
 
