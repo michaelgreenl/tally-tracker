@@ -58,6 +58,8 @@ model CounterChange {
     at        DateTime
 
     @@index([counterId, at])
+    // Account deletion clears the user of each change of the account.
+    @@index([userId])
     @@map("counter_changes")
 }
 
