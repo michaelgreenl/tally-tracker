@@ -412,9 +412,14 @@ struct CounterWidgetView: View {
   private func progress(_ counter: WidgetCounter) -> Progress? {
     let period = counter.resetInterval.flatMap { periods[$0] }
     guard counter.goal != nil || period != nil else { return nil }
+    let goal = counter.goal?.formatted(.number.precision(.fractionLength(0...6)).locale(locale))
+    // The short form shows the exact goal, for example 12.5K. A rounded form such as 1.8K for
+    // 1,750 is a different goal. A goal with no shorter exact form keeps its full form.
+    let exact = counter.goal?.formatted(
+      .number.notation(.compactName).precision(.significantDigits(1...15)).locale(locale))
     return Progress(
-      goal: counter.goal?.formatted(.number.precision(.fractionLength(0...6)).locale(locale)),
-      compactGoal: counter.goal?.formatted(.number.notation(.compactName).locale(locale)),
+      goal: goal,
+      compactGoal: exact.flatMap { short in goal.map { short.count < $0.count ? short : $0 } },
       period: period, reached: counter.goal.map { counter.count >= $0 } ?? false)
   }
 
