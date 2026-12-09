@@ -372,8 +372,8 @@ describe('PostgreSQL integration', () => {
     });
 
     it('sends the changes of a time range and the count before it, to members only', async () => {
-        const account = await sharingAccount('BASIC');
-        const outsider = await sharingAccount('BASIC');
+        const account = await sharingAccount('PREMIUM');
+        const outsider = await sharingAccount('PREMIUM');
         const created = await request(app)
             .post('/counters')
             .set('Authorization', account.authorization)
@@ -402,6 +402,28 @@ describe('PostgreSQL integration', () => {
         });
         await read(outsider.authorization, '2026-01-10T00:00:00.000Z', '2026-02-01T00:00:00.000Z').expect(404);
         await read(account.authorization, '2026-01-10T00:00:00.000Z', '2026-09-01T00:00:00.000Z').expect(422);
+    });
+
+    it('sends the History from before the month before the current month to Premium accounts only', async () => {
+        const account = await sharingAccount('BASIC');
+        const created = await request(app)
+            .post('/counters')
+            .set('Authorization', account.authorization)
+            .send({ title: 'Old history' })
+            .expect(201);
+        const now = new Date();
+        const month = (offset: number) =>
+            new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offset, 1)).toISOString();
+        const read = (from: string, to: string) =>
+            request(app)
+                .get(`/counters/${created.body.data.counter.id}/changes`)
+                .set('Authorization', account.authorization)
+                .query({ from, to });
+
+        await read(month(-1), month(0)).expect(200);
+        await read(month(-4), month(-3)).expect(403);
+        await prisma.user.update({ where: { id: account.id }, data: { tier: 'PREMIUM' } });
+        await read(month(-4), month(-3)).expect(200);
     });
 
     it('keeps the count of a counter whose reset rule went away apart from its earlier changes', async () => {

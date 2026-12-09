@@ -132,7 +132,11 @@ function UpgradeContent({ session }: { session: ReturnType<typeof useSession> })
                         </View>
 
                         <View style={styles.benefits}>
-                            {['Share your counters with others', 'Join unlimited shared counters'].map((benefit) => (
+                            {[
+                                'Share your counters with others',
+                                'Join unlimited shared counters',
+                                'See your full history',
+                            ].map((benefit) => (
                                 <View key={benefit} style={styles.benefit}>
                                     <Svg aria-hidden width={20} height={20} viewBox='0 0 24 24'>
                                         <Path

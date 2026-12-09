@@ -90,6 +90,17 @@ describe('Counter history', () => {
         cy.get('[data-testid="history-month-2026-08"]').should('not.exist');
     });
 
+    it('shows two months to a Basic account, and opens the Upgrade page for the months before', () => {
+        open(user, startedInSeptember);
+        cy.get('[data-testid="history-months"]', { timeout: 15000 }).should(($list) => {
+            scrollToEarliest($list);
+            expect($list.find('[data-testid="history-premium"]')).to.have.length(1);
+        });
+        cy.get('[data-testid="history-month-2026-09"]').should('not.exist');
+        cy.get('[data-testid="history-premium"]').click();
+        cy.location('pathname').should('eq', '/upgrade');
+    });
+
     it('shows who made each action of a shared counter, and lets a member change only their own action', () => {
         cy.intercept('GET', `**/counters/${counter.id}/changes*`, {
             body: {

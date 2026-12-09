@@ -268,8 +268,22 @@ export const increment = async (
     return sendMutationResponse(res, result);
 };
 
+// The earliest time of the History that a Basic account gets: the month before the current
+// month. A month can need the period before it, which is one month at most. A request has no
+// time zone, so the limit has space for each zone: 12 hours behind UTC to 14 hours ahead.
+const basicHistoryStart = (now = Date.now()) => {
+    const latest = new Date(now - 12 * 3_600_000);
+    return Date.UTC(latest.getUTCFullYear(), latest.getUTCMonth() - 2, 1) - 14 * 3_600_000;
+};
+
 export const changes = async (req: Request, res: Response<CounterChangesResponse>) => {
     const { from, to } = req.query as { from: string; to: string };
+    if (new Date(from).getTime() < basicHistoryStart()) {
+        const user = await userRepository.getUserTierById(req.user!.id);
+        if (user?.tier !== 'PREMIUM') {
+            return res.status(FORBIDDEN).json({ success: false, message: 'See full history with Premium' });
+        }
+    }
     const history = await counterRepository.getChanges({
         counterId: req.params.counterId as string,
         userId: req.user!.id,

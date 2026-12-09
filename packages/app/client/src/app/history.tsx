@@ -10,6 +10,7 @@ import { Text } from '../components/shared/text';
 import { colors } from '../theme/colors';
 import { fonts } from '../theme/fonts';
 import { ActionMenu } from '../components/shared/action-menu';
+import { AuthLink } from '../components/shared/auth-form';
 import { BackButton } from '../components/shared/back-button';
 import { Snackbar } from '../components/shared/snackbar';
 import { SyncIndicator } from '../components/counters/sync-indicator';
@@ -47,6 +48,8 @@ export default function HistoryScreen() {
 const NO_SUMMARIES: ReadonlyMap<number, DaySummary> = new Map();
 // The page starts with this number of months. It adds the same number when the user gets to the earliest month.
 const MONTH_BATCH = 12;
+// A Basic account gets the month of today and the month before. The server refuses earlier months.
+const BASIC_MONTHS = 2;
 const MAX_WIDTH = 720;
 const PADDING = 20;
 
@@ -127,7 +130,7 @@ function CounterHistory({ counter }: { counter: ClientCounter }) {
     const monthLimit = started
         ? Math.max(1, (today.year - started.year) * 12 + today.month - started.month + 1)
         : Infinity;
-    const shownMonths = Math.min(monthCount, monthLimit);
+    const shownMonths = Math.min(monthCount, monthLimit, session.isPremium ? Infinity : BASIC_MONTHS);
     const months = useMemo(
         () =>
             Array.from({ length: shownMonths }, (_, index): Month => {
@@ -293,6 +296,14 @@ function CounterHistory({ counter }: { counter: ClientCounter }) {
                     windowSize={3}
                     showsVerticalScrollIndicator={false}
                     ListHeaderComponent={<View style={styles.end} />}
+                    // The list is upside down, so its footer is above the earliest month.
+                    ListFooterComponent={
+                        !session.isPremium && monthLimit > BASIC_MONTHS ? (
+                            <AuthLink href='/upgrade' style={styles.premium} testID='history-premium'>
+                                See full history with Premium
+                            </AuthLink>
+                        ) : null
+                    }
                     contentContainerStyle={styles.content}
                     testID='history-months'
                 />
@@ -355,6 +366,8 @@ const styles = StyleSheet.create({
     // The space below the month of today.
     end: { height: 32 },
     monthBlock: { paddingTop: 20 },
+    // The link starts at the same place as the name of a month.
+    premium: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 6, paddingTop: 20 },
     month: {
         marginBottom: 6,
         paddingHorizontal: 6,
