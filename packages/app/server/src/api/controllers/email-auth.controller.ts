@@ -9,7 +9,7 @@ import { digestEmailOtp, issueEmailOtp } from '../../services/email-otp.service.
 import type { AuthResponse, EmailAddressRequest, EmailOtpRequest, PasswordResetRequest } from '@tally/core';
 import type { Request, Response } from 'express';
 
-const REQUEST_MESSAGE = 'Check your email';
+export const REQUEST_MESSAGE = 'Check your email';
 const INVALID_CODE_MESSAGE = 'Wrong or expired code';
 const REUSED_PASSWORD_MESSAGE = 'Use a new password';
 const normalizeEmail = (email: string) => email.trim().toLowerCase();
@@ -93,6 +93,10 @@ export const resetPassword = async (
         }
 
         const digest = digestEmailOtp(user.id, 'PASSWORD_RESET', req.body.code);
+        // A wrong code costs no password hashing. It counts as one wrong guess.
+        if (!(await emailOtpRepository.verifyPasswordResetCode(user.id, digest))) {
+            return res.status(UNPROCESSABLE_ENTITY).json({ success: false, message: INVALID_CODE_MESSAGE });
+        }
         const [reusesPassword, password] = await Promise.all([
             user.password ? verifyPassword(req.body.password, user.password) : false,
             hashPassword(req.body.password),

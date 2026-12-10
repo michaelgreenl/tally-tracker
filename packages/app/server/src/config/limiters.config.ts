@@ -1,6 +1,8 @@
 import 'dotenv/config';
 import rateLimit from 'express-rate-limit';
+import { OK } from '@tally/core';
 import { loginRateLimitStore } from '../db/login-rate-limit.store.js';
+import { REQUEST_MESSAGE } from '../api/controllers/email-auth.controller.js';
 
 import { Request } from 'express';
 
@@ -36,6 +38,17 @@ export const loginIpLimiter = rateLimit({
     ...loginOptions,
     limit: 30,
     store: loginRateLimitStore('login-ip'),
+});
+
+// Code requests for one address, from any IP. Past the limit no code goes out, but the answer stays the same:
+// it shows no account, and the person can still use the newest code in their inbox.
+export const emailCodeLimiter = rateLimit({
+    ...loginOptions,
+    limit: 3,
+    keyGenerator: (req) => String(req.body.email).trim().toLowerCase(),
+    store: loginRateLimitStore('email-code'),
+    statusCode: OK,
+    message: { success: true, message: REQUEST_MESSAGE },
 });
 
 export const loginAccountLimiter = rateLimit({

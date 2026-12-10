@@ -67,6 +67,42 @@ describe('Production login limits', { timeout: 30_000 }, () => {
         expect(responses.map((response) => response.status).sort()).toEqual([...Array(30).fill(401), 429]);
     });
 
+    it('answers code requests past the limit for one address as usual, from any IP', async () => {
+        const email = `codes.${randomUUID()}@example.com`;
+        await request(app).post('/users').send({ email, password: 'New-password123' }).expect(201);
+        vi.stubEnv('NODE_ENV', 'production');
+        const responses = [];
+        for (let attempt = 1; attempt <= 4; attempt++) {
+            responses.push(
+                await request(app)
+                    .post('/users/reset-password/request')
+                    .set('X-Forwarded-For', `198.51.100.${20 + attempt}`)
+                    .send({ email: attempt % 2 ? email.toUpperCase() : email })
+                    .expect(200),
+            );
+        }
+        // The same answer each time, so a flood shows no account and does not stop the person.
+        expect(new Set(responses.map((response) => JSON.stringify(response.body))).size).toBe(1);
+        expect(responses.map((response) => 'retry-after' in response.headers)).toEqual([false, false, false, true]);
+    });
+
+    it('limits password resets from one IP with the login limit', async () => {
+        vi.stubEnv('NODE_ENV', 'production');
+        const responses = await Promise.all(
+            Array.from({ length: 31 }, () =>
+                request(app)
+                    .post('/users/reset-password')
+                    .set('X-Forwarded-For', '203.0.113.2')
+                    .send({
+                        email: `unknown-${randomUUID()}@example.com`,
+                        code: '000000',
+                        password: 'New-password123',
+                    }),
+            ),
+        );
+        expect(responses.map((response) => response.status).sort()).toEqual([...Array(30).fill(422), 429]);
+    });
+
     it('shares atomic counts across separate store instances', async () => {
         const stores = [loginRateLimitStore('shared-test'), loginRateLimitStore('shared-test')];
         for (const store of stores) rateLimit({ store, windowMs: 60_000 });
