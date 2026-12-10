@@ -1,4 +1,12 @@
-import { addCounterAmount, hasResetRule, MONDAY, periodStartAt, wallClock, wallInstant } from '@tally/core/client';
+import {
+    addCounterAmount,
+    daysInMonth,
+    hasResetRule,
+    MONDAY,
+    periodStartAt,
+    wallClock,
+    wallInstant,
+} from '@tally/core/client';
 
 import type { ClientCounter, EditCounterChangesRequest } from '@tally/core/client';
 
@@ -45,8 +53,6 @@ export function addDays({ year, month, day }: HistoryDate, days: number): Histor
     const date = new Date(Date.UTC(year, month - 1, day + days));
     return { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1, day: date.getUTCDate() };
 }
-
-export const daysInMonth = (year: number, month: number) => new Date(Date.UTC(year, month, 0)).getUTCDate();
 
 // The first column of the calendar: 1 is Sunday and 7 is Saturday.
 // A weekly counter starts each row on its reset day, so one row is one period.

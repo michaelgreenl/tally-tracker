@@ -57,6 +57,8 @@ export function wallClock(zone: string, at: number) {
             minute: 'numeric',
             second: 'numeric',
         });
+        // Intl accepts any letter case, so one zone has many names. A full cache starts again.
+        if (formatters.size >= 1000) formatters.clear();
         formatters.set(zone, formatter);
     }
     const parts: Record<string, number> = {};
@@ -80,20 +82,9 @@ export function wallInstant(zone: string, year: number, month: number, day: numb
     return exact.length ? Math.min(...exact) : Math.max(...candidates);
 }
 
-export const resetZoneSchema = z
-    .string()
-    .max(64)
-    .refine((zone) => {
-        try {
-            wallClock(zone, 0);
-            return true;
-        } catch {
-            return false;
-        }
-    }, 'Enter a valid time zone.')
-    .nullable();
+export const resetZoneSchema = z.string().max(64).refine(knowsZone, 'Enter a valid time zone.').nullable();
 
-const daysInMonth = (year: number, month: number) => new Date(Date.UTC(year, month, 0)).getUTCDate();
+export const daysInMonth = (year: number, month: number) => new Date(Date.UTC(year, month, 0)).getUTCDate();
 
 // The start of a period. Shift 0 is the period that starts on the day, in the week, or in the month of this date.
 function startOfPeriod(rule: ActiveRule, year: number, month: number, day: number, shift: number) {
