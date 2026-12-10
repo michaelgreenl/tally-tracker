@@ -116,7 +116,9 @@ export function HistoryDaySheet({
     const window = dayWindow(rule, date);
     const saved = dayActions(changes, window);
     // In edit mode, the changes stay in a draft. `saved` holds the actions from when the edit started.
-    const [edit, setEdit] = useState<{ saved: HistoryAction[]; draft: HistoryAction[] } | null>(null);
+    // After a save fails, the draft stays as it is. The server can have that save, so only the same
+    // request can go again: the server then applies it once.
+    const [edit, setEdit] = useState<{ saved: HistoryAction[]; draft: HistoryAction[]; failed?: boolean } | null>(null);
     const [saving, setSaving] = useState(false);
     // The actions of the last save of a day. They show until the server sends the changes again.
     const [savedDraft, setSavedDraft] = useState<{ date: HistoryDate; actions: HistoryAction[] } | null>(null);
@@ -152,7 +154,7 @@ export function HistoryDaySheet({
         .filter((row) => !edit || row.actions.length);
     const isToday = now >= window.start && now < window.end;
     // After a save, the actions have no ids from the server until the changes load again.
-    const locked = saving || unconfirmed !== null;
+    const locked = saving || Boolean(edit?.failed) || unconfirmed !== null;
     // The sheet opens at the first action, or at the current hour of today.
     const firstHour = actions.length ? actions[0].at : isToday ? now : null;
 
@@ -183,6 +185,7 @@ export function HistoryDaySheet({
     async function finishEdit() {
         if (!edit || saving) return;
         if (await save(edit)) endEdit();
+        else setEdit({ ...edit, failed: true });
     }
 
     function dismiss() {
@@ -192,7 +195,7 @@ export function HistoryDaySheet({
         onClose();
         // A sheet that slides down saves the draft. The draft stays until the save succeeds:
         // after a save that failed, the page opens the sheet again.
-        if (edit) void save(edit).then((done) => done && setEdit(null));
+        if (edit) void save(edit).then((done) => setEdit(done ? null : { ...edit, failed: true }));
     }
 
     // A new action of today has the time of the tap. On an earlier day it starts at noon.
@@ -512,7 +515,7 @@ export function HistoryDaySheet({
                             <Pressable
                                 accessibilityRole='button'
                                 accessibilityLabel='Add an action'
-                                disabled={saving}
+                                disabled={locked}
                                 onPress={() => {
                                     hapticFeedback();
                                     addAction(Date.now());

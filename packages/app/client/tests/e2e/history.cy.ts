@@ -217,6 +217,44 @@ describe('Counter history', () => {
         cy.location('pathname').should('eq', '/home');
     });
 
+    it('sends the same save again after a save fails, so the server does not add its actions twice', () => {
+        let attempts = 0;
+        cy.intercept('PUT', `**/counters/${counter.id}/changes`, (request) => {
+            attempts += 1;
+            request.reply(
+                attempts === 1
+                    ? { statusCode: 503, body: { success: false } }
+                    : { body: { success: true, data: { counter } } },
+            );
+        }).as('save');
+        cy.get('[data-testid="history-day-2026-11-18"]').click();
+        cy.get('[data-testid="history-edit"]').click();
+        cy.get('[data-testid="history-add"]').click();
+        cy.get('[data-testid="history-edit-done"]').click();
+        cy.wait('@save').then(({ request: first }) => {
+            // A tap on Add changes nothing: the draft of a failed save stays as it is.
+            cy.get('[data-testid="history-add"]').click({ force: true });
+            cy.get('[data-testid="history-edit-done"]').click();
+            cy.wait('@save').its('request.headers.x-idempotency-key').should('eq', first.headers['x-idempotency-key']);
+        });
+    });
+
+    it('loads the changes again after a save fails, as the server can have that save', () => {
+        cy.intercept('PUT', `**/counters/${counter.id}/changes`, { statusCode: 503, body: { success: false } }).as(
+            'refused',
+        );
+        cy.get('[data-testid="history-day-2026-11-18"]').click();
+        cy.get('[data-testid="history-edit"]').click();
+        removeFirstAction();
+        cy.intercept('GET', `**/counters/${counter.id}/changes*`, {
+            body: { success: true, data: { changes, countBefore: 0 } },
+        }).as('reload');
+        cy.get('[data-testid="history-edit-done"]').click();
+        cy.wait('@refused');
+
+        cy.wait('@reload');
+    });
+
     it('adds an action to the day of the sheet after that day ended', () => {
         cy.get('[data-testid="history-day-2026-11-18"]').click();
         cy.get('[data-testid="history-edit"]').click();
