@@ -1030,7 +1030,7 @@ describe('PostgreSQL integration', () => {
         expect(updated.body.data.counter).toMatchObject({ resetWeekday: 2, periodStart: start(2) });
     });
 
-    it('starts a period at the chosen time, and a monthly period on the chosen day', async () => {
+    it('starts a period at the chosen time', async () => {
         const account = await sharingAccount('BASIC');
         // The reset time is the current minute, so the period of today started at the start of this minute.
         const minuteStart = new Date().setUTCSeconds(0, 0);
@@ -1044,24 +1044,41 @@ describe('PostgreSQL integration', () => {
             resetMinute,
             periodStart: new Date(minuteStart).toISOString(),
         });
+    });
 
-        // Day 31 is the last day in a shorter month. The period started in this month or in the month before.
-        const now = new Date(minuteStart);
-        const startIn = (month: number) => {
-            const lastDay = new Date(Date.UTC(now.getUTCFullYear(), month + 1, 0)).getUTCDate();
-            return Date.UTC(now.getUTCFullYear(), month, Math.min(31, lastDay), 0, resetMinute);
-        };
-        const thisMonth = startIn(now.getUTCMonth());
-        const monthStart = thisMonth <= minuteStart ? thisMonth : startIn(now.getUTCMonth() - 1);
-        const updated = await request(app)
-            .put(`/counters/update/${created.body.data.counter.id}`)
+    it('keeps the count right in History after a change to a longer period', async () => {
+        const account = await sharingAccount('BASIC');
+        // The daily period starts at the current minute, so a tap 30 minutes ago is in the period before.
+        const minuteStart = new Date().setUTCSeconds(0, 0);
+        const resetMinute = Math.floor((minuteStart % 86_400_000) / 60_000);
+        const created = await request(app)
+            .post('/counters')
             .set('Authorization', account.authorization)
-            .send({ resetInterval: 'MONTHLY', resetZone: 'UTC', resetMonthDay: 31, resetMinute })
+            .send({ title: 'Runs', resetInterval: 'DAILY', resetZone: 'UTC', resetMinute })
+            .expect(201);
+        const counterId = created.body.data.counter.id;
+        const tap = (amount: number, at: number) =>
+            request(app)
+                .put(`/counters/increment/${counterId}`)
+                .set('Authorization', account.authorization)
+                .send({ amount, at: new Date(at).toISOString() })
+                .expect(200);
+        await tap(5, minuteStart - 30 * 60_000);
+        await tap(3, minuteStart);
+        // The month started before the earlier tap, which the count of 3 does not have.
+        await request(app)
+            .put(`/counters/update/${counterId}`)
+            .set('Authorization', account.authorization)
+            .send({ resetInterval: 'MONTHLY', resetZone: 'UTC', resetMonthDay: 1, resetMinute: 0 })
             .expect(200);
-        expect(updated.body.data.counter).toMatchObject({
-            resetMonthDay: 31,
-            periodStart: new Date(monthStart).toISOString(),
-        });
+        const earlier = await prisma.counterChange.findFirstOrThrow({ where: { counterId, amount: 5 } });
+
+        const edited = await request(app)
+            .put(`/counters/${counterId}/changes`)
+            .set('Authorization', account.authorization)
+            .send({ remove: [String(earlier.id)] })
+            .expect(200);
+        expect(edited.body.data.counter.count).toBe(3);
     });
 
     it('records the app version that a device session reports', async () => {

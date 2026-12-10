@@ -307,6 +307,9 @@ describe('Counter sheet', () => {
     });
 
     it('starts a weekly period on the chosen day', () => {
+        // On Saturday 12 December 2026, the week that starts on Friday started after the week that starts on
+        // Wednesday. A rule change keeps the later start, so the period moves to Friday.
+        cy.clock(new Date(2026, 11, 12, 15), ['Date']);
         // getDay gives 3 for Wednesday and 5 for Friday.
         const periodStartsOn = (day: number) =>
             cy.window().should((win) => {

@@ -159,5 +159,8 @@ export function withResetRule<T extends Resettable>(counter: T, rule: ResetRule,
         resetMonthDay: rule.resetInterval === 'MONTHLY' ? (rule.resetMonthDay ?? 1) : null,
         resetMinute: rule.resetMinute ?? 0,
     };
-    return { ...current, ...next, periodStart: new Date(periodStartAt(next, now)).toISOString() };
+    // A new rule can start its period before the start that the count has, for example Daily to Weekly
+    // on a Wednesday. The count has only the changes from its own start, so the later start stays.
+    const start = Math.max(periodStartAt(next, now), current.periodStart ? Date.parse(current.periodStart) : 0);
+    return { ...current, ...next, periodStart: new Date(start).toISOString() };
 }
