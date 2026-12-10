@@ -43,7 +43,7 @@ Premium expiration preserves existing memberships and invites.
 Reopening an accepted invite succeeds even when several memberships remain after expiration.
 The server checks quotas under an account lock.
 
-Owner deletion removes the counter for everyone. Leaving or removing a participant changes only that membership.
+Owner deletion removes the counter for everyone. Leaving changes only that membership. When the owner removes a participant, the counter also gets a new invite link, so the removed participant cannot join again with the old link.
 Membership events refresh affected clients. Presence and last actions are limited to shared participants.
 
 Server snapshots determine membership and deletions. Pending commands preserve unsent changes.

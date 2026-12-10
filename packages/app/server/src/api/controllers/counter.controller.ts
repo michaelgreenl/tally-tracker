@@ -454,6 +454,8 @@ export const removeShare = async (
             },
             tx,
         );
+        // A removed member still has the link, so the owner's removal replaces it.
+        if (req.params.memberId) await counterRepository.resetInvite(counter.id, tx);
 
         return {
             status: OK,

@@ -139,11 +139,11 @@ describe('PostgreSQL integration', () => {
         const counter = await prisma.counter.create({
             data: { title: 'Shared counter', userId: owner.id, type: 'SHARED', inviteCode: randomUUID() },
         });
-        const join = () =>
+        const join = (inviteCode = counter.inviteCode) =>
             request(app)
                 .post('/counters/join')
                 .set('Authorization', member.authorization)
-                .send({ inviteCode: counter.inviteCode })
+                .send({ inviteCode })
                 .expect(201);
         const joined = await join();
         expect(joined.body.data.counter.shares).toEqual([
@@ -190,13 +190,22 @@ describe('PostgreSQL integration', () => {
                 .send({ amount: 1 })
                 .expect(404);
             expect(await prisma.counter.findUnique({ where: { id: counter.id } })).toMatchObject({ userId: owner.id });
+            if (action === 'remove') {
+                // The removal replaced the link, so the old link no longer joins.
+                await request(app)
+                    .post('/counters/join')
+                    .set('Authorization', member.authorization)
+                    .send({ inviteCode: counter.inviteCode })
+                    .expect(404);
+            }
+            const { inviteCode } = await prisma.counter.findUniqueOrThrow({ where: { id: counter.id } });
 
             const rejoined = sockets.map((socket) => {
                 const arrived = vi.fn();
                 socket.once('counters-changed', arrived);
                 return arrived;
             });
-            await join();
+            await join(inviteCode);
             await vi.waitFor(() => rejoined.forEach((arrived) => expect(arrived).toHaveBeenCalled()));
             await request(app).delete(`/counters/${counter.id}`).set('Authorization', member.authorization).expect(404);
             const deleted = sockets.map((socket) => {

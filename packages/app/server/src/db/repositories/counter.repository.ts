@@ -167,6 +167,10 @@ export const share = async (input: { counterId: string; userId: string }, db: Db
     return getByIdOrShare(input, db);
 };
 
+// A new link for a shared counter. The old link stops working.
+export const resetInvite = (counterId: string, db: DbClient = prisma) =>
+    db.counter.update({ where: { id: counterId }, data: { inviteCode: randomUUID() } });
+
 // Returns all user IDs that should receive socket broadcasts for this counter
 export const getParticipants = async (counterId: string, db: DbClient = prisma) => {
     const counter = await db.counter.findUnique({

@@ -26,7 +26,7 @@ stateDiagram-v2
 
     Accepted --> Rejected: Member clicks "Remove"
     Accepted --> Rejected: Owner removes the member
-    Rejected --> Accepted: Member opens the invite link again
+    Rejected --> Accepted: Member who left opens the invite link again
 
     Accepted --> [*]: Owner Deletes Counter
     Rejected --> [*]: Owner Deletes Counter
