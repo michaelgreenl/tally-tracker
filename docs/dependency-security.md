@@ -4,7 +4,7 @@ Run `bun audit` before release. Advisory results can change without a lockfile c
 
 ## Security updates
 
-The lockfile includes fixes for the runtime socket parser, engine, request parser, and URL decoder. It also updates affected build and test dependencies.
+The lockfile includes fixes for the runtime socket parser, engine, WebSocket library, request parser, and URL decoder. It also updates affected build and test dependencies.
 
 Three overrides cross an upstream dependency range:
 
