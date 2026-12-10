@@ -73,7 +73,12 @@ export function useCounterHistory(counter: ClientCounter, rule: DayRule, year: n
             const answer = await answering;
             if (answer) {
                 answers.set(key, {
-                    changes: answer.changes.map((change) => ({ ...change, at: Date.parse(change.at) })),
+                    changes: answer.changes.map((change) => ({
+                        ...change,
+                        at: Date.parse(change.at),
+                        // A shared counter sends the name of each member once, apart from the changes.
+                        username: change.userId ? answer.usernames?.[change.userId] : undefined,
+                    })),
                     countBefore: answer.countBefore,
                 });
             }

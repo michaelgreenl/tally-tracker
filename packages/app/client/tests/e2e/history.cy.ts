@@ -107,9 +107,10 @@ describe('Counter history', () => {
                 success: true,
                 data: {
                     changes: [
-                        { id: '1', amount: 1, at: time(18, 9), userId: 'owner-user', username: 'ana' },
-                        { id: '2', amount: 1, at: time(18, 10), userId: user.id, username: user.username },
+                        { id: '1', amount: 1, at: time(18, 9), userId: 'owner-user' },
+                        { id: '2', amount: 1, at: time(18, 10), userId: user.id },
                     ],
+                    usernames: { 'owner-user': 'ana', [user.id]: user.username },
                     countBefore: 0,
                 },
             },

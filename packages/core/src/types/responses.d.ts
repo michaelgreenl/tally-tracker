@@ -31,6 +31,9 @@ export type CounterResponse = ApiResponse<{
 export type CounterChangesResponse = ApiResponse<{
     // The changes in the time range of the request, the earliest first.
     changes: ClientCounterChange[];
+    // In a shared counter: the name of each member who made a change in the range, by user id.
+    // The name is null for an account with no username.
+    usernames?: Record<string, string | null>;
     // The count before the first change in the range. Null for a counter that resets:
     // its count starts at zero in each period. For a counter whose reset rule went away,
     // it is the count at its period start when that start is in the range.

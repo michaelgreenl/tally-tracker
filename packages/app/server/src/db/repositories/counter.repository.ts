@@ -371,10 +371,18 @@ export const getChanges = async (
     const changes = await db.counterChange.findMany({
         where: { counterId, at: { gte: from, lt: to } },
         orderBy: [{ at: 'asc' }, { id: 'asc' }],
-        select: { id: true, amount: true, at: true, userId: true, user: { select: { username: true } } },
+        select: { id: true, amount: true, at: true, userId: true },
         take: MAX_HISTORY_CHANGES + 1,
     });
     if (changes.length > MAX_HISTORY_CHANGES) return 'too-large' as const;
+    // The members of a shared counter see who made each change. The answer has each name once.
+    const members =
+        counter.type === 'SHARED'
+            ? await db.user.findMany({
+                  where: { id: { in: [...new Set(changes.flatMap(({ userId }) => (userId ? [userId] : [])))] } },
+                  select: { id: true, username: true },
+              })
+            : null;
     // A counter with no reset has one running count: the count now, without the changes from `from` on.
     // After its reset rule went away, the count has only the changes from its period start on.
     const start = counter.periodStart && new Date(counter.periodStart) > from ? new Date(counter.periodStart) : from;
@@ -387,9 +395,9 @@ export const getChanges = async (
             id: String(change.id),
             amount: Number(change.amount),
             at: change.at.toISOString(),
-            // The members of a shared counter see who made each change.
-            ...(counter.type === 'SHARED' && { userId: change.userId, username: change.user?.username ?? null }),
+            ...(members && { userId: change.userId }),
         })),
+        ...(members && { usernames: Object.fromEntries(members.map(({ id, username }) => [id, username])) }),
         countBefore: later ? addCounterAmount(counter.count, -Number(later._sum.amount ?? 0)) : null,
     };
 };

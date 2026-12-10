@@ -603,9 +603,10 @@ describe('PostgreSQL integration', () => {
             .query({ from: '2026-01-01T00:00:00.000Z', to: '2026-01-31T00:00:00.000Z' })
             .set('Authorization', owner.authorization)
             .expect(200);
-        const made = history.body.data.changes.map((change: { userId: string; username: string | null }) => [
+        const { usernames } = history.body.data;
+        const made = history.body.data.changes.map((change: { userId: string }) => [
             change.userId,
-            change.username,
+            usernames[change.userId],
         ]);
         expect(made).toEqual([
             [owner.id, null],
