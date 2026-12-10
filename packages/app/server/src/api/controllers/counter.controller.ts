@@ -1,4 +1,13 @@
-import { OK, CREATED, BAD_REQUEST, FORBIDDEN, NOT_FOUND, CONFLICT, REQUEST_FAILED_MESSAGE } from '@tally/core';
+import {
+    OK,
+    CREATED,
+    BAD_REQUEST,
+    FORBIDDEN,
+    NOT_FOUND,
+    CONFLICT,
+    UNPROCESSABLE_ENTITY,
+    REQUEST_FAILED_MESSAGE,
+} from '@tally/core';
 import * as counterRepository from '../../db/repositories/counter.repository.js';
 import * as userRepository from '../../db/repositories/user.repository.js';
 import { runIdempotentMutation } from '../../services/idempotency.service.js';
@@ -291,6 +300,9 @@ export const changes = async (req: Request, res: Response<CounterChangesResponse
         to: new Date(to),
     });
     if (!history) return res.status(NOT_FOUND).json({ success: false, message: REQUEST_FAILED_MESSAGE });
+    if (history === 'too-large') {
+        return res.status(UNPROCESSABLE_ENTITY).json({ success: false, message: REQUEST_FAILED_MESSAGE });
+    }
     res.json({ success: true, data: history });
 };
 

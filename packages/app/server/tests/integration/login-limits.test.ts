@@ -16,6 +16,22 @@ afterEach(() => {
     vi.unstubAllEnvs();
 });
 
+it('limits the History saves of one account', { timeout: 30_000 }, async () => {
+    const email = `history.${randomUUID()}@example.com`;
+    const password = 'New-password123';
+    await request(app).post('/users').send({ email, password }).expect(201);
+    const login = await request(app).post('/users/login').send({ email, password }).expect(200);
+    vi.stubEnv('NODE_ENV', 'production');
+    const save = () =>
+        request(app)
+            .put(`/counters/${randomUUID()}/changes`)
+            .set('Authorization', `Bearer ${login.body.data.accessToken}`)
+            .send({ add: 'none' });
+
+    for (let attempt = 1; attempt <= 100; attempt++) await save().expect(422);
+    await save().expect(429);
+});
+
 // Allow the real password checks to finish when hashing runs on one worker.
 describe('Production login limits', { timeout: 30_000 }, () => {
     it('shares an account limit across casing and IPs, counts success, and permits login after expiry', async () => {

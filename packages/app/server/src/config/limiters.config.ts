@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import rateLimit from 'express-rate-limit';
-import { OK } from '@tally/core';
+import { OK, REQUEST_FAILED_MESSAGE } from '@tally/core';
 import { loginRateLimitStore } from '../db/login-rate-limit.store.js';
 import { REQUEST_MESSAGE } from '../api/controllers/email-auth.controller.js';
 
@@ -49,6 +49,16 @@ export const emailCodeLimiter = rateLimit({
     store: loginRateLimitStore('email-code'),
     statusCode: OK,
     message: { success: true, message: REQUEST_MESSAGE },
+});
+
+// History saves of one account: far more than a person makes in 15 minutes. Past the limit, the app shows
+// its usual message for a failed save.
+export const historyEditLimiter = rateLimit({
+    ...loginOptions,
+    limit: 100,
+    keyGenerator: (req) => req.user!.id,
+    store: loginRateLimitStore('history-edit'),
+    message: { success: false, message: REQUEST_FAILED_MESSAGE },
 });
 
 export const loginAccountLimiter = rateLimit({

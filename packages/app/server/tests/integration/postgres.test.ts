@@ -13,6 +13,7 @@ import type { AddressInfo } from 'node:net';
 
 import { digestEmailOtp } from '../../src/services/email-otp.service.js';
 import * as userRepository from '../../src/db/repositories/user.repository.js';
+import { MAX_HISTORY_CHANGES } from '../../src/db/repositories/counter.repository.js';
 import jwtUtil from '../../src/util/jwt.util.js';
 import { cleanup } from '../../src/db/cron.js';
 
@@ -449,6 +450,26 @@ describe('PostgreSQL integration', () => {
         await read(month(-4), month(-3)).expect(403);
         await prisma.user.update({ where: { id: account.id }, data: { tier: 'PREMIUM' } });
         await read(month(-4), month(-3)).expect(200);
+    });
+
+    it('refuses a History read with more changes than one answer sends', async () => {
+        const account = await sharingAccount('PREMIUM');
+        const created = await request(app)
+            .post('/counters')
+            .set('Authorization', account.authorization)
+            .send({ title: 'Large history' })
+            .expect(201);
+        const counterId = created.body.data.counter.id;
+        await prisma.$executeRaw`
+            INSERT INTO counter_changes (counter_id, amount, at)
+            SELECT ${counterId}, 1, timestamp '2026-01-05 00:00:00' + g * interval '1 second'
+            FROM generate_series(1, ${MAX_HISTORY_CHANGES + 1}::int) AS g`;
+
+        await request(app)
+            .get(`/counters/${counterId}/changes`)
+            .set('Authorization', account.authorization)
+            .query({ from: '2026-01-01T00:00:00.000Z', to: '2026-02-01T00:00:00.000Z' })
+            .expect(422);
     });
 
     it('keeps the count of a counter whose reset rule went away apart from its earlier changes', async () => {

@@ -355,6 +355,10 @@ export const increment = async (
         .then(serializeCounter);
 };
 
+// The most changes that one History answer sends. It is far more than a person makes in the longest range
+// that History reads, and it keeps one read small.
+export const MAX_HISTORY_CHANGES = 20_000;
+
 // The changes of a counter in a time range, the earliest first. `to` is not in the range.
 export const getChanges = async (
     { counterId, userId, from, to }: { counterId: string; userId: string; from: Date; to: Date },
@@ -368,7 +372,9 @@ export const getChanges = async (
         where: { counterId, at: { gte: from, lt: to } },
         orderBy: [{ at: 'asc' }, { id: 'asc' }],
         select: { id: true, amount: true, at: true, userId: true, user: { select: { username: true } } },
+        take: MAX_HISTORY_CHANGES + 1,
     });
+    if (changes.length > MAX_HISTORY_CHANGES) return 'too-large' as const;
     // A counter with no reset has one running count: the count now, without the changes from `from` on.
     // After its reset rule went away, the count has only the changes from its period start on.
     const start = counter.periodStart && new Date(counter.periodStart) > from ? new Date(counter.periodStart) : from;

@@ -107,6 +107,8 @@ export const incrementCounterSchema = z.object({
 // A month of the calendar, with the period before it that a goal needs.
 const MAX_HISTORY_RANGE = 100 * 24 * 3_600_000;
 const MAX_HISTORY_EDITS = 500;
+// A save adds one action for each new action or new amount in the editor.
+const MAX_HISTORY_ADDS = 100;
 const changeIdSchema = z.string().regex(/^\d{1,18}$/, 'Invalid change ID');
 
 export const getChangesSchema = z.object({
@@ -146,7 +148,7 @@ export const editChangesSchema = z.object({
                     at: z.iso.datetime(),
                 }),
             )
-            .max(MAX_HISTORY_EDITS)
+            .max(MAX_HISTORY_ADDS)
             .optional(),
     }),
 });
