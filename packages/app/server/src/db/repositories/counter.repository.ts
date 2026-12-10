@@ -122,9 +122,6 @@ export const getAllByUser = async (userId: string) =>
             },
             include: {
                 shares: true,
-                owner: {
-                    select: { email: true, id: true },
-                },
             },
             orderBy: {
                 updatedAt: 'desc',

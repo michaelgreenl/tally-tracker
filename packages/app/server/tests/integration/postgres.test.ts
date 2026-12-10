@@ -117,6 +117,22 @@ describe('PostgreSQL integration', () => {
         },
     );
 
+    it('sends a member no email address of the owner', async () => {
+        const owner = await sharingAccount('PREMIUM');
+        const member = await sharingAccount('BASIC');
+        const counter = await prisma.counter.create({
+            data: { title: 'Shared counter', userId: owner.id, type: 'SHARED', inviteCode: randomUUID() },
+        });
+        await request(app)
+            .post('/counters/join')
+            .set('Authorization', member.authorization)
+            .send({ inviteCode: counter.inviteCode })
+            .expect(201);
+        const counters = await request(app).get('/counters').set('Authorization', member.authorization).expect(200);
+        expect(counters.body.data.counters).toHaveLength(1);
+        expect(JSON.stringify(counters.body)).not.toContain(owner.email);
+    });
+
     it.each(['leave', 'remove'])('notifies other devices when shared membership ends (%s)', async (action) => {
         const owner = await sharingAccount('PREMIUM');
         const member = await sharingAccount('BASIC');

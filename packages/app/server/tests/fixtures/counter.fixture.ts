@@ -23,10 +23,6 @@ type CounterFixture = {
     createdAt: Date;
     updatedAt: Date;
     shares: CounterShare[];
-    owner: {
-        id: string;
-        email: string;
-    };
 };
 
 export const TEST_COUNTER_ID = randomUUID();
@@ -55,7 +51,6 @@ export const buildCounter = (overrides: Partial<CounterFixture> = {}): CounterFi
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
     shares: [] as CounterShare[],
-    owner: { id: TEST_USER_ID, email: 'test@test.com' },
     ...overrides,
 });
 
