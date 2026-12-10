@@ -167,6 +167,25 @@ describe('Counter history', () => {
         cy.get('[data-testid="history-action-0"]').should('not.exist');
     });
 
+    it('clears the message of a failed save when the next save works', () => {
+        cy.intercept('PUT', `**/counters/${counter.id}/changes`, { statusCode: 503, body: { success: false } }).as(
+            'refused',
+        );
+        cy.get('[data-testid="history-day-2026-11-18"]').click();
+        cy.get('[data-testid="history-edit"]').click();
+        removeFirstAction();
+        cy.get('[data-testid="history-edit-done"]').click();
+        cy.wait('@refused');
+        cy.get('[data-testid="snackbar"]').should('exist');
+
+        cy.intercept('PUT', `**/counters/${counter.id}/changes`, { body: { success: true, data: { counter } } }).as(
+            'saved',
+        );
+        cy.get('[data-testid="history-edit-done"]').click();
+        cy.wait('@saved');
+        cy.get('[data-testid="snackbar"]').should('not.exist');
+    });
+
     it('adds an action to the day of the sheet after that day ended', () => {
         cy.get('[data-testid="history-day-2026-11-18"]').click();
         cy.get('[data-testid="history-edit"]').click();

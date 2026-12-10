@@ -202,6 +202,8 @@ function CounterHistory({ counter }: { counter: ClientCounter }) {
 
     async function save(edits: EditCounterChangesRequest) {
         saving.current = true;
+        // The message of an earlier failed save does not stay after this save.
+        setNotice('');
         const result = await editHistory(counter.id, edits);
         saving.current = false;
         if (result.success) setVersion((value) => value + 1);
