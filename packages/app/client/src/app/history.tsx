@@ -130,7 +130,14 @@ function CounterHistory({ counter }: { counter: ClientCounter }) {
     const monthLimit = started
         ? Math.max(1, (today.year - started.year) * 12 + today.month - started.month + 1)
         : Infinity;
-    const shownMonths = Math.min(monthCount, monthLimit, session.isPremium ? Infinity : BASIC_MONTHS);
+    const allowedMonths = Math.min(monthLimit, session.isPremium ? Infinity : BASIC_MONTHS);
+    const shownMonths = Math.min(monthCount, allowedMonths);
+    // The sheet shows no day before the first day of the earliest month that the list can show.
+    const firstDate = useMemo(() => {
+        if (allowedMonths === Infinity) return null;
+        const first = new Date(Date.UTC(today.year, today.month - allowedMonths, 1));
+        return { year: first.getUTCFullYear(), month: first.getUTCMonth() + 1, day: 1 };
+    }, [allowedMonths, today.year, today.month]);
     const months = useMemo(
         () =>
             Array.from({ length: shownMonths }, (_, index): Month => {
@@ -315,6 +322,7 @@ function CounterHistory({ counter }: { counter: ClientCounter }) {
                         visible={sheetOpen}
                         counter={counter}
                         viewerId={session.user?.id ?? ''}
+                        firstDate={firstDate}
                         rule={rule}
                         date={day}
                         changes={history.changes}

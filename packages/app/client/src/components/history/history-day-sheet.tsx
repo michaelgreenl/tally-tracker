@@ -53,6 +53,8 @@ type HistoryDaySheetProps = {
     counter: ClientCounter;
     // The account that looks at the day.
     viewerId: string;
+    // The earliest day that the page shows. Null when the page has no first day.
+    firstDate: HistoryDate | null;
     rule: DayRule;
     date: HistoryDate;
     changes: readonly HistoryChange[];
@@ -95,6 +97,7 @@ export function HistoryDaySheet({
     visible,
     counter,
     viewerId,
+    firstDate,
     rule,
     date,
     changes,
@@ -236,10 +239,11 @@ export function HistoryDaySheet({
     const arrival = useRef(0);
     // No day is after today.
     const hasNextDay = dayWindow(rule, addDays(date, 1)).start <= now;
+    const hasPreviousDay = !firstDate || dayWindow(rule, addDays(date, -1)).start >= dayWindow(rule, firstDate).start;
     const canChangeDay = !edit && !saving && !edited;
 
     function changeDay(days: number) {
-        if (!canChangeDay || (days > 0 && !hasNextDay)) return;
+        if (!canChangeDay || (days > 0 && !hasNextDay) || (days < 0 && !hasPreviousDay)) return;
         arrival.current = days;
         positioned.current = false;
         onChangeDate(addDays(date, days));
@@ -264,14 +268,15 @@ export function HistoryDaySheet({
         enableTrackpadTwoFingerGesture: true,
         onUpdate: ({ translationX }) => {
             'worklet';
-            // The timeline moves only a little when no day is after this day.
-            slide.set(translationX < 0 && !hasNextDay ? translationX / 5 : translationX);
+            // The timeline moves only a little when no day is on that side.
+            const blocked = translationX < 0 ? !hasNextDay : !hasPreviousDay;
+            slide.set(blocked ? translationX / 5 : translationX);
         },
         onDeactivate: ({ canceled, translationX, velocityX }) => {
             'worklet';
             const days = translationX < 0 ? 1 : -1;
             const far = Math.abs(translationX) > width / 4 || velocityX * -days > 600;
-            if (canceled || !far || (days > 0 && !hasNextDay)) {
+            if (canceled || !far || (days > 0 ? !hasNextDay : !hasPreviousDay)) {
                 slide.set(withTiming(0, { duration: 200 }));
                 return;
             }
@@ -309,10 +314,15 @@ export function HistoryDaySheet({
                             accessibilityRole='header'
                             aria-level={2}
                             // A screen reader cannot swipe the timeline. It gets the two days as actions.
-                            accessibilityActions={[
-                                { name: 'previous', label: 'Previous day' },
-                                ...(hasNextDay ? [{ name: 'next', label: 'Next day' }] : []),
-                            ]}
+                            // No day action shows while the day cannot change, for example in an edit.
+                            accessibilityActions={
+                                canChangeDay
+                                    ? [
+                                          ...(hasPreviousDay ? [{ name: 'previous', label: 'Previous day' }] : []),
+                                          ...(hasNextDay ? [{ name: 'next', label: 'Next day' }] : []),
+                                      ]
+                                    : []
+                            }
                             onAccessibilityAction={({ nativeEvent }) =>
                                 changeDay(nativeEvent.actionName === 'next' ? 1 : -1)
                             }
@@ -442,9 +452,11 @@ export function HistoryDaySheet({
                                                                     <SwipePressable
                                                                         accessibilityRole='button'
                                                                         accessibilityLabel={`Change ${label}`}
-                                                                        accessibilityActions={[
-                                                                            { name: 'remove', label: 'Remove' },
-                                                                        ]}
+                                                                        accessibilityActions={
+                                                                            locked || fixed(action)
+                                                                                ? []
+                                                                                : [{ name: 'remove', label: 'Remove' }]
+                                                                        }
                                                                         onAccessibilityAction={() =>
                                                                             removeAction(action)
                                                                         }
