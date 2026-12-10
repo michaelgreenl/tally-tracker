@@ -186,6 +186,37 @@ describe('Counter history', () => {
         cy.get('[data-testid="snackbar"]').should('not.exist');
     });
 
+    it('keeps the page during a save, and opens the draft again when the save fails', () => {
+        cy.intercept('PUT', `**/counters/${counter.id}/changes`, {
+            statusCode: 503,
+            body: { success: false },
+            delay: 500,
+        }).as('refused');
+        cy.get('[data-testid="history-day-2026-11-18"]').click();
+        cy.get('[data-testid="history-edit"]').click();
+        removeFirstAction();
+        cy.get('[data-testid="counter-form-backdrop"]').click(5, 5, { force: true });
+        cy.get('[data-testid="history-back"]').click();
+        cy.wait('@refused');
+
+        cy.get('[data-testid="history-edit-done"]').should('exist');
+    });
+
+    it('goes back when a save that the Back button waited for works', () => {
+        cy.intercept('PUT', `**/counters/${counter.id}/changes`, {
+            body: { success: true, data: { counter } },
+            delay: 500,
+        }).as('delayed');
+        cy.get('[data-testid="history-day-2026-11-18"]').click();
+        cy.get('[data-testid="history-edit"]').click();
+        removeFirstAction();
+        cy.get('[data-testid="counter-form-backdrop"]').click(5, 5, { force: true });
+        cy.get('[data-testid="history-back"]').click();
+        cy.wait('@delayed');
+
+        cy.location('pathname').should('eq', '/home');
+    });
+
     it('adds an action to the day of the sheet after that day ended', () => {
         cy.get('[data-testid="history-day-2026-11-18"]').click();
         cy.get('[data-testid="history-edit"]').click();

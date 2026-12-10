@@ -1,5 +1,6 @@
-import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import Head from 'expo-router/head';
+import { usePreventRemove } from 'expo-router/react-navigation';
 import { useNetworkState } from 'expo-network';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, FlatList, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -153,8 +154,15 @@ function CounterHistory({ counter }: { counter: ClientCounter }) {
     const [day, setDay] = useState<HistoryDate | null>(null);
     const [sheetOpen, setSheetOpen] = useState(false);
     const [notice, setNotice] = useState('');
-    const saving = useRef(false);
+    const [saving, setSaving] = useState(false);
     const closedAt = useRef(0);
+    // A save keeps the page, so a save that fails can open its draft again. A Back during the save
+    // goes back after the save works.
+    const navigation = useNavigation();
+    const leave = useRef<(() => void) | null>(null);
+    usePreventRemove(saving, ({ data }) => {
+        leave.current = () => navigation.dispatch(data.action);
+    });
     // The changes for the sheet, from the month of its day.
     const history = useCounterHistory(counter, rule, (day ?? today).year, (day ?? today).month, version);
     const others = counters.filter((item) => item.id !== counter.id);
@@ -174,13 +182,16 @@ function CounterHistory({ counter }: { counter: ClientCounter }) {
         return () => clearTimeout(timer);
     }, [rule, today]);
 
-    const openDay = useCallback((selected: HistoryDate) => {
-        // The sheet keeps its day until its save ends. A save that fails opens that day again.
-        if (saving.current) return;
-        setNow(Date.now());
-        setDay(selected);
-        setSheetOpen(true);
-    }, []);
+    const openDay = useCallback(
+        (selected: HistoryDate) => {
+            // The sheet keeps its day until its save ends. A save that fails opens that day again.
+            if (saving) return;
+            setNow(Date.now());
+            setDay(selected);
+            setSheetOpen(true);
+        },
+        [saving],
+    );
 
     const reportStatus = useCallback((month: string, status: MonthStatus | null) => {
         setStatuses((current) => {
@@ -208,13 +219,17 @@ function CounterHistory({ counter }: { counter: ClientCounter }) {
     );
 
     async function save(edits: EditCounterChangesRequest) {
-        saving.current = true;
+        setSaving(true);
         // The message of an earlier failed save does not stay after this save.
         setNotice('');
         const result = await editHistory(counter.id, edits);
-        saving.current = false;
-        if (result.success) setVersion((value) => value + 1);
-        else {
+        setSaving(false);
+        const goBack = leave.current;
+        leave.current = null;
+        if (result.success) {
+            setVersion((value) => value + 1);
+            goBack?.();
+        } else {
             setNotice(result.message);
             // A sheet that closed with a draft opens again, with the draft. It must be down first.
             setTimeout(() => setSheetOpen(true), Math.max(0, closedAt.current + 500 - Date.now()));
@@ -252,7 +267,10 @@ function CounterHistory({ counter }: { counter: ClientCounter }) {
                                 actions={others.map((item) => ({
                                     id: item.id,
                                     label: item.title,
-                                    onPress: () => router.setParams({ counter: item.id }),
+                                    // The counter of the page stays until a save ends.
+                                    onPress: () => {
+                                        if (!saving) router.setParams({ counter: item.id });
+                                    },
                                 }))}
                             >
                                 <View style={[styles.titleButton, { maxWidth: width - 150 }]}>
