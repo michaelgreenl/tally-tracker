@@ -68,7 +68,7 @@ export const resetPassword = async (
     reusesPassword: boolean,
 ): Promise<PasswordResetResult> => {
     try {
-        const reset = await verifyCode(userId, 'PASSWORD_RESET', digest, async (tx) => {
+        const reset = await verifyCode(userId, 'PASSWORD_RESET', digest, async (tx, now) => {
             if (reusesPassword) throw new ReusedPasswordError();
 
             await tx.user.update({
@@ -76,6 +76,17 @@ export const resetPassword = async (
                 data: { password, sessionVersion: { increment: 1 } },
             });
             await tx.refreshToken.deleteMany({ where: { userId } });
+            // The code proves the address. A Google or Apple link that someone added before that proof goes away.
+            await tx.user.updateMany({
+                where: { id: userId, emailVerifiedAt: null },
+                data: {
+                    emailVerifiedAt: now,
+                    googleSubject: null,
+                    appleSubject: null,
+                    appleRefreshToken: null,
+                    appleCredentialUpdatedAt: null,
+                },
+            });
         });
 
         return reset ? 'RESET' : 'INVALID_CODE';

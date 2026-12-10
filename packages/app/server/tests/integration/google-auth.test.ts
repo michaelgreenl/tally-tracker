@@ -241,6 +241,28 @@ it('lets a Google-only account set a password through email recovery and revokes
     expect((await google().expect(200)).body.data.user.id).toBe(user.id);
 });
 
+it('removes sign-in links of an unverified sign-up when the owner of the address resets the password', async () => {
+    const email = 'claimed@example.com';
+    await request(app).post('/users').send({ email, password: 'Other-password1' }).expect(201);
+    await prisma.user.update({
+        where: { email },
+        data: { googleSubject: 'other-google', appleSubject: 'other-apple' },
+    });
+    await request(app).post('/users/reset-password/request').send({ email }).expect(200);
+    // Sign-up also sends a verification code, so read the reset code by its purpose.
+    const resetCode = () => vi.mocked(sendEmailOtp).mock.calls.find((call) => call[2] === 'PASSWORD_RESET')?.[1];
+    await expect.poll(resetCode).toBeDefined();
+    await request(app)
+        .post('/users/reset-password')
+        .send({ email, code: resetCode(), password: 'Owner-password1' })
+        .expect(200);
+    const user = await prisma.user.findUniqueOrThrow({
+        where: { email },
+        select: { googleSubject: true, appleSubject: true, emailVerifiedAt: true },
+    });
+    expect(user).toEqual({ googleSubject: null, appleSubject: null, emailVerifiedAt: expect.any(Date) });
+});
+
 it('removes the Google identity on account deletion so it cannot recover deleted counters', async () => {
     const signedIn = await google().expect(200);
     const { user, accessToken } = signedIn.body.data;
