@@ -959,23 +959,26 @@ describe('PostgreSQL integration', () => {
         expect((await setRule(null, null)).body.data.counter).toMatchObject({ count: 2, resetInterval: null });
     });
 
-    it('stops a decrease from an app with no version at zero on a counter that resets', async () => {
+    it('stops a decrease from an older app at zero on a counter that resets', async () => {
         const account = await sharingAccount('BASIC');
         const created = await request(app)
             .post('/counters')
             .set('Authorization', account.authorization)
             .send({ title: 'Water', resetInterval: 'DAILY', resetZone: 'UTC' })
             .expect(201);
-        const tap = (amount: number) =>
+        const tap = (amount: number, at?: string) =>
             request(app)
                 .put(`/counters/increment/${created.body.data.counter.id}`)
                 .set('Authorization', account.authorization)
-                .send({ amount });
+                .send({ amount, at });
 
         // Version 1.1.0 sends no version. After a reset, its Reset sends the count of the day before.
         expect((await tap(-37).expect(200)).body.data.counter.count).toBe(0);
+        // A tap that 1.1.0 queued has no tap time, also when 1.2.0 sends it after the update.
+        expect((await tap(-37).set('X-App-Version', '1.2.0').expect(200)).body.data.counter.count).toBe(0);
         // An app that applies resets can take the count below zero.
-        expect((await tap(-2).set('X-App-Version', '1.2.0').expect(200)).body.data.counter.count).toBe(-2);
+        const now = new Date().toISOString();
+        expect((await tap(-2, now).set('X-App-Version', '1.2.0').expect(200)).body.data.counter.count).toBe(-2);
     });
 
     it('starts a rule that changed on a device offline at the time of the change', async () => {

@@ -322,7 +322,9 @@ export const increment = async (
     db: DbClient = prisma,
 ) => {
     await lockCounter(counterId, db);
-    const counter = await getByIdOrShare({ counterId, userId }, db);
+    // One time for the reset and for the tap, so a tap at the reset time counts in the new period.
+    const now = new Date();
+    const counter = await getByIdOrShare({ counterId, userId }, db, now.getTime());
 
     if (!counter) return null;
 
@@ -330,7 +332,6 @@ export const increment = async (
     // that count as a decrease, so a decrease from such an app stops at zero.
     const stale = !knowsResets && counter.resetInterval && sent < 0 && counter.count >= 0;
     const amount = stale ? Math.max(sent, 0 - counter.count) : sent;
-    const now = new Date();
     // A device clock can be ahead. Never record a change in the future.
     const changedAt = at && at < now ? at : now;
     if (amount !== 0) {
@@ -353,16 +354,13 @@ export const increment = async (
     return db.counter
         .update({
             where: { id: counterId },
-            data: counter.periodStart
-                ? {
-                      // The counter read above has any due reset applied. A late tap stays out of the new period.
-                      count: countsInPeriod(counter, changedAt.getTime())
-                          ? addCounterAmount(counter.count, amount)
-                          : counter.count,
-                      periodStart: counter.periodStart,
-                  }
-                : // Atomic increment avoids race conditions on concurrent shared counter updates
-                  { count: { increment: amount } },
+            // The counter read above has any due reset applied. A late tap stays out of the new period.
+            data: {
+                count: countsInPeriod(counter, changedAt.getTime())
+                    ? addCounterAmount(counter.count, amount)
+                    : counter.count,
+                periodStart: counter.periodStart,
+            },
         })
         .then(serializeCounter);
 };
@@ -372,9 +370,9 @@ export const increment = async (
 export const MAX_HISTORY_CHANGES = 20_000;
 
 // The changes of a counter in a time range, the earliest first. `to` is not in the range.
-export const getChanges = async (
+const readChanges = async (
     { counterId, userId, from, to }: { counterId: string; userId: string; from: Date; to: Date },
-    db: DbClient = prisma,
+    db: DbClient,
 ) => {
     const counter = await getByIdOrShare({ counterId, userId }, db);
 
@@ -414,6 +412,11 @@ export const getChanges = async (
     };
 };
 
+// One snapshot holds the count, the changes, and the later sum, so a tap between two reads does not change
+// countBefore.
+export const getChanges = (input: Parameters<typeof readChanges>[0]) =>
+    prisma.$transaction((db) => readChanges(input, db), { isolationLevel: 'RepeatableRead' });
+
 // Deletes, moves, and adds changes in the history of a counter, and corrects the count.
 // A member edits only their own changes. The owner edits each change. `forbidden` is the answer
 // to a member who sends a change of another member.
@@ -434,11 +437,12 @@ export const editChanges = async (
     db: DbClient = prisma,
 ) => {
     await lockCounter(counterId, db);
-    const counter = await getByIdOrShare({ counterId, userId }, db);
+    // One time for the reset and for the changes, so a change at the reset time counts in the new period.
+    const now = new Date();
+    const counter = await getByIdOrShare({ counterId, userId }, db, now.getTime());
 
     if (!counter) return null;
 
-    const now = new Date();
     // A device clock can be ahead. Never record a change in the future.
     const past = (at: Date) => (at < now ? at : now);
     // The count has only the changes of the current period. The counter read above has any due reset applied.

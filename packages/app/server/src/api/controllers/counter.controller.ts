@@ -238,7 +238,14 @@ export const increment = async (
         }
 
         const counter = await counterRepository.increment(
-            { counterId, userId, amount, at: at ? new Date(at) : undefined, knowsResets: knowsResets(req) },
+            {
+                counterId,
+                userId,
+                amount,
+                at: at ? new Date(at) : undefined,
+                // A tap with no tap time is from 1.1.0, also when 1.2.0 sends it from its queue after the update.
+                knowsResets: knowsResets(req) && at !== undefined,
+            },
             tx,
         );
 
