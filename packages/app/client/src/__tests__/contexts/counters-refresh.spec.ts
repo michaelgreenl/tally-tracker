@@ -11,7 +11,7 @@ import type { ClientCounter, HexColor } from '@tally/core/client';
 import type { Root } from 'react-dom/client';
 
 vi.mock('expo-crypto', () => ({ getRandomBytes: vi.fn(), randomUUID: vi.fn() }));
-vi.mock('react-native', () => ({ AppState: { addEventListener: () => ({ remove() {} }) } }));
+vi.mock('react-native', () => ({ Platform: { OS: 'ios' }, AppState: { addEventListener: () => ({ remove() {} }) } }));
 vi.mock('../../contexts/session-context', () => ({ useSession: () => ({ ready: true, user: { id: 'account' } }) }));
 vi.mock('../../infra/http/api', () => ({
     ApiError: Error,

@@ -57,7 +57,7 @@ vi.mock('expo-network', () => ({
     getNetworkStateAsync: async () => ({ isConnected: true }),
     addNetworkStateListener: () => ({ remove() {} }),
 }));
-vi.mock('react-native', () => ({ AppState: { addEventListener: () => ({ remove() {} }) } }));
+vi.mock('react-native', () => ({ Platform: { OS: 'ios' }, AppState: { addEventListener: () => ({ remove() {} }) } }));
 vi.mock('../../contexts/session-context', () => ({
     useSession: () => ({ ready: true, user: { id: 'account', tier: 'BASIC' }, isAuthenticated: true }),
 }));
@@ -141,6 +141,21 @@ it('drops the queued changes of a counter that the account no longer has', async
     expect(await SyncQueue.get()).toEqual([]);
 });
 
+it('shares one counter fetch between the answer and the socket echo of a tap', async () => {
+    const fetches = () =>
+        bridge.fetch.mock.calls.filter(([path, options]) => path === '/counters' && options.method === 'GET').length;
+    const before = fetches();
+    // On a phone, the tap, its answer, and its echo arrive apart.
+    await act(async () => {
+        await state.incrementCounter(initial.id, 1);
+    });
+    await act(() => SyncManager.processQueue());
+    await act(async () => bridge.update(initial));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 350)));
+    // One fetch after the tap, and one for its answer and echo together.
+    expect(fetches() - before).toBe(2);
+});
+
 it('resets a daily count at midnight while the app stays open', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'], now: Date.parse('2026-11-18T23:59:59Z') });
     try {
@@ -218,6 +233,7 @@ it('keeps a pending tap through an old socket event, then fetches the acknowledg
         });
     }
     // No socket event or manual refresh after the ack: the real processor must refresh the view.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 350)));
     expect(await SyncQueue.get()).toEqual([]);
     expect(state.counters).toEqual([{ ...initial, count: 3 }, other]);
     expect(await CounterStorage.getAll()).toEqual(state.counters);
@@ -251,6 +267,8 @@ it('ignores a pre-ack snapshot that finishes after the queue drains', async () =
         await SyncManager.processQueue();
     });
     await act(async () => oldSnapshot());
+    // The fetch after the answer comes at the end of the 300 ms refresh window.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 350)));
     expect(state.counters[0].count).toBe(3);
     expect((await CounterStorage.getAll())[0].count).toBe(3);
 });
@@ -519,7 +537,11 @@ it('holds server retries until the native widget journal acknowledges the import
     expect(remote[0].count).toBe(1);
     expect((await SyncQueue.get()).map((command) => command.id)).toEqual([tap.id]);
     bridge.widgetAckFails = false;
-    await act(async () => bridge.update());
+    // The second refresh comes at the end of the 300 ms refresh window.
+    await act(async () => {
+        bridge.update();
+        await new Promise((resolve) => setTimeout(resolve, 350));
+    });
     expect(remote[0].count).toBe(1.5);
     expect(state.counters.find((counter) => counter.id === initial.id)?.count).toBe(1.5);
     expect(await SyncQueue.get()).toEqual([]);

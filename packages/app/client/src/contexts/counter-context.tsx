@@ -18,7 +18,7 @@ import {
     withResetRule,
 } from '@tally/core/client';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import { ApiError, getErrorMessage, MessageError } from '../infra/http/api';
 import { CounterService } from '../services/counters/counter.service';
@@ -26,6 +26,7 @@ import { SyncManager } from '../infra/sync/sync-manager';
 import { SyncQueue } from '../infra/sync/sync-queue';
 import { WidgetSync } from '../infra/widgets/widget-sync';
 import { ReminderScheduler } from '../infra/notifications/reminder-scheduler';
+import { COUNTERS_KEY } from '../infra/storage/counter-storage';
 import { ReminderStorage } from '../infra/storage/reminder-storage';
 import {
     REMINDER_LIMIT,
@@ -132,15 +133,35 @@ function AccountCounters({ children }: PropsWithChildren) {
     savedReminders.current ??= ReminderStorage.getAll().catch(() => ({}));
     const revision = useRef(0);
     const pendingWrites = useRef(0);
+    const refreshTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+    const refreshWaits = useRef(false);
+    // A write, its answer, and its socket echo each ask for a refresh. The first request fetches at once.
+    // The requests of the next 300 ms share one more fetch at the end of that time. The revision changes
+    // at once, so an older fetch is not used.
     const requestRefresh = useCallback(() => {
         revision.current += 1;
+        if (refreshTimer.current) {
+            refreshWaits.current = true;
+            return;
+        }
         setRefreshKey((key) => key + 1);
+        const endWindow = () => {
+            refreshTimer.current = undefined;
+            if (!refreshWaits.current) return;
+            refreshWaits.current = false;
+            setRefreshKey((key) => key + 1);
+            refreshTimer.current = setTimeout(endWindow, 300);
+        };
+        refreshTimer.current = setTimeout(endWindow, 300);
     }, []);
+    useEffect(() => () => clearTimeout(refreshTimer.current), []);
 
+    // A refresh that the user asks for fetches at once.
     function refreshCounters() {
         if (loading || refreshing) return;
         setRefreshing(true);
-        requestRefresh();
+        revision.current += 1;
+        setRefreshKey((key) => key + 1);
     }
 
     const importWidgetChanges = useCallback(
@@ -205,6 +226,17 @@ function AccountCounters({ children }: PropsWithChildren) {
         },
         [importWidgetChanges, replaceCounters, requestRefresh, scope],
     );
+
+    // A guest on the web keeps counters in this browser only. When another tab changes them, this tab
+    // loads them again, so its next write does not remove the other tab's counters.
+    useEffect(() => {
+        if (Platform.OS !== 'web' || scope.userId) return;
+        const reload = (event: StorageEvent) => {
+            if (event.key === null || event.key === COUNTERS_KEY) requestRefresh();
+        };
+        window.addEventListener('storage', reload);
+        return () => window.removeEventListener('storage', reload);
+    }, [requestRefresh, scope.userId]);
 
     useEffect(() => {
         SyncManager.init(setSyncStatus, requestRefresh);

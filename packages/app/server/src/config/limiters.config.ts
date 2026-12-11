@@ -9,7 +9,8 @@ const skip = (_req: Request) => process.env.NODE_ENV === 'development';
 
 export const limiter = rateLimit({
     windowMs: 15 * 60 * 1000,
-    max: 1500,
+    // Version 1.1.0 sends about 4 requests for each tap, and people behind one network share an IP.
+    max: 6000,
     message: 'Too many requests from this IP, please try again later.',
     standardHeaders: true,
     legacyHeaders: false,
