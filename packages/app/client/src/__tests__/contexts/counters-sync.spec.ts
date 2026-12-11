@@ -9,6 +9,7 @@ import { SyncManager } from '../../infra/sync/sync-manager';
 import { SyncQueue } from '../../infra/sync/sync-queue';
 import { changeSession } from '../../services/session/session-scope';
 import { ReminderScheduler } from '../../infra/notifications/reminder-scheduler';
+import { ReminderStorage } from '../../infra/storage/reminder-storage';
 import { ApiError } from '../../infra/http/api';
 
 import { periodStartAt } from '@tally/core/client';
@@ -31,6 +32,8 @@ const bridge = vi.hoisted(() => ({
     update: (_counter?: unknown) => {},
     widgetTaps: [] as { id: string; owner: string; counterId: string; amount: number }[],
     widgetAckFails: false,
+    ready: true,
+    userId: 'account' as string | null,
 }));
 vi.mock('@react-native-async-storage/async-storage', () => ({
     default: {
@@ -59,7 +62,11 @@ vi.mock('expo-network', () => ({
 }));
 vi.mock('react-native', () => ({ Platform: { OS: 'ios' }, AppState: { addEventListener: () => ({ remove() {} }) } }));
 vi.mock('../../contexts/session-context', () => ({
-    useSession: () => ({ ready: true, user: { id: 'account', tier: 'BASIC' }, isAuthenticated: true }),
+    useSession: () => ({
+        ready: bridge.ready,
+        user: bridge.userId ? { id: bridge.userId, tier: 'BASIC' } : null,
+        isAuthenticated: Boolean(bridge.userId),
+    }),
 }));
 vi.mock('../../services/auth/auth.service', () => ({
     AuthService: { getCachedUser: async () => ({ id: 'account' }) },
@@ -109,6 +116,8 @@ beforeEach(async () => {
     bridge.values.clear();
     bridge.widgetTaps = [];
     bridge.widgetAckFails = false;
+    bridge.ready = true;
+    bridge.userId = 'account';
     bridge.setItem.mockImplementation(async (key: string, value: string) => {
         bridge.values.set(key, value);
     });
@@ -455,7 +464,7 @@ it('saves fewer reminder times when the saved reminders are above the iOS limit'
     const everyDay = [1, 2, 3, 4, 5, 6, 7];
     const times = Array.from({ length: 65 }, (_, minute) => minute);
     bridge.values.set(
-        'app_reminders',
+        'app_reminders_account',
         JSON.stringify({
             [initial.id]: { times: [540], weekdays: everyDay },
             [other.id]: { times, weekdays: everyDay },
@@ -466,6 +475,51 @@ it('saves fewer reminder times when the saved reminders are above the iOS limit'
     await act(async () => {
         expect((await state.setReminder(other.id, { times: times.slice(1), weekdays: everyDay })).success).toBe(true);
     });
+});
+
+it('does not show the reminder of one account to another account on a shared counter', async () => {
+    // Notifications are on, as on an iPhone.
+    vi.spyOn(ReminderScheduler, 'allowed').mockResolvedValueOnce(true);
+    await act(async () => {
+        expect((await state.setReminder(initial.id, { times: [540], weekdays: [2] })).success).toBe(true);
+    });
+    await act(async () => root.unmount());
+    // Another member of the shared counter signs in on this device.
+    changeSession('second');
+    bridge.userId = 'second';
+    root = createRoot(document.createElement('div'));
+    await act(async () => root.render(createElement(CounterProvider, null, createElement(Probe))));
+
+    expect(state.reminders).toEqual({});
+});
+
+it('loads the reminders of a saved sign-in only when the session is ready', async () => {
+    await act(async () => root.unmount());
+    const reminder = { times: [540], weekdays: [2] };
+    await ReminderStorage.set('account', initial.id, reminder);
+    // On a launch with a saved sign-in, the first render has no user yet.
+    bridge.ready = false;
+    bridge.userId = null;
+    root = createRoot(document.createElement('div'));
+    await act(async () => root.render(createElement(CounterProvider, null, createElement(Probe))));
+    bridge.ready = true;
+    bridge.userId = 'account';
+    await act(async () => root.render(createElement(CounterProvider, null, createElement(Probe))));
+
+    expect(state.reminders).toEqual({ [initial.id]: reminder });
+});
+
+it('keeps the reminder of a guest counter when the counter moves to the account', async () => {
+    await act(async () => root.unmount());
+    // A guest saved a reminder, then signed in. The server does not have the guest counter yet.
+    const reminder = { times: [540], weekdays: [2] };
+    await ReminderStorage.set('guest', initial.id, reminder);
+    await CounterStorage.save([{ ...initial, userId: 'guest' }]);
+    remote = [];
+    root = createRoot(document.createElement('div'));
+    await act(async () => root.render(createElement(CounterProvider, null, createElement(Probe))));
+
+    expect(state.reminders).toEqual({ [initial.id]: reminder });
 });
 
 it('rejects an overlong name before changing local storage or the queue', async () => {

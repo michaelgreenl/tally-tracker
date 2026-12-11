@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import apiFetch, { MessageError } from '../../infra/http/api';
 import { tokenStorage } from '../../infra/storage/token-storage';
 import { CounterStorage } from '../../infra/storage/counter-storage';
+import { ReminderStorage } from '../../infra/storage/reminder-storage';
 import { SyncQueue } from '../../infra/sync/sync-queue';
 import { widgetBridge } from '../../infra/widgets/widget-bridge';
 import { assertSession, getSessionScope, SessionChangedError, writeSession } from '../session/session-scope';
@@ -159,6 +160,7 @@ export const AuthService = {
             this.clearLocalAuth(scope),
             writeSession(null, () => CounterStorage.removeAccount(userId)),
             SyncQueue.removeAccount(userId),
+            ReminderStorage.remove(userId),
             Promise.resolve().then(() => widgetBridge?.removeAccount(userId)),
         ]);
         if (results.some((result) => result.status === 'rejected' && !(result.reason instanceof SessionChangedError))) {

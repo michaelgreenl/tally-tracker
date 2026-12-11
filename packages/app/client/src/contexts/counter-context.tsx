@@ -128,9 +128,10 @@ function AccountCounters({ children }: PropsWithChildren) {
     const [refreshKey, setRefreshKey] = useState(0);
     const countersRef = useRef<ClientCounter[]>([]);
     const [reminders, setReminders] = useState<Readonly<Record<string, Reminder>>>({});
-    // Scheduling waits for the saved reminders, so a launch does not cancel them.
+    // Each account and the guest have their own reminders. They load when the session is ready. Before that, the
+    // user is null, also with a saved sign-in. Scheduling waits for them, so a launch does not cancel them.
     const savedReminders = useRef<Promise<Record<string, Reminder>> | null>(null);
-    savedReminders.current ??= ReminderStorage.getAll().catch(() => ({}));
+    if (session.ready) savedReminders.current ??= ReminderStorage.getAll(session.user?.id || 'guest').catch(() => ({}));
     const revision = useRef(0);
     const pendingWrites = useRef(0);
     const refreshTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -206,8 +207,8 @@ function AccountCounters({ children }: PropsWithChildren) {
     );
 
     useEffect(() => {
-        void savedReminders.current!.then(setReminders);
-    }, []);
+        if (session.ready) void savedReminders.current!.then(setReminders);
+    }, [session.ready]);
 
     const persistMutation = useCallback(
         async (update: (current: ClientCounter[]) => ClientCounter[], enqueue?: () => Promise<void>) => {
@@ -352,6 +353,10 @@ function AccountCounters({ children }: PropsWithChildren) {
                 const currentOrder = countersRef.current.map((counter) => counter.id);
                 const next = orderCounters(reconciled.counters, currentOrder.length ? currentOrder : order);
                 if (reconciled.guestCounters.length) {
+                    // The guest counters keep their IDs. Their reminders go to the account before it schedules them.
+                    const saved = savedReminders.current!;
+                    savedReminders.current = saved.then(() => ReminderStorage.moveGuestTo(userId)).catch(() => saved);
+                    void savedReminders.current.then(setReminders);
                     await persistMutation(
                         () => next,
                         () => CounterService.consolidate(reconciled.guestCounters, scope),
@@ -581,7 +586,7 @@ function AccountCounters({ children }: PropsWithChildren) {
             if (total > REMINDER_LIMIT && total > reminderRequests(counters, saved).length) {
                 return fail(REMINDER_LIMIT_MESSAGE);
             }
-            await ReminderStorage.set(counterId, reminder);
+            await ReminderStorage.set(session.user?.id || 'guest', counterId, reminder);
             savedReminders.current = Promise.resolve(next);
             setReminders(next);
             await applyReminders(countersRef.current);
