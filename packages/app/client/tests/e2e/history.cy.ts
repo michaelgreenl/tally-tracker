@@ -281,6 +281,55 @@ describe('Counter history', () => {
         cy.location('pathname').should('eq', '/upgrade');
     });
 
+    it('starts no edit after a failed save until the day loads again', () => {
+        cy.intercept('PUT', `**/counters/${counter.id}/changes`, { statusCode: 503, body: { success: false } }).as(
+            'refused',
+        );
+        cy.get('[data-testid="history-day-2026-11-18"]').click();
+        cy.get('[data-testid="history-edit"]').click();
+        removeFirstAction();
+        cy.intercept('GET', `**/counters/${counter.id}/changes*`, { statusCode: 503, body: { success: false } }).as(
+            'notLoaded',
+        );
+        cy.get('[data-testid="history-edit-done"]').click();
+        cy.wait('@refused');
+        cy.wait('@notLoaded');
+        cy.get('[data-testid="history-edit-cancel"]').click();
+        cy.get('[data-testid="history-edit"]').should('be.disabled');
+
+        cy.intercept('GET', `**/counters/${counter.id}/changes*`, {
+            body: { success: true, data: { changes, countBefore: 0 } },
+        }).as('loaded');
+        cy.get('[data-testid="history-day-retry"]').click();
+        cy.wait('@loaded');
+        cy.get('[data-testid="history-edit"]').should('not.be.disabled');
+    });
+
+    it('opens the draft of a failed save only when History is on top again', () => {
+        cy.intercept('PUT', `**/counters/${counter.id}/changes`, {
+            statusCode: 503,
+            body: { success: false },
+            delay: 2000,
+        }).as('refused');
+        open(user, startedInSeptember);
+        cy.get('[data-testid="history-day-2026-11-18"]').click();
+        cy.get('[data-testid="history-edit"]').click();
+        removeFirstAction();
+        cy.get('[data-testid="counter-form-backdrop"]').click(5, 5, { force: true });
+        cy.get('[data-testid="history-months"]').should(($list) => {
+            scrollToEarliest($list);
+            expect($list.find('[data-testid="history-premium"]')).to.have.length(1);
+        });
+        cy.get('[data-testid="history-premium"]').click();
+        cy.wait('@refused');
+        // The sheet opens 500 ms after it closed, when History is on top.
+        cy.wait(800);
+        cy.get('[data-testid="history-edit-done"]').should('not.exist');
+
+        cy.go('back');
+        cy.get('[data-testid="history-edit-done"]').should('exist');
+    });
+
     it('adds an action to the day of the sheet after that day ended', () => {
         cy.get('[data-testid="history-day-2026-11-18"]').click();
         cy.get('[data-testid="history-edit"]').click();

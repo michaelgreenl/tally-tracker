@@ -120,6 +120,8 @@ export function HistoryDaySheet({
     // request can go again: the server then applies it once.
     const [edit, setEdit] = useState<{ saved: HistoryAction[]; draft: HistoryAction[]; failed?: boolean } | null>(null);
     const [saving, setSaving] = useState(false);
+    // A failed save can be on the server, so the actions here can be old. No edit starts until the day loads again.
+    const [stale, setStale] = useState(false);
     // The actions of the last save of a day. They show until the server sends the changes again.
     const [savedDraft, setSavedDraft] = useState<{ date: HistoryDate; actions: HistoryAction[] } | null>(null);
     // The action whose amount or time the user changes.
@@ -154,7 +156,9 @@ export function HistoryDaySheet({
         .filter((row) => !edit || row.actions.length);
     const isToday = now >= window.start && now < window.end;
     // After a save, the actions have no ids from the server until the changes load again.
-    const locked = saving || Boolean(edit?.failed) || unconfirmed !== null;
+    const locked = saving || Boolean(edit?.failed) || stale || unconfirmed !== null;
+    // After a failed save, a day that does not load again shows the failure, not its old actions.
+    const unknown = !complete || (stale && !edit && status === 'failed');
     // The sheet opens at the first action, or at the current hour of today.
     const firstHour = actions.length ? actions[0].at : isToday ? now : null;
 
@@ -163,7 +167,10 @@ export function HistoryDaySheet({
     const [seen, setSeen] = useState(changes);
     if (seen !== changes) {
         setSeen(changes);
-        if (status === 'loaded') setSavedDraft(null);
+        if (status === 'loaded') {
+            setSavedDraft(null);
+            setStale(false);
+        }
     }
 
     async function save(next: { saved: HistoryAction[]; draft: HistoryAction[] }) {
@@ -171,6 +178,7 @@ export function HistoryDaySheet({
         if (!edits) return true;
         setSaving(true);
         const done = await onSave(edits);
+        if (!done) setStale(true);
         setSaving(false);
         if (done) setSavedDraft({ date, actions: byTime(next.draft) });
         return done;
@@ -366,7 +374,7 @@ export function HistoryDaySheet({
                     </View>
 
                     <Animated.View style={[styles.slide, slideStyle]}>
-                        {!complete && (
+                        {unknown && (
                             <View style={styles.unknown}>
                                 {status === 'failed' ? (
                                     <>
@@ -385,7 +393,7 @@ export function HistoryDaySheet({
                                 )}
                             </View>
                         )}
-                        {complete && (
+                        {!unknown && (
                             <ScrollView
                                 ref={scroll}
                                 contentContainerStyle={[styles.timeline, { paddingBottom: 96 + insets.bottom }]}

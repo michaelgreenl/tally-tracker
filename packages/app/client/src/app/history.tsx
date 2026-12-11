@@ -232,8 +232,21 @@ function CounterHistory({ counter }: { counter: ClientCounter }) {
             if (navigation.isFocused()) goBack?.();
         } else {
             setNotice(result.message);
-            // A sheet that closed with a draft opens again, with the draft. It must be down first.
-            setTimeout(() => setSheetOpen(true), Math.max(0, closedAt.current + 500 - Date.now()));
+            // A sheet that closed with a draft opens again, with the draft. It must be down first, and it
+            // waits until History is the page on top again.
+            setTimeout(
+                () => {
+                    if (navigation.isFocused()) {
+                        setSheetOpen(true);
+                        return;
+                    }
+                    const stop = navigation.addListener('focus', () => {
+                        stop();
+                        setSheetOpen(true);
+                    });
+                },
+                Math.max(0, closedAt.current + 500 - Date.now()),
+            );
         }
         return result.success;
     }
