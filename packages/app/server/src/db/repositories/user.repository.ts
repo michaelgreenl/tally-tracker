@@ -67,27 +67,31 @@ export const setUsername = (userId: string, username: string) =>
         return tx.user.update({ where: { id: userId }, data: { username, usernameKey: usernameKey(username) } });
     });
 
+// The Apple request can take 8 s, so this transaction gets more time than the default 5 s.
 export const deleteAccount = async (userId: string) =>
-    prisma.$transaction(async (tx) => {
-        await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
-        const user = await tx.user.findUnique({ where: { id: userId } });
-        // Keep the account and encrypted token if Apple is unavailable, so deletion can be retried.
-        if (user?.appleSubject && user.appleRefreshToken) {
-            await revokeAppleToken(user.appleSubject, user.appleRefreshToken);
-        }
-        const idempotencyLogs = await tx.idempotencyLog.deleteMany({
-            where: { userId },
-        });
+    prisma.$transaction(
+        async (tx) => {
+            await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
+            const user = await tx.user.findUnique({ where: { id: userId } });
+            // Keep the account and encrypted token if Apple is unavailable, so deletion can be retried.
+            if (user?.appleSubject && user.appleRefreshToken) {
+                await revokeAppleToken(user.appleSubject, user.appleRefreshToken);
+            }
+            const idempotencyLogs = await tx.idempotencyLog.deleteMany({
+                where: { userId },
+            });
 
-        const users = await tx.user.deleteMany({
-            where: { id: userId },
-        });
+            const users = await tx.user.deleteMany({
+                where: { id: userId },
+            });
 
-        return {
-            deleted: users.count > 0,
-            idempotencyLogsDeleted: idempotencyLogs.count,
-        };
-    });
+            return {
+                deleted: users.count > 0,
+                idempotencyLogsDeleted: idempotencyLogs.count,
+            };
+        },
+        { timeout: 10_000 },
+    );
 
 export const getUserById = (userId: string) =>
     prisma.user
