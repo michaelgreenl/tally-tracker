@@ -1,6 +1,6 @@
 import { Link } from 'expo-router';
-import { forwardRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { forwardRef, useEffect, useState } from 'react';
+import { AccessibilityInfo, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { Text, TextInput } from './text';
 import { colors } from '../../theme/colors';
@@ -22,6 +22,12 @@ type FieldLabelProps = {
 
 // The label of a field.
 export function FieldLabel({ label, error, onErrorPress, style, testID }: FieldLabelProps) {
+    // An alert speaks on iOS through Text. An error that is a button speaks from here.
+    const spoken = onErrorPress && error ? error : '';
+    useEffect(() => {
+        if (spoken && Platform.OS === 'ios')
+            AccessibilityInfo.announceForAccessibilityWithOptions(spoken, { queue: true });
+    }, [spoken]);
     return (
         <View style={[styles.labelRow, style]}>
             <Text style={[styles.label, styles.labelInRow]}>{label}</Text>
