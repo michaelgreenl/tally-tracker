@@ -228,8 +228,10 @@ function CounterHistory({ counter }: { counter: ClientCounter }) {
         leave.current = null;
         // A save with no answer can be on the server, so the months load again after each save.
         setVersion((value) => value + 1);
-        if (result.success) goBack?.();
-        else {
+        if (result.success) {
+            // A Back from the time of the save leaves only this page, not a page that opened during the save.
+            if (navigation.isFocused()) goBack?.();
+        } else {
             setNotice(result.message);
             // A sheet that closed with a draft opens again, with the draft. It must be down first.
             setTimeout(() => setSheetOpen(true), Math.max(0, closedAt.current + 500 - Date.now()));

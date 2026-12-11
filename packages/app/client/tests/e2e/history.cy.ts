@@ -255,6 +255,32 @@ describe('Counter history', () => {
         cy.wait('@reload');
     });
 
+    it('stays on a page that opened during a save that the Back button waited for', () => {
+        cy.intercept('PUT', `**/counters/${counter.id}/changes`, {
+            body: { success: true, data: { counter } },
+            delay: 2000,
+        }).as('delayed');
+        open(user, startedInSeptember);
+        cy.get('[data-testid="history-day-2026-11-18"]').click();
+        cy.get('[data-testid="history-edit"]').click();
+        removeFirstAction();
+        cy.get('[data-testid="counter-form-backdrop"]').click(5, 5, { force: true });
+        cy.get('[data-testid="history-back"]').click();
+        cy.get('[data-testid="history-months"]').should(($list) => {
+            scrollToEarliest($list);
+            expect($list.find('[data-testid="history-premium"]')).to.have.length(1);
+        });
+        cy.get('[data-testid="history-premium"]').click();
+        // The months load again after the save, and the Back of the save comes before that.
+        cy.intercept('GET', `**/counters/${counter.id}/changes*`, {
+            body: { success: true, data: { changes, countBefore: 0 } },
+        }).as('reload');
+        cy.wait('@delayed');
+        cy.wait('@reload');
+
+        cy.location('pathname').should('eq', '/upgrade');
+    });
+
     it('adds an action to the day of the sheet after that day ended', () => {
         cy.get('[data-testid="history-day-2026-11-18"]').click();
         cy.get('[data-testid="history-edit"]').click();
