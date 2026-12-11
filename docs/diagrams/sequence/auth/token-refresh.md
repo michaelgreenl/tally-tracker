@@ -68,5 +68,6 @@ sequenceDiagram
 ```
 
 Expired tokens cannot refresh a session. A rotated token cannot create a second replacement.
+Any other use of a rotated token ends its session.
 The server keeps rotated records until expiry so logout can identify and revoke the selected session.
 Temporary server failures preserve the local session and queued changes.

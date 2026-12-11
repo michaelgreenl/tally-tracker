@@ -105,7 +105,6 @@ it.each([
     { exp: undefined },
     { iat: Math.floor(Date.now() / 1000) + 120 },
     { sub: '' },
-    { email_verified: 'false' },
     { email: 'not-an-email' },
 ])('rejects invalid Apple token claims: %j', async (invalid) => {
     claims = { ...claims, ...invalid };
@@ -120,6 +119,11 @@ it('rejects a forged signature with an otherwise valid token', async () => {
 it('supports repeat authorization without profile fields', async () => {
     delete claims.email;
     delete claims.email_verified;
+    expect(await exchangeAppleCode('code', nonce)).toMatchObject({ subject: 'apple-subject', emailVerified: false });
+});
+
+it.each([false, 'false'])('accepts an email that Apple did not verify (%j) and keeps it unverified', async (value) => {
+    claims = { ...claims, email_verified: value };
     expect(await exchangeAppleCode('code', nonce)).toMatchObject({ subject: 'apple-subject', emailVerified: false });
 });
 

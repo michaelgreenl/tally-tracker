@@ -792,7 +792,7 @@ describe('PostgreSQL integration', () => {
         }
     });
 
-    it('replays only the direct refresh successor briefly and revokes it through the original token', async () => {
+    it('replays only the direct refresh successor briefly and ends the session on a later reuse', async () => {
         const account = await sharingAccount('BASIC');
         const login = await request(app)
             .post('/users/login')
@@ -815,7 +815,6 @@ describe('PostgreSQL integration', () => {
             data: { rotatedAt: new Date(Date.now() - 31_000) },
         });
         await refresh(original).expect(401);
-        await request(app).post('/users/logout').send({ refreshToken: original }).expect(200);
         await refresh(first.body.data.refreshToken).expect(401);
         await request(app)
             .get('/users/check-auth')

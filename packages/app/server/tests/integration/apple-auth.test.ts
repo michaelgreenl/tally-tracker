@@ -186,6 +186,30 @@ it('revokes sessions on Apple consent withdrawal, permits reauthorization, and i
         .expect(200);
 });
 
+it('still lists Apple after Apple consent ends, because only that Apple ID can connect', async () => {
+    const { user, accessToken } = await existingAccount();
+    await request(app)
+        .post('/users/apple/connect')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send(credentials)
+        .expect(200);
+    vi.mocked(verifyAppleNotification).mockResolvedValue({
+        type: 'consent-revoked',
+        sub: identity.subject,
+        event_time: Math.floor(identity.authenticatedAt.getTime() / 1000),
+    });
+    await request(app).post('/users/apple/notifications').send({ payload: 'signed-event' }).expect(200);
+    const login = await request(app)
+        .post('/users/login')
+        .send({ email: user.email, password, rememberMe: true })
+        .expect(200);
+    const methods = await request(app)
+        .get('/users/sign-in-methods')
+        .set('Authorization', `Bearer ${login.body.data.accessToken}`)
+        .expect(200);
+    expect(methods.body.data.apple).toBe(true);
+});
+
 it.each([0, 1])('rejects a code whose authorization timestamp precedes revocation by %s seconds', async (seconds) => {
     await apple().expect(200);
     vi.mocked(verifyAppleNotification).mockResolvedValue({

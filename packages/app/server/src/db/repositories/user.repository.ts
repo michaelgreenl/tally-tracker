@@ -144,9 +144,10 @@ export const getUserByAppleSubject = (appleSubject: string) =>
 export const getSignInMethods = async (userId: string) => {
     const user = await prisma.user.findUnique({
         where: { id: userId },
-        select: { googleSubject: true, appleRefreshToken: true },
+        select: { googleSubject: true, appleSubject: true },
     });
-    return user ? { google: Boolean(user.googleSubject), apple: Boolean(user.appleRefreshToken) } : null;
+    // After Apple consent ends, the account keeps its Apple ID. Only that Apple ID can connect or sign in.
+    return user ? { google: Boolean(user.googleSubject), apple: Boolean(user.appleSubject) } : null;
 };
 
 export const createAppleUser = (identity: AppleIdentity & { email: string }) =>

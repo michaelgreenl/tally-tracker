@@ -3,13 +3,13 @@ import { z } from 'zod';
 
 const issuer = 'https://appleid.apple.com';
 const appleKeys = createRemoteJWKSet(new URL(`${issuer}/auth/keys`));
-const verifiedEmail = z.union([z.literal(true), z.literal('true')]);
 const identityClaims = z.object({
     sub: z.string().min(1).max(255),
     nonce: z.string().min(1),
     iat: z.number(),
     email: z.string().trim().toLowerCase().email().max(254).optional(),
-    email_verified: verifiedEmail.optional(),
+    // Apple sends a boolean or a string. Work & School accounts can send false.
+    email_verified: z.union([z.boolean(), z.enum(['true', 'false'])]).optional(),
 });
 
 export class AppleAuthError extends Error {
@@ -100,7 +100,7 @@ export async function exchangeAppleCode(authorizationCode: string, nonce: string
     return {
         subject: identity.sub,
         email: identity.email,
-        emailVerified: Boolean(identity.email && identity.email_verified),
+        emailVerified: Boolean(identity.email) && String(identity.email_verified) === 'true',
         authenticatedAt: new Date(identity.iat * 1000),
         refreshToken,
     };

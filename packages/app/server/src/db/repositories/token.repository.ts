@@ -16,14 +16,16 @@ export const rotate = async (id: string, expiresAt: Date, expectedUserId?: strin
         if (!user || !token || token.expiresAt <= now) return null;
         if (token.rotatedAt) {
             // A lost response can retry briefly, but cannot extend the grace or rotate twice.
-            if (!token.replacementId || now.getTime() - token.rotatedAt.getTime() > 30_000) return null;
-            const replacement = await tx.refreshToken.findUnique({ where: { id: token.replacementId } });
-            return replacement &&
-                replacement.userId === user.id &&
-                !replacement.rotatedAt &&
-                replacement.expiresAt > now
-                ? { user, token: replacement }
-                : null;
+            const replacement =
+                token.replacementId && now.getTime() - token.rotatedAt.getTime() <= 30_000
+                    ? await tx.refreshToken.findUnique({ where: { id: token.replacementId } })
+                    : null;
+            if (replacement?.userId === user.id && !replacement.rotatedAt && replacement.expiresAt > now) {
+                return { user, token: replacement };
+            }
+            // Any other use of an old token can come from a copy that an attacker has. End the session for all copies.
+            await tx.refreshToken.deleteMany({ where: { userId: user.id, sessionId: token.sessionId } });
+            return null;
         }
         const replacement = await tx.refreshToken.create({
             data: {

@@ -26,7 +26,7 @@ An Apple identity uses its stable subject identifier, not its email address. Mat
 
 Never put either private key in an `EXPO_PUBLIC_` variable. Production startup rejects partial Apple configuration. Back up the token-encryption key with the deployment secrets. Do not replace it when rotating Apple's signing key. Losing it prevents decryption of stored revocation credentials.
 
-The API encrypts Apple refresh tokens before storage. Account deletion revokes the Apple token before deleting local account data. If Apple is unavailable, deletion fails without removing that data, so the user can retry. Signed consent-revocation and account-deletion notifications invalidate Tally sessions and remove the stored Apple token. Reauthorization retains the same Tally account. Duplicate and older notifications do not revoke a newer authorization.
+The API encrypts Apple refresh tokens before storage. Account deletion revokes the Apple token before deleting local account data. If Apple is unavailable, deletion fails without removing that data, so the user can retry. Signed consent-revocation and account-deletion notifications invalidate Tally sessions and remove the stored Apple token. Reauthorization retains the same Tally account. The account keeps its Apple ID after a revocation, so **Settings → Sign-in methods** still shows Apple, and only that Apple ID can sign in or connect. Duplicate and older notifications do not revoke a newer authorization.
 
 ## Device verification
 

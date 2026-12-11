@@ -160,11 +160,11 @@ export const sendSession = async (user: User, rememberMe: boolean | undefined, r
         const accessToken = jwt.sign(
             {
                 id: current.id,
-                email: current.email,
                 sessionVersion: current.sessionVersion,
                 sessionId: token.sessionId,
             },
-            rememberMe ? '60m' : '1d',
+            // A remembered session gets the default lifetime, the same as a refreshed token.
+            rememberMe ? undefined : '1d',
         );
         return { user: toClientUser(current), accessToken, refreshToken: rememberMe ? token.id : undefined };
     });
@@ -207,7 +207,6 @@ export const refresh = async (
     const { user, token: newTokenRecord } = rotated;
     const accessToken = jwt.sign({
         id: user.id,
-        email: user.email,
         sessionVersion: user.sessionVersion,
         sessionId: newTokenRecord.sessionId,
     });
