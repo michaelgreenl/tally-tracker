@@ -25,5 +25,5 @@ export async function authorizeGoogle(sdk: typeof import('react-native-nitro-goo
     const response = await sdk.GoogleOneTapSignIn.presentExplicitSignIn();
     if (sdk.isSuccessResponse(response)) return response.data.idToken;
     if (sdk.isCancelledResponse(response)) return null;
-    throw new Error('Google sign-in failed. Try again.');
+    throw new Error('google sign-in failed');
 }

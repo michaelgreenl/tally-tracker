@@ -9,7 +9,7 @@ import type { ClientUser } from '@tally/core/client';
 export function usePurchaseSync(userId: string | undefined, refreshUser: () => Promise<ClientUser>) {
     const refreshPurchases = useCallback(async () => {
         const scope = getSessionScope();
-        if (!scope.userId) throw new Error('Sign in to verify purchases.');
+        if (!scope.userId) throw new Error('purchase check with no account');
         await BillingService.sync();
         assertSession(scope);
         return refreshUser();

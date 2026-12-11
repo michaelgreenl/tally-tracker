@@ -154,7 +154,7 @@ export const CounterService = {
         await SyncManager.processQueue();
         const pending = await SyncQueue.get();
         if (pending.some((item) => item.entityId === counterId && item.queuedByUserId === userId)) {
-            throw new Error('Wait for this counter to sync, then try sharing again.');
+            throw new Error('counter has changes in the queue');
         }
         return apiFetch<CounterResponse>(`/counters/${counterId}/share`, { method: 'POST', sessionScope: scope });
     },

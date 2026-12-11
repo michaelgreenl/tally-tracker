@@ -34,7 +34,7 @@ vi.mock('react-native', () => ({ Platform: { OS: 'ios' }, AppState: appState }))
 vi.mock('expo-router', () => ({ useRouter: () => router }));
 vi.mock('../../infra/http/api', () => ({
     ApiError: Error,
-    getErrorMessage: (_error: unknown, message: string) => message,
+    getErrorMessage: () => 'notice',
     setUnauthorizedHandler: () => () => undefined,
 }));
 vi.mock('../../services/auth/auth.service', () => ({ AuthService: auth }));
@@ -213,7 +213,7 @@ it('leaves private UI immediately while server logout is pending and reports a f
     expect(session.isAuthenticated).toBe(false);
     expect(router.replace).toHaveBeenCalledWith('/login');
     await act(async () => fail(new Error('Offline')));
-    expect(session.notice).not.toBe('');
+    expect(session.notice).toBeTruthy();
 });
 
 it('signs a new account in with a remembered native session', async () => {

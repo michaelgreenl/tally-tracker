@@ -23,7 +23,7 @@ let pending: Promise<unknown> = Promise.resolve();
 function withCustomer<T>(userId: string, action: (purchases: Purchases) => Promise<T>): Promise<T> {
     const request = pending.then(async () => {
         const apiKey = billingApiKey();
-        if (!userId || !apiKey) throw new Error('Purchases are unavailable.');
+        if (!userId || !apiKey) throw new Error('purchases not set up');
         const { default: purchases } = await import('react-native-purchases');
         if (!(await purchases.isConfigured())) {
             purchases.configure({ apiKey, appUserID: userId });
@@ -61,7 +61,7 @@ export const BillingService = {
             });
             assertSession(scope);
             if (!result.success || result.data?.userId !== userId)
-                throw new Error('Could not confirm purchase eligibility.');
+                throw new Error('purchase eligibility not confirmed');
             return purchases.purchasePackage(product);
         });
     },
@@ -70,7 +70,7 @@ export const BillingService = {
     },
     async sync() {
         const result = await apiFetch<{ success: boolean }>('/billing/sync', { method: 'POST' });
-        if (!result.success) throw new Error('Could not verify purchases.');
+        if (!result.success) throw new Error('purchase sync failed');
     },
     subscribe(userId: string, onChange: (customer: CustomerInfo) => void) {
         return withCustomer(userId, async (purchases) => {

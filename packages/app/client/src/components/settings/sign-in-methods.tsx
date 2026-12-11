@@ -49,7 +49,7 @@ function MethodsDialog({ onClose, onBusyChange }: { onClose: () => void; onBusyC
         () =>
             AuthService.signInMethods()
                 .then((result) => {
-                    if (!result.success || !result.data) throw new Error('Could not load sign-in methods.');
+                    if (!result.success || !result.data) throw new Error('sign-in methods not loaded');
                     if (active.current && scope.current === getSessionScope()) setMethods(result.data);
                 })
                 .catch((error) => {

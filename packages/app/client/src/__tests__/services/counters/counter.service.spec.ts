@@ -67,7 +67,7 @@ describe('CounterService.share', () => {
     it('does not issue an invite while this counter has pending changes', async () => {
         getQueue.mockResolvedValue([{ entityId: 'counter-1', queuedByUserId: 'user-1' }]);
 
-        await expect(CounterService.share('counter-1')).rejects.toThrow('Wait for this counter to sync');
+        await expect(CounterService.share('counter-1')).rejects.toThrow('counter has changes in the queue');
         expect(apiFetch).not.toHaveBeenCalled();
     });
 

@@ -140,7 +140,7 @@ export const AuthService = {
                     ...(userId ? { 'X-Account-Id': userId } : {}),
                 },
             }).catch(() => null);
-            if (localFailed) throw new Error('Could not clear this device. Restart and try again.');
+            if (localFailed) throw new Error('local sign-out failed');
             if (!response?.success || access.status === 'rejected' || refresh.status === 'rejected') {
                 throw new MessageError('Signed out on this device');
             }
@@ -162,7 +162,7 @@ export const AuthService = {
             Promise.resolve().then(() => widgetBridge?.removeAccount(userId)),
         ]);
         if (results.some((result) => result.status === 'rejected' && !(result.reason instanceof SessionChangedError))) {
-            throw new Error('Account deleted. Could not clear all device data.');
+            throw new Error('device data of the deleted account not cleared');
         }
     },
 
