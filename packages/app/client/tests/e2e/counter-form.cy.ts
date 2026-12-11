@@ -331,6 +331,8 @@ describe('Counter sheet', () => {
     });
 
     it('starts a period at the chosen time and on the chosen day of the month', () => {
+        // In the middle of a month, the period of each choice starts in the month before.
+        cy.clock(new Date(2026, 11, 15, 12), ['Date']);
         // Day 31 is the last day of a shorter month.
         const periodStartsAt = (hours: number, minutes: number) =>
             cy.window().should((win) => {

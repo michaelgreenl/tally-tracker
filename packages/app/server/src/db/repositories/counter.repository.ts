@@ -7,6 +7,8 @@ import {
     COUNTER_MAX,
     counterValueSchema,
     countsInPeriod,
+    hasResetRule,
+    periodStartAt,
     rollCounter,
     withResetRule,
 } from '@tally/core';
@@ -293,6 +295,19 @@ export const put = async (
     const rule = changesRule
         ? withResetRule(counter, { resetInterval, resetZone, resetWeekday, resetMonthDay, resetMinute }, changedAt)
         : undefined;
+    // withResetRule keeps a start that is later than the start of the rule's period, because the count can
+    // have fewer changes than that period. When the count has exactly the changes from the rule's start, for
+    // example after Weekly to Daily and back on one day, the period starts at the rule's start again.
+    if (rule && hasResetRule(rule)) {
+        const ruleStart = new Date(periodStartAt(rule, changedAt));
+        if (rule.periodStart && Date.parse(rule.periodStart) > ruleStart.getTime()) {
+            const { _sum } = await db.counterChange.aggregate({
+                where: { counterId, at: { gte: ruleStart } },
+                _sum: { amount: true },
+            });
+            if (new Prisma.Decimal(_sum.amount ?? 0).equals(rule.count)) rule.periodStart = ruleStart.toISOString();
+        }
+    }
 
     return db.counter
         .update({

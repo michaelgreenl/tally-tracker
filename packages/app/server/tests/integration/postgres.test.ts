@@ -1085,6 +1085,53 @@ describe('PostgreSQL integration', () => {
         });
     });
 
+    it('starts the period at the rule start again when a rule change is undone', async () => {
+        const account = await sharingAccount('BASIC');
+        const now = Date.now();
+        const dayStart = (daysAgo: number) => {
+            const day = new Date(now - daysAgo * 86_400_000);
+            return Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate());
+        };
+        // A week that started at midnight UTC two days ago. Weekdays go from 1 (Sunday) to 7.
+        const weekly = {
+            resetInterval: 'WEEKLY',
+            resetZone: 'UTC',
+            resetWeekday: new Date(dayStart(2)).getUTCDay() + 1,
+            resetMinute: 0,
+        };
+        const created = await request(app)
+            .post('/counters')
+            .set('Authorization', account.authorization)
+            .send({ title: 'Reps', ...weekly })
+            .expect(201);
+        const counterId = created.body.data.counter.id;
+        const tap = (amount: number, at: number) =>
+            request(app)
+                .put(`/counters/increment/${counterId}`)
+                .set('Authorization', account.authorization)
+                .send({ amount, at: new Date(at).toISOString() })
+                .expect(200);
+        const setRule = (rule: object) =>
+            request(app)
+                .put(`/counters/update/${counterId}`)
+                .set('Authorization', account.authorization)
+                .send(rule)
+                .expect(200);
+        await tap(5, dayStart(2) + 3_600_000);
+        await tap(3, dayStart(1) + 3_600_000);
+        await tap(2, now);
+        await setRule({ resetInterval: 'DAILY', resetZone: 'UTC', resetMinute: 0 });
+        await setRule(weekly);
+        const first = await prisma.counterChange.findFirstOrThrow({ where: { counterId, amount: 5 } });
+
+        const edited = await request(app)
+            .put(`/counters/${counterId}/changes`)
+            .set('Authorization', account.authorization)
+            .send({ remove: [String(first.id)] })
+            .expect(200);
+        expect(edited.body.data.counter.count).toBe(5);
+    });
+
     it('keeps the count right in History after a change to a longer period', async () => {
         const account = await sharingAccount('BASIC');
         // The daily period starts at the current minute, so a tap 30 minutes ago is in the period before.
