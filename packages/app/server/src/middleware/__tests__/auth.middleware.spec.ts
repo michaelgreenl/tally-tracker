@@ -156,12 +156,11 @@ describe('Auth Middleware', () => {
 
     it('reports a database outage without rejecting valid credentials', async () => {
         vi.mocked(jwtUtil.verify).mockReturnValue({ id: 'user-123', sessionVersion: 0, sessionId: 'session-123' });
-        vi.mocked(userRepository.getUserAuthById).mockRejectedValue(new Error('Database unavailable'));
-        const res = mockRes();
+        const outage = new Error('Database unavailable');
+        vi.mocked(userRepository.getUserAuthById).mockRejectedValue(outage);
 
-        await jwt(mockReq({ cookies: { access_token: 'valid-token' } }), res, mockNext);
+        await jwt(mockReq({ cookies: { access_token: 'valid-token' } }), mockRes(), mockNext);
 
-        expect(res.status).toHaveBeenCalledWith(500);
-        expect(mockNext).not.toHaveBeenCalled();
+        expect(mockNext).toHaveBeenCalledWith(outage);
     });
 });

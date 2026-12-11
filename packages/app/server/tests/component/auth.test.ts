@@ -125,7 +125,7 @@ describe('Auth Routes', () => {
                 .set('Origin', 'http://192.168.1.20:8081')
                 .set('Access-Control-Request-Method', 'POST');
 
-            expect(res.headers['access-control-allow-origin']).toBeUndefined();
+            expect(res.status).toBe(403);
         });
     });
 

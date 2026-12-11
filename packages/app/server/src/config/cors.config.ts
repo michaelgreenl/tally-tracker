@@ -27,7 +27,8 @@ const corsOrigin = (origin: string | undefined, callback: (err: Error | null, al
     if (process.env.NODE_ENV !== 'production' && localNetwork.test(origin)) return callback(null, true);
 
     console.log('Blocked by CORS:', origin);
-    callback(new Error('Not allowed by CORS'));
+    // A blocked origin is a client error, so it gets no 500 and no Sentry event.
+    callback(Object.assign(new Error('Not allowed by CORS'), { status: 403 }));
 };
 
 export const expressCorsOpts = {

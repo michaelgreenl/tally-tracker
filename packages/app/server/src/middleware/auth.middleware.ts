@@ -3,7 +3,7 @@
 
 import { Request, Response, NextFunction } from 'express';
 import jwtUtil from '../util/jwt.util.js';
-import { UNAUTHORIZED, SERVER_ERROR } from '@tally/core';
+import { UNAUTHORIZED } from '@tally/core';
 import * as userRepository from '../db/repositories/user.repository.js';
 
 export const jwt = async (req: Request, res: Response, next: NextFunction) => {
@@ -42,8 +42,9 @@ export const jwt = async (req: Request, res: Response, next: NextFunction) => {
 
         req.user = { ...user, sessionId: decoded.sessionId };
         next();
-    } catch {
-        // A database failure is not proof that the user's credentials expired.
-        return res.status(SERVER_ERROR).json({ success: false, message: 'Authentication is temporarily unavailable.' });
+    } catch (error) {
+        // A database failure is not proof that the user's credentials expired. The error handler reports it
+        // and answers 500.
+        return next(error);
     }
 };
