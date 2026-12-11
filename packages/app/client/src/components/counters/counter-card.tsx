@@ -88,7 +88,10 @@ export function CounterCard({
                 onNotice(result.message);
                 return;
             }
-            const url = createURL('/join', { queryParams: { code: result.inviteCode } });
+            // A web build at a sub-path, such as GitHub Pages, needs that path in the link. The build fills it in.
+            const url = createURL(`${process.env.EXPO_BASE_URL ?? ''}/join`, {
+                queryParams: { code: result.inviteCode },
+            });
             if (Platform.OS === 'web') {
                 await Clipboard.setStringAsync(url);
                 onNotice('Share link copied');
