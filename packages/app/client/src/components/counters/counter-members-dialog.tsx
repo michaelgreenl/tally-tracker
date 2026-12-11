@@ -12,6 +12,7 @@ import { subscribeToCounterUpdates } from '../../infra/socket/socket';
 import { CounterService } from '../../services/counters/counter.service';
 import { getSessionScope } from '../../services/session/session-scope';
 import { colors } from '../../theme/colors';
+import { amountText } from '../../utils/counter-history';
 import { relativeTime } from '../../utils/relative-time';
 import { MessageText } from '../shared/message-text';
 import { ToolbarButton } from '../shared/toolbar-button';
@@ -158,7 +159,7 @@ export function CounterMembersDialog({
                             const online = onlineUserIds.has(member.id);
                             const action = member.lastAction;
                             const age = action ? relativeTime(action.at, openedAt) : null;
-                            const amount = action ? `${action.amount > 0 ? '+' : ''}${action.amount}` : null;
+                            const amount = action ? amountText(action.amount) : null;
                             const canRemove = Boolean(
                                 user && counter?.userId === user.id && member.id !== user.id && !member.isOwner,
                             );

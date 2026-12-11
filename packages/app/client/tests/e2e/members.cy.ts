@@ -257,7 +257,7 @@ describe('Usernames and counter members', () => {
             });
             // The real socket carries a membership invalidation to the mounted popup.
             cy.request('POST', '/users/username', { username: user.username });
-            cy.get(row).should('contain.text', '-0.5').and('contain.text', '5s ago');
+            cy.get(row).should('contain.text', '−0.5').and('contain.text', '5s ago');
             cy.get(`[data-testid="counter-member-${memberId}-presence"]`).should('have.attr', 'aria-label', 'Offline');
             cy.get(`[data-testid="counter-${counterId}-presence"]`).should('have.attr', 'stroke', '#b8c0c8');
             cy.get('[data-testid="counter-members-close"]').click();

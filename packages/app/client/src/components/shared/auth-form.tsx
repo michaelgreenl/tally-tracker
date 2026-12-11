@@ -8,10 +8,9 @@ import { fonts } from '../../theme/fonts';
 import { unstable_styles as webStyles } from './auth-form.module.css';
 
 import type { LinkProps } from 'expo-router';
-import type { PropsWithChildren } from 'react';
 import type { PressableProps, StyleProp, TextInputProps, TextProps, TextStyle, ViewStyle } from 'react-native';
 
-type FieldLabelProps = PropsWithChildren<{
+type FieldLabelProps = {
     label: string;
     // A short error. It shows in red at the end of the label row.
     error?: string;
@@ -19,14 +18,13 @@ type FieldLabelProps = PropsWithChildren<{
     onErrorPress?: () => void;
     style?: StyleProp<ViewStyle>;
     testID?: string;
-}>;
+};
 
-// The label of a field. Children show after the label text.
-export function FieldLabel({ label, error, onErrorPress, style, testID, children }: FieldLabelProps) {
+// The label of a field.
+export function FieldLabel({ label, error, onErrorPress, style, testID }: FieldLabelProps) {
     return (
         <View style={[styles.labelRow, style]}>
             <Text style={[styles.label, styles.labelInRow]}>{label}</Text>
-            {children}
             {Boolean(error) && (
                 <Text
                     accessibilityLiveRegion='polite'

@@ -7,6 +7,7 @@ import {
     CONFLICT,
     UNPROCESSABLE_ENTITY,
     REQUEST_FAILED_MESSAGE,
+    BASIC_HISTORY_MONTHS,
 } from '@tally/core';
 import * as counterRepository from '../../db/repositories/counter.repository.js';
 import * as userRepository from '../../db/repositories/user.repository.js';
@@ -277,12 +278,12 @@ export const increment = async (
     return sendMutationResponse(res, result);
 };
 
-// The earliest time of the History that a Basic account gets: the month before the current
-// month. A month can need the period before it, which is one month at most. A request has no
-// time zone, so the limit has space for each zone: 12 hours behind UTC to 14 hours ahead.
+// The earliest time of the History that a Basic account gets: the first of its months, and the
+// period before that month, which is one month at most. A request has no time zone, so the
+// limit has space for each zone: 12 hours behind UTC to 14 hours ahead.
 const basicHistoryStart = (now = Date.now()) => {
     const latest = new Date(now - 12 * 3_600_000);
-    return Date.UTC(latest.getUTCFullYear(), latest.getUTCMonth() - 2, 1) - 14 * 3_600_000;
+    return Date.UTC(latest.getUTCFullYear(), latest.getUTCMonth() - BASIC_HISTORY_MONTHS, 1) - 14 * 3_600_000;
 };
 
 export const changes = async (req: Request, res: Response<CounterChangesResponse>) => {

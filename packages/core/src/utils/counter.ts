@@ -3,6 +3,8 @@ import { z } from 'zod';
 const COUNTER_SCALE = 1_000_000;
 export const COUNTER_MAX = 999_999_999.999999;
 export const COUNTER_TITLE_MAX_LENGTH = 50;
+// A Basic account gets the History of the current month and the month before.
+export const BASIC_HISTORY_MONTHS = 2;
 export const counterTitleSchema = z
     .string()
     .trim()

@@ -10,6 +10,8 @@ export const colors = {
     primary: '#0f7899',
     primaryPressed: '#0d6f8f',
     onPrimary: '#ffffff',
+    // The gray of the iOS system controls, for example an option row.
+    systemFill: '#383b42',
     danger: '#ffaaa3',
     dangerSurface: '#452725',
     dangerButton: '#b42318',

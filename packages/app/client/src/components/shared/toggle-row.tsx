@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Text } from './text';
 import { hapticFeedback } from '../../infra/feedback/haptics';
+import { colors } from '../../theme/colors';
 
 type ToggleRowProps<Value extends string | number> = {
     // `name` is the spoken name of a short label, for example "Monday" for "M".
@@ -56,7 +57,13 @@ export function ToggleRow<Value extends string | number>({
 
 // The row has the size and the colors of the system option rows, so the two look the same.
 const styles = StyleSheet.create({
-    row: { flexDirection: 'row', height: 49, paddingVertical: 2.33, backgroundColor: '#383b42', borderRadius: 24.5 },
+    row: {
+        flexDirection: 'row',
+        height: 49,
+        paddingVertical: 2.33,
+        backgroundColor: colors.systemFill,
+        borderRadius: 24.5,
+    },
     option: {
         flex: 1,
         alignItems: 'center',
@@ -67,5 +74,5 @@ const styles = StyleSheet.create({
     on: { backgroundColor: '#6e7078' },
     pressed: { opacity: 0.7 },
     disabled: { opacity: 0.65 },
-    text: { color: '#ffffff', fontSize: 18, fontWeight: '500' },
+    text: { color: colors.onPrimary, fontSize: 18, fontWeight: '500' },
 });

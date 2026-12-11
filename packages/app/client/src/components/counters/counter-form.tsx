@@ -662,8 +662,7 @@ const styles = StyleSheet.create({
     },
     // A setting with more than one control.
     group: { gap: 7, marginBottom: 18 },
-    // The row sits above the control below it, so the information bubble can cover that control.
-    labelRow: { zIndex: 1, marginBottom: 0 },
+    labelRow: { marginBottom: 0 },
     label: { color: colors.text, fontSize: 14, fontWeight: '600' },
     // A label with a picker at the end of the row.
     pickerRow: {
@@ -687,7 +686,7 @@ const styles = StyleSheet.create({
         borderRadius: 21,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: '#383b42',
+        backgroundColor: colors.systemFill,
     },
     roundButtonOn: { backgroundColor: colors.primary },
     pressed: { opacity: 0.7 },

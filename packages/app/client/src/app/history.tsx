@@ -22,6 +22,7 @@ import { useSession } from '../contexts/session-context';
 import { useCounterHistory } from '../hooks/use-counter-history';
 import { dateOf, dayRuleOf, dayWindow, monthSummaries } from '../utils/counter-history';
 
+import { BASIC_HISTORY_MONTHS } from '@tally/core/client';
 import type { ClientCounter, EditCounterChangesRequest } from '@tally/core/client';
 import type { DayRule, DaySummary, HistoryDate } from '../utils/counter-history';
 
@@ -49,8 +50,6 @@ export default function HistoryScreen() {
 const NO_SUMMARIES: ReadonlyMap<number, DaySummary> = new Map();
 // The page starts with this number of months. It adds the same number when the user gets to the earliest month.
 const MONTH_BATCH = 12;
-// A Basic account gets the month of today and the month before. The server refuses earlier months.
-const BASIC_MONTHS = 2;
 const MAX_WIDTH = 720;
 const PADDING = 20;
 
@@ -131,7 +130,7 @@ function CounterHistory({ counter }: { counter: ClientCounter }) {
     const monthLimit = started
         ? Math.max(1, (today.year - started.year) * 12 + today.month - started.month + 1)
         : Infinity;
-    const allowedMonths = Math.min(monthLimit, session.isPremium ? Infinity : BASIC_MONTHS);
+    const allowedMonths = Math.min(monthLimit, session.isPremium ? Infinity : BASIC_HISTORY_MONTHS);
     const shownMonths = Math.min(monthCount, allowedMonths);
     // The sheet shows no day before the first day of the earliest month that the list can show.
     const firstDate = useMemo(() => {
@@ -327,7 +326,7 @@ function CounterHistory({ counter }: { counter: ClientCounter }) {
                     ListHeaderComponent={<View style={styles.end} />}
                     // The list is upside down, so its footer is above the earliest month.
                     ListFooterComponent={
-                        !session.isPremium && monthLimit > BASIC_MONTHS ? (
+                        !session.isPremium && monthLimit > BASIC_HISTORY_MONTHS ? (
                             <AuthLink href='/upgrade' style={styles.premium} testID='history-premium'>
                                 See full history with Premium
                             </AuthLink>
