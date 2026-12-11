@@ -313,6 +313,8 @@ function AccountCounters({ children }: PropsWithChildren) {
 
                 if (!active || fetchRevision !== revision.current || pendingWrites.current > 0) return;
                 assertSession(scope);
+                // Without this, a refused change of such a counter keeps "Sync failed" on for good.
+                for (const id of reconciled.strandedIds) await SyncQueue.removeCounter(userId, id);
                 setSyncError(reconciled.syncError);
                 // Refresh count/content without moving cards whenever server updatedAt ordering changes.
                 const currentOrder = countersRef.current.map((counter) => counter.id);

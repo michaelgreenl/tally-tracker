@@ -126,6 +126,21 @@ afterEach(async () => {
     vi.unstubAllGlobals();
 });
 
+it('drops the queued changes of a counter that the account no longer has', async () => {
+    await act(async () => root.unmount());
+    await SyncQueue.save([
+        { id: 'tap', queuedByUserId: 'account', entityId: 'removed', type: 'INCREMENT', payload: { amount: 1 } },
+    ]);
+    bridge.fetch.mockImplementation(async (_path, options) => {
+        if (options.method === 'PUT') throw new ApiError('Not found', 404);
+        return { success: true, data: { counters: structuredClone(remote) } };
+    });
+    root = createRoot(document.createElement('div'));
+    await act(async () => root.render(createElement(CounterProvider, null, createElement(Probe))));
+
+    expect(await SyncQueue.get()).toEqual([]);
+});
+
 it('resets a daily count at midnight while the app stays open', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'], now: Date.parse('2026-11-18T23:59:59Z') });
     try {

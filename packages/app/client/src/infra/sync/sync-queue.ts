@@ -36,8 +36,14 @@ function repairRejectedEdits(queue: MutationCommand[], target: MutationCommand) 
     const edits = queue.slice(index + 1).filter((item) => sameCounter(item) && item.type === 'UPDATE');
     const latest = edits.at(-1);
     if (!latest) return queue;
-    // Keep the original create count. Later increments must still run exactly once.
-    const payload = Object.assign({}, queue[index].payload, ...edits.map((item) => item.payload));
+    // Keep the original create count. Later increments must still run exactly once. A create takes no
+    // time of a rule change: the server starts the rule of a new counter when it creates the counter.
+    const changes = edits.map(({ payload }) => {
+        if (queue[index].type !== 'CREATE') return payload;
+        const { at: _at, ...edit } = payload as Record<string, unknown>;
+        return edit;
+    });
+    const payload = Object.assign({}, queue[index].payload, ...changes);
     queue[index] = { ...queue[index], id: latest.id, payload, rejected: undefined };
     return queue.filter((item) => !edits.includes(item));
 }

@@ -36,6 +36,23 @@ describe('SyncQueue', () => {
         await expect(SyncQueue.get()).resolves.toEqual([command('one'), command('two')]);
     });
 
+    it('merges an edit into a rejected create without the time of a rule change', async () => {
+        const rejected = { ...command('one'), payload: { title: 'Water' }, rejected: 422 };
+        await SyncQueue.save([rejected]);
+
+        await SyncQueue.add({
+            id: 'two',
+            queuedByUserId: 'user-1',
+            type: 'UPDATE',
+            entityId: rejected.entityId,
+            payload: { resetInterval: 'DAILY', at: '2026-12-10T08:00:00.000Z' },
+        });
+
+        await expect(SyncQueue.get()).resolves.toEqual([
+            { ...command('one'), id: 'two', payload: { title: 'Water', resetInterval: 'DAILY' } },
+        ]);
+    });
+
     it('removes only the completed command', async () => {
         await SyncQueue.save([command('one'), command('two')]);
 

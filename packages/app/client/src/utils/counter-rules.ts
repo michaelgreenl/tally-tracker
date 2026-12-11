@@ -67,21 +67,26 @@ export const reconcileAuthenticatedCounters = (
     }
     for (const counter of recovered.values()) localById.set(counter.id, counter);
 
+    const counters = [
+        ...availableRemoteCounters
+            .filter((counter) => !removedIds.has(counter.id))
+            .map((counter) => (pendingIds.has(counter.id) ? (localById.get(counter.id) ?? counter) : counter)),
+        ...[...localById.values()].filter(
+            (counter) =>
+                !removedIds.has(counter.id) &&
+                !remoteIds.has(counter.id) &&
+                (remoteCounters === null ||
+                    pendingIds.has(counter.id) ||
+                    guestCounters.some((guest) => guest.id === counter.id)),
+        ),
+    ];
+    const shown = new Set(counters.map((counter) => counter.id));
     return {
-        counters: [
-            ...availableRemoteCounters
-                .filter((counter) => !removedIds.has(counter.id))
-                .map((counter) => (pendingIds.has(counter.id) ? (localById.get(counter.id) ?? counter) : counter)),
-            ...[...localById.values()].filter(
-                (counter) =>
-                    !removedIds.has(counter.id) &&
-                    !remoteIds.has(counter.id) &&
-                    (remoteCounters === null ||
-                        pendingIds.has(counter.id) ||
-                        guestCounters.some((guest) => guest.id === counter.id)),
-            ),
-        ],
+        counters,
         guestCounters,
+        // Queued commands of a counter that the account no longer has. The server refuses them each time.
+        strandedIds:
+            remoteCounters === null ? [] : [...pendingIds].filter((id) => !removedIds.has(id) && !shown.has(id)),
         syncError: remoteCounters === null,
     };
 };
