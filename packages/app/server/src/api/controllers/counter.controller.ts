@@ -246,13 +246,6 @@ export const increment = async (
             return { status: NOT_FOUND, body: { success: false, message: REQUEST_FAILED_MESSAGE } };
         }
 
-        if (counter.type === 'SHARED' && amount !== 0) {
-            await tx.counterActivity.upsert({
-                where: { counterId_userId: { counterId, userId } },
-                create: { counterId, userId, amount },
-                update: { amount, at: new Date() },
-            });
-        }
         participants = await counterRepository.getParticipants(counterId, tx);
         counterToBroadcast = counter;
 

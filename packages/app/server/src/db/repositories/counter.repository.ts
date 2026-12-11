@@ -222,13 +222,25 @@ export const getMembers = async (counterId: string, userId: string): Promise<Cou
                 orderBy: { createdAt: 'asc' },
                 select: { user: { select: { id: true, username: true } } },
             },
+            // The last actions from before History. A member with no change in History shows this one.
             activity: true,
         },
     });
     if (!counter) return null;
-    const actions = new Map(counter.activity.map((action) => [action.userId, action]));
-    return [counter.owner, ...counter.shares.map((share) => share.user)].map((member) => {
-        const action = actions.get(member.id);
+    const earlier = new Map(counter.activity.map((action) => [action.userId, action]));
+    const members = [counter.owner, ...counter.shares.map((share) => share.user)];
+    // The last action of a member is their latest change in History, so both show the same action.
+    const latest = await Promise.all(
+        members.map((member) =>
+            prisma.counterChange.findFirst({
+                where: { counterId, userId: member.id },
+                orderBy: [{ at: 'desc' }, { id: 'desc' }],
+                select: { amount: true, at: true },
+            }),
+        ),
+    );
+    return members.map((member, index) => {
+        const action = latest[index] ?? earlier.get(member.id);
         return {
             ...member,
             isOwner: member.id === counter.owner.id,

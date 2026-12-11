@@ -49,10 +49,6 @@ sequenceDiagram
             Repo->>DB: Atomic increment
             DB-->>API: Updated Counter Data
 
-            opt Shared counter and amount is not 0
-                API->>DB: Upsert CounterActivity (latest change per member)
-            end
-
             API->>Repo: getParticipants(counterId)
             Repo-->>API: Owner and accepted member IDs
 

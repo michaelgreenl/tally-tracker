@@ -69,7 +69,8 @@ enum ShareStatus {
     REJECTED
 }
 
-// Keep only each member's latest count change, not an activity history.
+// The latest count change of each member from before History. The server no longer writes it. It reads
+// it only for a member with no change in History. Remove it in a later release.
 model CounterActivity {
     counterId String   @map("counter_id")
     counter   Counter  @relation(fields: [counterId], references: [id], onDelete: Cascade)

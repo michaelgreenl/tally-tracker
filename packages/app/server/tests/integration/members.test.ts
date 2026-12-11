@@ -124,17 +124,19 @@ it('exposes only accepted members and their latest action on this counter, witho
         },
     });
     const other = await prisma.counter.create({ data: { title: 'Private', userId: owner.id } });
-    const increment = (id: string, authorization: string, amount: number, key = randomUUID()) =>
+    const increment = (id: string, authorization: string, amount: number, key = randomUUID(), at?: string) =>
         request(app)
             .put(`/counters/increment/${id}`)
             .set('Authorization', authorization)
             .set('X-Idempotency-Key', key)
-            .send({ amount })
+            .send({ amount, at })
             .expect(200);
     await increment(other.id, owner.authorization, 99);
     await increment(counter.id, owner.authorization, 1);
     const key = randomUUID();
-    await increment(counter.id, member.authorization, -0.5, key);
+    // Taps of one member in one minute are one action, so the next tap is in a later minute.
+    const earlier = new Date(Date.now() - 5 * 60_000).toISOString();
+    await increment(counter.id, member.authorization, -0.5, key, earlier);
     const read = async (authorization: string) =>
         request(app).get(`/counters/${counter.id}/members`).set('Authorization', authorization);
     const before = (await read(member.authorization)).body.data as CounterMember[];
@@ -147,7 +149,7 @@ it('exposes only accepted members and their latest action on this counter, witho
             lastAction: { amount: -0.5, at: expect.any(String) },
         },
     ]);
-    await increment(counter.id, member.authorization, -0.5, key);
+    await increment(counter.id, member.authorization, -0.5, key, earlier);
     expect((await read(owner.authorization)).body.data).toEqual(before);
     await increment(counter.id, member.authorization, 2);
     expect((await read(owner.authorization)).body.data[1].lastAction.amount).toBe(2);
@@ -158,8 +160,38 @@ it('exposes only accepted members and their latest action on this counter, witho
         .expect(200);
     expect((await read(member.authorization)).status).toBe(404);
     expect((await read(owner.authorization)).body.data.map((row: CounterMember) => row.id)).toEqual([owner.id]);
-    await request(app).delete(`/counters/${counter.id}`).set('Authorization', owner.authorization).expect(200);
-    expect(await prisma.counterActivity.count()).toBe(0);
+});
+
+it('shows the last action of a member that History shows', async () => {
+    const [owner, member] = await Promise.all([account(), account()]);
+    const counter = await prisma.counter.create({
+        data: {
+            title: 'Steps',
+            type: 'SHARED',
+            userId: owner.id,
+            shares: { create: [{ userId: member.id, status: 'ACCEPTED' }] },
+        },
+    });
+    const tap = (amount: number, at: number) =>
+        request(app)
+            .put(`/counters/increment/${counter.id}`)
+            .set('Authorization', member.authorization)
+            .send({ amount, at: new Date(at).toISOString() })
+            .expect(200);
+    await tap(1, Date.now() - 5 * 60_000);
+    await tap(50, Date.now());
+    const mistake = await prisma.counterChange.findFirstOrThrow({ where: { counterId: counter.id, amount: 50 } });
+    await request(app)
+        .put(`/counters/${counter.id}/changes`)
+        .set('Authorization', member.authorization)
+        .send({ remove: [String(mistake.id)] })
+        .expect(200);
+
+    const members = await request(app)
+        .get(`/counters/${counter.id}/members`)
+        .set('Authorization', owner.authorization)
+        .expect(200);
+    expect(members.body.data[1].lastAction.amount).toBe(1);
 });
 
 it('lets only the owner remove an accepted participant without removing the counter', async () => {
