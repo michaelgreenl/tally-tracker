@@ -57,12 +57,7 @@ export const setUsername = async (req: Request, res: Response<AuthResponse>) => 
 // Access token is validated by the jwt middleware before reaching here.
 // Just look up the user and return their data.
 export const checkAuth = async (req: Request, res: Response<AuthResponse>) => {
-    const userId = req.user?.id;
-
-    if (!userId) {
-        return res.status(UNAUTHORIZED).json({ success: false, message: 'Not authenticated' });
-    }
-
+    const userId = req.user!.id;
     const user = await userRepository.getUserById(userId);
     if (!user) {
         return res.status(NOT_FOUND).json({ success: false, message: REQUEST_FAILED_MESSAGE });
@@ -267,12 +262,7 @@ export const logout = async (req: Request, res: Response<AuthResponse>) => {
 };
 
 export const remove = async (req: Request, res: Response<AuthResponse>) => {
-    const userId = req.user?.id;
-
-    if (typeof userId !== 'string') {
-        return res.status(UNAUTHORIZED).json({ success: false, message: 'Not authenticated' });
-    }
-
+    const userId = req.user!.id;
     const participants = await getSharedParticipantIds(userId);
     await userRepository.deleteAccount(userId);
     const io = req.app.get('io') as Server | undefined;

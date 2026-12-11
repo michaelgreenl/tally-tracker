@@ -21,10 +21,8 @@ import {
     createCounterSchema,
     updateCounterSchema,
     incrementCounterSchema,
-    deleteCounterSchema,
+    counterParamsSchema,
     joinCounterSchema,
-    updateShareSchema,
-    getCounterSchema,
     removeMemberSchema,
     getChangesSchema,
     editChangesSchema,
@@ -37,16 +35,16 @@ router.use(jwt);
 router.post('/', validate(createCounterSchema), post);
 router.get('/', getAllByUser);
 router.get('/presence', presence);
-router.get('/:counterId/members', validate(getCounterSchema), members);
+router.get('/:counterId/members', validate(counterParamsSchema), members);
 router.delete('/:counterId/members/:memberId', validate(removeMemberSchema), removeShare);
 router.get('/:counterId/changes', validate(getChangesSchema), changes);
 router.put('/:counterId/changes', historyEditLimiter, validate(editChangesSchema), editChanges);
-router.delete('/:counterId', validate(deleteCounterSchema), remove);
+router.delete('/:counterId', validate(counterParamsSchema), remove);
 router.put('/update/:counterId', validate(updateCounterSchema), put);
 
 router.put('/increment/:counterId', validate(incrementCounterSchema), increment);
 router.post('/join', verifiedEmail, validate(joinCounterSchema), join);
-router.post('/:counterId/share', validate(getCounterSchema), share);
-router.put('/remove-shared/:counterId', validate(updateShareSchema), removeShare);
+router.post('/:counterId/share', validate(counterParamsSchema), share);
+router.put('/remove-shared/:counterId', validate(counterParamsSchema), removeShare);
 
 export default router;

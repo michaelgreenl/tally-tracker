@@ -77,18 +77,13 @@ export const deleteAccount = async (userId: string) =>
             if (user?.appleSubject && user.appleRefreshToken) {
                 await revokeAppleToken(user.appleSubject, user.appleRefreshToken);
             }
-            const idempotencyLogs = await tx.idempotencyLog.deleteMany({
+            await tx.idempotencyLog.deleteMany({
                 where: { userId },
             });
 
-            const users = await tx.user.deleteMany({
+            await tx.user.deleteMany({
                 where: { id: userId },
             });
-
-            return {
-                deleted: users.count > 0,
-                idempotencyLogsDeleted: idempotencyLogs.count,
-            };
         },
         { timeout: 10_000 },
     );

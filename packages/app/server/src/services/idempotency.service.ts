@@ -6,7 +6,7 @@ import prisma from '../db/prisma.js';
 import type { Request } from 'express';
 import type { ApiResponse } from '@tally/core';
 
-export type TransactionClient = Prisma.TransactionClient;
+type TransactionClient = Prisma.TransactionClient;
 
 type IdempotentResponse<TBody = unknown> = {
     status: number;
@@ -77,10 +77,6 @@ const replayExisting = async <TBody>(
     }
 
     if (existing.requestHash && existing.requestHash !== requestHash) {
-        return conflictResponse;
-    }
-
-    if (existing.status !== 'COMPLETED') {
         return conflictResponse;
     }
 

@@ -14,6 +14,7 @@ import * as userRepository from '../../db/repositories/user.repository.js';
 import { runIdempotentMutation } from '../../services/idempotency.service.js';
 import { knowsResets } from '../../util/app-version.util.js';
 import { getOnlineParticipants } from '../../socket/presence.js';
+import { EMAIL_VERIFICATION_REQUIRED_BODY } from '../../middleware/verified-email.middleware.js';
 
 import type { Request, Response } from 'express';
 import type { ShareStatusType } from '@tally/core';
@@ -24,7 +25,6 @@ import type {
     IncrementCounterRequest,
     EditCounterChangesRequest,
     JoinCounterRequest,
-    UpdateShareRequest,
 } from '@tally/core';
 
 const sendMutationResponse = (res: Response, { status, body }: { status: number; body?: unknown }) => {
@@ -40,21 +40,13 @@ export const post = async (
     res: Response<CounterResponse>,
 ) => {
     const result = await runIdempotentMutation<CounterResponse>(req, async (tx) => {
-        const userId = req.user?.id;
+        const userId = req.user!.id;
         const { id, title, count, color, metric, increment, goal, ...resetRule } = req.body;
-
-        if (!userId) {
-            return { status: BAD_REQUEST, body: { success: false, message: REQUEST_FAILED_MESSAGE } };
-        }
 
         const counter = await counterRepository.post(
             { id, userId, title, count, color, metric, increment, goal, ...resetRule },
             tx,
         );
-
-        if (!counter) {
-            return { status: NOT_FOUND, body: { success: false, message: REQUEST_FAILED_MESSAGE } };
-        }
 
         return {
             status: CREATED,
@@ -75,9 +67,7 @@ export const post = async (
 
 export const share = async (req: Request, res: Response<CounterResponse>) => {
     const result = await runIdempotentMutation<CounterResponse>(req, async (tx) => {
-        const userId = req.user?.id;
-        if (!userId) return { status: BAD_REQUEST, body: { success: false, message: REQUEST_FAILED_MESSAGE } };
-
+        const userId = req.user!.id;
         const input = { counterId: req.params.counterId as string, userId };
         const existing = await counterRepository.getByIdOrShare(input, tx);
         if (!existing) return { status: NOT_FOUND, body: { success: false, message: REQUEST_FAILED_MESSAGE } };
@@ -85,16 +75,7 @@ export const share = async (req: Request, res: Response<CounterResponse>) => {
         if (existing.inviteCode && participants.length > 1) {
             return { status: OK, body: { success: true, data: { counter: existing } } };
         }
-        if (!req.user?.emailVerifiedAt) {
-            return {
-                status: FORBIDDEN,
-                body: {
-                    success: false,
-                    code: 'EMAIL_VERIFICATION_REQUIRED',
-                    message: 'Verify your email first',
-                },
-            };
-        }
+        if (!req.user?.emailVerifiedAt) return { status: FORBIDDEN, body: EMAIL_VERIFICATION_REQUIRED_BODY };
         const user = await userRepository.getUserTierById(userId, tx);
         if (!user) return { status: NOT_FOUND, body: { success: false, message: REQUEST_FAILED_MESSAGE } };
         if (user.tier !== 'PREMIUM') {
@@ -114,18 +95,8 @@ export const share = async (req: Request, res: Response<CounterResponse>) => {
 export const remove = async (req: Request, res: Response<CounterResponse>) => {
     let participants: string[] = [];
     const result = await runIdempotentMutation<CounterResponse>(req, async (tx) => {
-        const userId = req.user?.id;
+        const userId = req.user!.id;
         const counterId = req.params.counterId as string;
-
-        if (!userId || !counterId) {
-            return {
-                status: BAD_REQUEST,
-                body: {
-                    success: false,
-                    message: REQUEST_FAILED_MESSAGE,
-                },
-            };
-        }
 
         participants = await counterRepository.getParticipants(counterId, tx);
         const deleted = await counterRepository.remove({ counterId, userId }, tx);
@@ -144,18 +115,7 @@ export const remove = async (req: Request, res: Response<CounterResponse>) => {
 };
 
 export const getAllByUser = async (req: Request, res: Response<CounterResponse>) => {
-    const userId = req.user?.id;
-
-    if (!userId) {
-        return res.status(BAD_REQUEST).json({ success: false, message: REQUEST_FAILED_MESSAGE });
-    }
-
-    const counters = await counterRepository.getAllByUser(userId);
-
-    if (!counters) {
-        return res.status(NOT_FOUND).json({ success: false, message: REQUEST_FAILED_MESSAGE });
-    }
-
+    const counters = await counterRepository.getAllByUser(req.user!.id);
     res.json({ success: true, data: { counters } });
 };
 
@@ -176,13 +136,9 @@ export const put = async (
 ) => {
     let participants: string[] = [];
     const result = await runIdempotentMutation<CounterResponse>(req, async (tx) => {
-        const userId = req.user?.id;
+        const userId = req.user!.id;
         const counterId = req.params.counterId as string;
         const { title, color, metric, increment, goal, ...resetRule } = req.body;
-
-        if (!userId) {
-            return { status: BAD_REQUEST, body: { success: false, message: REQUEST_FAILED_MESSAGE } };
-        }
 
         const counter = await counterRepository.put(
             {
@@ -224,19 +180,9 @@ export const increment = async (
     let counterToBroadcast: unknown;
 
     const result = await runIdempotentMutation<CounterResponse>(req, async (tx) => {
-        const userId = req.user?.id;
+        const userId = req.user!.id;
         const counterId = req.params.counterId as string;
         const { amount, at } = req.body;
-
-        if (!userId) {
-            return {
-                status: BAD_REQUEST,
-                body: {
-                    success: false,
-                    message: REQUEST_FAILED_MESSAGE,
-                },
-            };
-        }
 
         const counter = await counterRepository.increment(
             {
@@ -350,10 +296,10 @@ export const join = async (
 ) => {
     let participants: string[] = [];
     const result = await runIdempotentMutation<CounterResponse>(req, async (tx) => {
-        const userId = req.user?.id;
+        const userId = req.user!.id;
         const { inviteCode } = req.body;
 
-        if (!userId || !inviteCode) {
+        if (!inviteCode) {
             return { status: BAD_REQUEST, body: { success: false, message: REQUEST_FAILED_MESSAGE } };
         }
 
@@ -427,18 +373,11 @@ export const join = async (
     return sendMutationResponse(res, result);
 };
 
-export const removeShare = async (
-    req: Request<{ counterId: string; memberId?: string }, CounterResponse, UpdateShareRequest>,
-    res: Response,
-) => {
+export const removeShare = async (req: Request<{ counterId: string; memberId?: string }>, res: Response) => {
     let participants: string[] = [];
     const result = await runIdempotentMutation(req, async (tx) => {
-        const userId = req.user?.id;
+        const userId = req.user!.id;
         const counterId = req.params.counterId as string;
-
-        if (!userId || !counterId) {
-            return { status: BAD_REQUEST, body: { success: false, message: REQUEST_FAILED_MESSAGE } };
-        }
 
         const counter = await counterRepository.getByIdOrShare({ counterId, userId }, tx);
 

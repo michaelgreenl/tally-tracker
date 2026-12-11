@@ -55,20 +55,14 @@ export const createCounterSchema = z.object({
     body: createCounterBaseSchema,
 });
 
-export const deleteCounterSchema = z.object({
-    params: z.object({
-        counterId: z.string().uuid('Invalid Counter ID'),
-    }),
-});
-
-export const getCounterSchema = z.object({
+export const counterParamsSchema = z.object({
     params: z.object({
         counterId: z.string().uuid('Invalid Counter ID'),
     }),
 });
 
 export const removeMemberSchema = z.object({
-    params: getCounterSchema.shape.params.extend({
+    params: counterParamsSchema.shape.params.extend({
         memberId: z.string().uuid('Invalid participant ID'),
     }),
 });
@@ -156,11 +150,5 @@ export const editChangesSchema = z.object({
 export const joinCounterSchema = z.object({
     body: z.object({
         inviteCode: z.string(),
-    }),
-});
-
-export const updateShareSchema = z.object({
-    params: z.object({
-        counterId: z.string().uuid('Invalid Counter ID'),
     }),
 });

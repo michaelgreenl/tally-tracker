@@ -214,7 +214,6 @@ describe('Counter Routes', () => {
     });
 
     describe('PUT /counters/increment/:counterId', () => {
-        // sure
         it('should increment and broadcast to participants', async () => {
             const counter = buildCounter({ count: 6 });
             vi.mocked(counterRepository.increment).mockResolvedValue(counter);

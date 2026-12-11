@@ -27,7 +27,7 @@ const sanitizeEvent = <T extends Sentry.Event>(event: T): T => {
     return event;
 };
 
-export const isSentryEnabled = () => {
+const isSentryEnabled = () => {
     return process.env.SENTRY_ENABLED !== DISABLED_VALUE && Boolean(process.env.SENTRY_DSN);
 };
 

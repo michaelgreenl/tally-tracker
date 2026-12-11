@@ -361,13 +361,6 @@ describe('Auth Routes', () => {
 
     describe('DELETE /users', () => {
         it('should delete the authenticated account', async () => {
-            const deletionResult = {
-                deleted: true,
-                idempotencyLogsDeleted: 2,
-            } satisfies Awaited<ReturnType<typeof userRepository.deleteAccount>>;
-
-            vi.mocked(userRepository.deleteAccount).mockResolvedValue(deletionResult);
-
             const res = await request(app).delete('/users');
 
             expect(res.status).toBe(OK);
@@ -376,13 +369,6 @@ describe('Auth Routes', () => {
         });
 
         it('should clear access and refresh cookies after deletion', async () => {
-            const deletionResult = {
-                deleted: true,
-                idempotencyLogsDeleted: 0,
-            } satisfies Awaited<ReturnType<typeof userRepository.deleteAccount>>;
-
-            vi.mocked(userRepository.deleteAccount).mockResolvedValue(deletionResult);
-
             const res = await request(app)
                 .delete('/users')
                 .set('Cookie', [`access_token=old-access`, `refresh_token=${TEST_REFRESH_TOKEN_ID}`]);
@@ -394,20 +380,6 @@ describe('Auth Routes', () => {
             expect(cookieStr).toContain('access_token=;');
             expect(cookieStr).toContain('refresh_token=;');
             expect(cookieStr).toContain('Expires=Thu, 01 Jan 1970 00:00:00 GMT');
-        });
-
-        it('should succeed when the account is already deleted', async () => {
-            const deletionResult = {
-                deleted: false,
-                idempotencyLogsDeleted: 0,
-            } satisfies Awaited<ReturnType<typeof userRepository.deleteAccount>>;
-
-            vi.mocked(userRepository.deleteAccount).mockResolvedValue(deletionResult);
-
-            const res = await request(app).delete('/users');
-
-            expect(res.status).toBe(OK);
-            expect(res.body.success).toBe(true);
         });
 
         it('should reject unauthenticated deletion', async () => {

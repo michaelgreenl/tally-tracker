@@ -112,23 +112,16 @@ export const remove = async ({ counterId, userId }: { counterId: string; userId:
     return result.count > 0;
 };
 
+// The counters that an account can see: it owns them, or it has an accepted share of them.
+const memberOf = (userId: string): Prisma.CounterWhereInput => ({
+    OR: [{ userId }, { shares: { some: { userId, status: 'ACCEPTED' } } }],
+});
+
 // Returns owned counters + counters shared with this user (ACCEPTED status)
 export const getAllByUser = async (userId: string) =>
     prisma.counter
         .findMany({
-            where: {
-                OR: [
-                    { userId: userId },
-                    {
-                        shares: {
-                            some: {
-                                userId: userId,
-                                status: 'ACCEPTED' as ShareStatusType,
-                            },
-                        },
-                    },
-                ],
-            },
+            where: memberOf(userId),
             include: {
                 shares: true,
             },
@@ -147,20 +140,7 @@ export const getByIdOrShare = async (
 ) =>
     await db.counter
         .findFirst({
-            where: {
-                id: counterId,
-                OR: [
-                    { userId: userId },
-                    {
-                        shares: {
-                            some: {
-                                userId: userId,
-                                status: 'ACCEPTED' as ShareStatusType,
-                            },
-                        },
-                    },
-                ],
-            },
+            where: { id: counterId, ...memberOf(userId) },
         })
         .then((counter) => counter && serializeCounter(counter, now));
 
@@ -203,10 +183,7 @@ export const getParticipants = async (counterId: string, db: DbClient = prisma) 
 
 export const getSharedParticipantIds = async (userId: string) => {
     const counters = await prisma.counter.findMany({
-        where: {
-            type: 'SHARED',
-            OR: [{ userId }, { shares: { some: { userId, status: 'ACCEPTED' } } }],
-        },
+        where: { type: 'SHARED', ...memberOf(userId) },
         select: { userId: true, shares: { where: { status: 'ACCEPTED' }, select: { userId: true } } },
     });
     return [
@@ -219,11 +196,7 @@ export const getSharedParticipantIds = async (userId: string) => {
 
 export const getMembers = async (counterId: string, userId: string): Promise<CounterMember[] | null> => {
     const counter = await prisma.counter.findFirst({
-        where: {
-            id: counterId,
-            type: 'SHARED',
-            OR: [{ userId }, { shares: { some: { userId, status: 'ACCEPTED' } } }],
-        },
+        where: { id: counterId, type: 'SHARED', ...memberOf(userId) },
         select: {
             owner: { select: { id: true, username: true } },
             shares: {

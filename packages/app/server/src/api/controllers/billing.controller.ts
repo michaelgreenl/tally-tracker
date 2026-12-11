@@ -20,13 +20,12 @@ export const sync = async (req: Request, res: Response) => {
     if (!process.env.REVENUECAT_SECRET_API_KEY) {
         return res.status(503).json({ success: false, message: 'Purchases are not available yet.' });
     }
-    if (!req.user) return res.status(401).json({ success: false, message: 'Not authenticated' });
     if (!z.strictObject({}).optional().safeParse(req.body).success) {
         return res.status(422).json({ success: false, message: 'This request does not accept purchase data.' });
     }
     try {
         // The authenticated account, not a client-supplied ID or tier, determines access.
-        const user = await syncRevenueCatCustomer(req.user.id);
+        const user = await syncRevenueCatCustomer(req.user!.id);
         if (!user) return res.status(404).json({ success: false, message: 'Account not found.' });
         return res.json({ success: true, data: { tier: user.tier } });
     } catch (error) {

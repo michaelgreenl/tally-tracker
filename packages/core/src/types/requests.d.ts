@@ -1,5 +1,5 @@
 import { HexColor } from './index';
-import { ResetIntervalType, ShareStatusType } from './generated/index.ts';
+import { ResetIntervalType } from './generated/index.ts';
 
 export interface AccessTokenPayload {
     id: string;
@@ -109,9 +109,4 @@ export interface EditCounterChangesRequest {
 
 export interface JoinCounterRequest {
     inviteCode: string;
-}
-
-export interface UpdateShareRequest {
-    counterId: string;
-    status?: ShareStatusType;
 }
