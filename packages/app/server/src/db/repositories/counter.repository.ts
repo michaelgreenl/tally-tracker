@@ -2,7 +2,14 @@ import prisma from '../prisma.js';
 import { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 
-import { addCounterAmount, countsInPeriod, rollCounter, withResetRule } from '@tally/core';
+import {
+    addCounterAmount,
+    COUNTER_MAX,
+    counterValueSchema,
+    countsInPeriod,
+    rollCounter,
+    withResetRule,
+} from '@tally/core';
 
 import type {
     ShareStatusType,
@@ -331,9 +338,17 @@ export const increment = async (
     // An app that does not apply resets can show the count from before a reset. Its Reset sends
     // that count as a decrease, so a decrease from such an app stops at zero.
     const stale = !knowsResets && counter.resetInterval && sent < 0 && counter.count >= 0;
-    const amount = stale ? Math.max(sent, 0 - counter.count) : sent;
+    const applied = stale ? Math.max(sent, 0 - counter.count) : sent;
     // A device clock can be ahead. Never record a change in the future.
     const changedAt = at && at < now ? at : now;
+    const inPeriod = countsInPeriod(counter, changedAt.getTime());
+    // The count stops at its limit in the same way. The app already refuses a tap past the limit.
+    const amount = inPeriod
+        ? Math.min(
+              Math.max(applied, addCounterAmount(-COUNTER_MAX, -counter.count)),
+              addCounterAmount(COUNTER_MAX, -counter.count),
+          )
+        : applied;
     if (amount !== 0) {
         // The taps of one member in one minute are one row, as History shows a minute as one action.
         const minute = Math.floor(changedAt.getTime() / 60_000) * 60_000;
@@ -342,8 +357,12 @@ export const increment = async (
             orderBy: { id: 'asc' },
         });
         // A period can start in the middle of a minute. A row from before that start stays apart.
-        const inPeriod = countsInPeriod(counter, changedAt.getTime());
-        const row = rows.find((item) => countsInPeriod(counter, item.at.getTime()) === inPeriod);
+        // A sum past the count limit starts a new row. History adds the rows of one minute.
+        const row = rows.find(
+            (item) =>
+                countsInPeriod(counter, item.at.getTime()) === inPeriod &&
+                counterValueSchema.safeParse(addCounterAmount(Number(item.amount), amount)).success,
+        );
         const sum = row ? addCounterAmount(Number(row.amount), amount) : amount;
         if (!row) await db.counterChange.create({ data: { counterId, userId, amount, at: changedAt } });
         // A sum of zero is no action.
@@ -356,9 +375,7 @@ export const increment = async (
             where: { id: counterId },
             // The counter read above has any due reset applied. A late tap stays out of the new period.
             data: {
-                count: countsInPeriod(counter, changedAt.getTime())
-                    ? addCounterAmount(counter.count, amount)
-                    : counter.count,
+                count: inPeriod ? addCounterAmount(counter.count, amount) : counter.count,
                 periodStart: counter.periodStart,
             },
         })
@@ -478,6 +495,10 @@ export const editChanges = async (
         data: add.map(({ amount, at }) => ({ counterId, userId, amount, at: past(at) })),
     });
 
+    // A count past its limit does not fit the database. The error ends the transaction with no change.
+    if (!counterValueSchema.safeParse(count).success) {
+        throw Object.assign(new Error('Count past its limit'), { status: 422 });
+    }
     return db.counter
         .update({ where: { id: counterId }, data: { count, periodStart: counter.periodStart } })
         .then(serializeCounter);

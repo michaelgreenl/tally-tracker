@@ -453,6 +453,41 @@ describe('PostgreSQL integration', () => {
         await read(month(-4), month(-3)).expect(200);
     });
 
+    it('stops a count at its limit instead of failing the tap', async () => {
+        const account = await sharingAccount('BASIC');
+        const created = await request(app)
+            .post('/counters')
+            .set('Authorization', account.authorization)
+            .send({ title: 'Large', count: 999_999_999 })
+            .expect(201);
+
+        const tapped = await request(app)
+            .put(`/counters/increment/${created.body.data.counter.id}`)
+            .set('Authorization', account.authorization)
+            .send({ amount: 5 })
+            .expect(200);
+        expect(tapped.body.data.counter.count).toBe(999_999_999.999999);
+    });
+
+    it('starts a new History row for a minute whose sum would pass the count limit', async () => {
+        const account = await sharingAccount('BASIC');
+        const created = await request(app)
+            .post('/counters')
+            .set('Authorization', account.authorization)
+            .send({ title: 'Swing', count: -999_999_999 })
+            .expect(201);
+        // Both taps are in one minute.
+        const at = new Date(new Date().setUTCSeconds(0, 0)).toISOString();
+        const tap = (amount: number) =>
+            request(app)
+                .put(`/counters/increment/${created.body.data.counter.id}`)
+                .set('Authorization', account.authorization)
+                .send({ amount, at });
+
+        await tap(999_999_999).expect(200);
+        await tap(5).expect(200);
+    });
+
     it('refuses a History read with more changes than one answer sends', async () => {
         const account = await sharingAccount('PREMIUM');
         const created = await request(app)
