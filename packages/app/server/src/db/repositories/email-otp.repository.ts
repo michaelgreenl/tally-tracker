@@ -25,6 +25,8 @@ const verifyCode = async (
     onConsume?: (tx: Prisma.TransactionClient, now: Date) => Promise<unknown>,
 ) =>
     prisma.$transaction(async (tx) => {
+        // Parallel guesses wait here. Each guess then sees the attempts of the guesses before it.
+        await tx.$queryRaw`SELECT id FROM email_otps WHERE user_id = ${userId}::uuid FOR UPDATE`;
         const now = new Date();
         const activeCode = {
             userId,

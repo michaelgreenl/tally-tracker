@@ -92,7 +92,7 @@ describe('Auth Routes', () => {
 
     describe('OPTIONS /users/login', () => {
         it.each([
-            ['local Expo web', 'http://localhost:8081', ''],
+            ['local Expo web', 'http://localhost:8081', 'http://localhost:8081'],
             ['deployed web', 'https://michaelgreenl.github.io', 'https://michaelgreenl.github.io/tally-tracker'],
         ])('allows the %s origin', async (_name, origin, frontendUrl) => {
             vi.stubEnv('FRONTEND_URL', frontendUrl);
@@ -108,6 +108,7 @@ describe('Auth Routes', () => {
         });
 
         it('lets a browser send the app version header', async () => {
+            vi.stubEnv('FRONTEND_URL', 'http://localhost:8081');
             const res = await request(app)
                 .options('/users/login')
                 .set('Origin', 'http://localhost:8081')
@@ -115,6 +116,17 @@ describe('Auth Routes', () => {
                 .set('Access-Control-Request-Headers', 'X-App-Version');
 
             expect(res.headers['access-control-allow-headers']).toContain('X-App-Version');
+        });
+
+        it('does not allow the local Expo web origin when FRONTEND_URL names another origin', async () => {
+            vi.stubEnv('FRONTEND_URL', 'https://michaelgreenl.github.io/tally-tracker');
+
+            const res = await request(app)
+                .options('/users/login')
+                .set('Origin', 'http://localhost:8081')
+                .set('Access-Control-Request-Method', 'POST');
+
+            expect(res.headers['access-control-allow-origin']).toBeUndefined();
         });
 
         it('rejects private-network browser origins in production', async () => {

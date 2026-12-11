@@ -1,26 +1,24 @@
 import { emailSchema, loginPasswordSchema, passwordSchema, usernameSchema } from '@tally/core';
 import { z } from 'zod';
 
+// Accounts store email addresses in lowercase. Each route that takes an account email uses this rule.
+const accountEmail = emailSchema.toLowerCase();
+
 export const setUsernameSchema = z.object({ body: z.strictObject({ username: usernameSchema }) });
 
 export const createUserSchema = z.object({
-    body: z
-        .object({
-            email: emailSchema,
-            password: passwordSchema,
-            // App build 4 and earlier send a username at sign-up. Newer builds choose it after verification.
-            username: usernameSchema.optional(),
-            rememberMe: z.boolean().optional(),
-        })
-        .refine((data) => data.email, {
-            message: 'Email is required to login',
-            path: ['email'],
-        }),
+    body: z.object({
+        email: accountEmail,
+        password: passwordSchema,
+        // App build 4 and earlier send a username at sign-up. Newer builds choose it after sign-up.
+        username: usernameSchema.optional(),
+        rememberMe: z.boolean().optional(),
+    }),
 });
 
 export const loginSchema = z.object({
     body: z.object({
-        email: emailSchema.toLowerCase(),
+        email: accountEmail,
         password: loginPasswordSchema,
         rememberMe: z.boolean().optional(),
     }),
@@ -62,16 +60,16 @@ export const logoutSchema = z.object({
 const codeSchema = z.string().regex(/^\d{6}$/, 'Code must contain six digits');
 
 export const emailAddressSchema = z.object({
-    body: z.object({ email: emailSchema }),
+    body: z.object({ email: accountEmail }),
 });
 
 export const emailOtpSchema = z.object({
-    body: z.object({ email: emailSchema, code: codeSchema }),
+    body: z.object({ email: accountEmail, code: codeSchema }),
 });
 
 export const passwordResetSchema = z.object({
     body: z.object({
-        email: emailSchema,
+        email: accountEmail,
         code: codeSchema,
         password: passwordSchema,
     }),

@@ -14,7 +14,6 @@ import type { Request, Response } from 'express';
 export const REQUEST_MESSAGE = 'Check your email';
 const INVALID_CODE_MESSAGE = 'Wrong or expired code';
 const REUSED_PASSWORD_MESSAGE = 'Use a new password';
-const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
 // Codes that go out to one account for one purpose, from any IP. Past the limit no code goes out, but the
 // answer stays the same, so it shows no account. The window is the life of a code, so the newest code
@@ -29,7 +28,7 @@ const requestCode = async (
     purpose: 'EMAIL_VERIFICATION' | 'PASSWORD_RESET',
 ) => {
     try {
-        const user = await userRepository.getUserByEmail(normalizeEmail(req.body.email));
+        const user = await userRepository.getUserByEmail(req.body.email);
         const shouldSend = user && (purpose !== 'EMAIL_VERIFICATION' || !user.emailVerifiedAt);
 
         if (shouldSend) {
@@ -66,7 +65,7 @@ const verifyCode = async (
     purpose: 'EMAIL_VERIFICATION' | 'PASSWORD_RESET',
 ) => {
     try {
-        const user = await userRepository.getUserByEmail(normalizeEmail(req.body.email));
+        const user = await userRepository.getUserByEmail(req.body.email);
         if (!user) {
             return res.status(UNPROCESSABLE_ENTITY).json({ success: false, message: INVALID_CODE_MESSAGE });
         }
@@ -101,7 +100,7 @@ export const resetPassword = async (
     res: Response<AuthResponse>,
 ) => {
     try {
-        const user = await userRepository.getUserByEmail(normalizeEmail(req.body.email));
+        const user = await userRepository.getUserByEmail(req.body.email);
         if (!user) {
             return res.status(UNPROCESSABLE_ENTITY).json({ success: false, message: INVALID_CODE_MESSAGE });
         }

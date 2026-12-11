@@ -1,4 +1,3 @@
-import 'dotenv/config';
 import helmet from 'helmet';
 
 const helmetConfig = helmet({
@@ -10,8 +9,6 @@ const helmetConfig = helmet({
             imgSrc: ["'self'", 'data:', 'https:'],
         },
     },
-    // Disabled in production to avoid blocking cross-origin resources (API ↔ frontend)
-    crossOriginEmbedderPolicy: process.env.NODE_ENV === 'development',
 });
 
 export default helmetConfig;

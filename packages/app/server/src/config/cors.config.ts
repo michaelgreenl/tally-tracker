@@ -13,7 +13,7 @@ const getAllowedOrigins = () => {
         }
     }
 
-    return ['http://localhost:8081', frontendOrigin].filter(Boolean) as string[];
+    return [frontendOrigin].filter(Boolean) as string[];
 };
 
 const corsOrigin = (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => {

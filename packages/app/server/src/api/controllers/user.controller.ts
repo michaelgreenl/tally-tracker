@@ -81,10 +81,6 @@ export const signInMethods = async (req: Request, res: Response<ApiResponse<Sign
     res.json({ success: true, data: methods });
 };
 
-const sanitizeEmail = (email: string): string => {
-    return email.trim().toLowerCase();
-};
-
 export const post = async (
     req: Request<Record<string, never>, AuthResponse, AuthRequest & { username?: string }>,
     res: Response<AuthResponse>,
@@ -92,11 +88,9 @@ export const post = async (
     try {
         const { email, password, username, rememberMe } = req.body;
 
-        const sanitizedEmail = sanitizeEmail(email);
-
         const hash = await hashPassword(password);
         // New accounts choose a username after sign-up, like Google and Apple accounts. Build 4 still sends one here.
-        const user = await userRepository.createUser({ email: sanitizedEmail, password: hash, username });
+        const user = await userRepository.createUser({ email, password: hash, username });
         void issueEmailOtp(user, 'EMAIL_VERIFICATION').catch((error: unknown) => {
             captureServerError(error, { req, source: 'user.post.emailVerification' });
         });
@@ -128,8 +122,7 @@ export const login = async (
 ) => {
     const { email, password, rememberMe } = req.body;
 
-    const sanitizedEmail = sanitizeEmail(email);
-    const user = await userRepository.getUserByEmail(sanitizedEmail);
+    const user = await userRepository.getUserByEmail(email);
 
     const match = await verifyPassword(password, user?.password ?? DUMMY_PASSWORD_HASH);
     if (!user?.password || !match) {
