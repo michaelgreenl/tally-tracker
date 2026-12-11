@@ -1,11 +1,26 @@
 import 'dotenv/config';
-import rateLimit from 'express-rate-limit';
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { REQUEST_FAILED_MESSAGE } from '@tally/core';
 import { loginRateLimitStore } from '../db/login-rate-limit.store.js';
+import { readAccessToken } from '../util/access-token.util.js';
+import jwtUtil from '../util/jwt.util.js';
 
 import { Request } from 'express';
 
 const skip = (_req: Request) => process.env.NODE_ENV === 'development';
+
+// A signed-in request counts for its account, so people on one network do not share one limit. Other requests, and
+// requests with a token that is not valid, count for their IP.
+const accountOrIp = (req: Request) => {
+    const token = readAccessToken(req);
+    try {
+        const payload = token && jwtUtil.verify(token);
+        if (typeof payload === 'object' && typeof payload.id === 'string') return `user:${payload.id}`;
+    } catch {
+        // The IP key below applies.
+    }
+    return ipKeyGenerator(req.ip ?? '');
+};
 
 export const limiter = rateLimit({
     windowMs: 15 * 60 * 1000,
@@ -14,12 +29,15 @@ export const limiter = rateLimit({
     message: 'Too many requests from this IP, please try again later.',
     standardHeaders: true,
     legacyHeaders: false,
+    keyGenerator: accountOrIp,
     skip,
 });
 
+// Sign-ups and code requests from one network, for example a home or a school. The email code controller also limits
+// the codes that each account gets.
 export const emailAuthLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
-    max: 5,
+    max: 30,
     message: { success: false, message: 'Too many attempts' },
     standardHeaders: true,
     legacyHeaders: false,

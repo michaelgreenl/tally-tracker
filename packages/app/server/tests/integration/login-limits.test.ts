@@ -35,6 +35,28 @@ it('limits the History saves of one account', { timeout: 30_000 }, async () => {
     await save().expect(429);
 });
 
+it('gives each signed-in account its own general limit on a shared network', { timeout: 30_000 }, async () => {
+    const authorizations: string[] = [];
+    for (const name of ['first', 'second']) {
+        const registration = await request(app)
+            .post('/users')
+            .send({ email: `network.${name}.${randomUUID()}@example.com`, password: 'New-password123' })
+            .expect(201);
+        authorizations.push(`Bearer ${registration.body.data.accessToken}`);
+    }
+    vi.stubEnv('NODE_ENV', 'production');
+    const remaining = async (authorization: string) => {
+        const response = await request(app)
+            .get('/counters')
+            .set('X-Forwarded-For', '198.51.100.60')
+            .set('Authorization', authorization)
+            .expect(200);
+        return response.headers['ratelimit-remaining'];
+    };
+    const first = await remaining(authorizations[0]);
+    expect(await remaining(authorizations[1])).toBe(first);
+});
+
 // Allow the real password checks to finish when hashing runs on one worker.
 describe('Production login limits', { timeout: 30_000 }, () => {
     it('shares an account limit across casing and IPs, counts success, and permits login after expiry', async () => {
@@ -153,6 +175,19 @@ describe('Production login limits', { timeout: 30_000 }, () => {
             ),
         );
         expect(responses.map((response) => response.status).sort()).toEqual([...Array(30).fill(422), 429]);
+    });
+
+    it('lets one network send 30 sign-up and code requests in 15 minutes', async () => {
+        vi.stubEnv('NODE_ENV', 'production');
+        const responses = await Promise.all(
+            Array.from({ length: 31 }, () =>
+                request(app)
+                    .post('/users/reset-password/request')
+                    .set('X-Forwarded-For', '203.0.113.3')
+                    .send({ email: `unknown-${randomUUID()}@example.com` }),
+            ),
+        );
+        expect(responses.map((response) => response.status).sort()).toEqual([...Array(30).fill(200), 429]);
     });
 
     it('shares atomic counts across separate store instances', async () => {

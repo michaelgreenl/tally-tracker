@@ -10,6 +10,7 @@ import {
 } from '../../config/cookie.config.js';
 import { captureServerError } from '../../monitoring/sentry.js';
 import { issueEmailOtp } from '../../services/email-otp.service.js';
+import { readAccessToken } from '../../util/access-token.util.js';
 import { appVersionOf } from '../../util/app-version.util.js';
 import jwt from '../../util/jwt.util.js';
 import { hashPassword, verifyPassword } from '../../util/password.util.js';
@@ -217,9 +218,7 @@ export const refresh = async (
 export const logout = async (req: Request, res: Response<AuthResponse>) => {
     try {
         const refreshTokenId = req.body?.refreshToken || req.cookies?.refresh_token;
-        const token = req.headers.authorization?.startsWith('Bearer ')
-            ? req.headers.authorization.slice(7)
-            : req.cookies?.access_token;
+        const token = readAccessToken(req);
         let access: { id: string; sessionVersion: number; sessionId: string } | null = null;
         if (token) {
             try {

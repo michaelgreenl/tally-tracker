@@ -3,17 +3,12 @@
 
 import { Request, Response, NextFunction } from 'express';
 import jwtUtil from '../util/jwt.util.js';
+import { readAccessToken } from '../util/access-token.util.js';
 import { UNAUTHORIZED } from '@tally/core';
 import * as userRepository from '../db/repositories/user.repository.js';
 
 export const jwt = async (req: Request, res: Response, next: NextFunction) => {
-    let token;
-
-    if (req.headers.authorization && req.headers.authorization.startsWith('Bearer ')) {
-        token = req.headers.authorization.split(' ')[1];
-    } else if (req.cookies?.access_token) {
-        token = req.cookies.access_token;
-    }
+    const token = readAccessToken(req);
 
     if (!token) {
         return res.status(UNAUTHORIZED).json({ success: false, message: 'Not authenticated' });
