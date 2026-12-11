@@ -8,6 +8,7 @@ import { CounterStorage } from '../../infra/storage/counter-storage';
 import { SyncManager } from '../../infra/sync/sync-manager';
 import { SyncQueue } from '../../infra/sync/sync-queue';
 import { changeSession } from '../../services/session/session-scope';
+import { ReminderScheduler } from '../../infra/notifications/reminder-scheduler';
 import { ApiError } from '../../infra/http/api';
 
 import { periodStartAt } from '@tally/core/client';
@@ -413,7 +414,9 @@ it('does not add a counter when this device refuses its reminder', async () => {
     expect(await CounterStorage.getAll()).toEqual([initial, other]);
 });
 
-it('removes a reminder when the other saved reminders are above the iOS limit', async () => {
+it('saves fewer reminder times when the saved reminders are above the iOS limit', async () => {
+    // Notifications are on, as on an iPhone.
+    vi.spyOn(ReminderScheduler, 'allowed').mockResolvedValueOnce(true);
     await act(async () => root.unmount());
     // Reminders of a guest and of the account can add up above the limit after a sign-in.
     const everyDay = [1, 2, 3, 4, 5, 6, 7];
@@ -428,7 +431,7 @@ it('removes a reminder when the other saved reminders are above the iOS limit', 
     root = createRoot(document.createElement('div'));
     await act(async () => root.render(createElement(CounterProvider, null, createElement(Probe))));
     await act(async () => {
-        expect((await state.setReminder(initial.id, null)).success).toBe(true);
+        expect((await state.setReminder(other.id, { times: times.slice(1), weekdays: everyDay })).success).toBe(true);
     });
 });
 
