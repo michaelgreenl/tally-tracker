@@ -138,7 +138,7 @@ it('links a relay address without changing or verifying a different existing ema
 
 it('does not create an account or session from failed or missing Apple credentials', async () => {
     vi.mocked(exchangeAppleCode).mockRejectedValue(new AppleAuthError(401));
-    const rejected = await apple().expect(401);
+    const rejected = await apple().expect(422);
     expect(rejected.headers['set-cookie']).toBeUndefined();
     await apple({ nonce: 'invalid' }).expect(422);
     await request(app).post('/users/apple').type('form').send(credentials).expect(422);

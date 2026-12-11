@@ -19,7 +19,10 @@ export const verifyApple = async (req: Request, res: Response<AuthResponse>, nex
         return next();
     } catch (error) {
         if (error instanceof AppleAuthError) {
-            return res.status(error.status).json({ success: false, message: error.message });
+            // A bad Apple code is not an expired session. A 401 signs out a user who connects Apple in Settings.
+            return res
+                .status(error.status === 401 ? 422 : error.status)
+                .json({ success: false, message: error.message });
         }
         throw error;
     }

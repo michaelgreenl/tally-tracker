@@ -25,7 +25,8 @@ export const verifyGoogle = async (req: Request, res: Response<GoogleAuthRespons
         // Rate-limit the verified account, never an email supplied by the client.
         req.body.email = identity.email;
     } catch {
-        return res.status(UNAUTHORIZED).json({ success: false, message: 'Google sign-in failed' });
+        // A bad Google token is not an expired session. A 401 signs out a user who connects Google in Settings.
+        return res.status(UNPROCESSABLE_ENTITY).json({ success: false, message: 'Google sign-in failed' });
     }
     return next();
 };

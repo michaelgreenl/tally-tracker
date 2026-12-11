@@ -117,7 +117,7 @@ it('rejects unsigned or unauthenticated connection requests without linking an a
         .send({ email: identity.email })
         .expect(422);
     vi.mocked(verifyGoogleToken).mockRejectedValue(new Error('Invalid token'));
-    await connect(accessToken).expect(401);
+    await connect(accessToken).expect(422);
     expect(await prisma.user.findUnique({ where: { id: user.id } })).toMatchObject({
         googleSubject: null,
         emailVerifiedAt: null,
@@ -203,7 +203,7 @@ it('does not overwrite a different linked Google account with the same email', a
 
 it('rejects invalid or missing tokens without creating users or sessions', async () => {
     vi.mocked(verifyGoogleToken).mockRejectedValue(new Error('Invalid token'));
-    const rejected = await google().expect(401);
+    const rejected = await google().expect(422);
     expect(rejected.headers['set-cookie']).toBeUndefined();
     await request(app).post('/users/google').send({ email: identity.email }).expect(422);
     await request(app).post('/users/google').type('form').send({ idToken: 'token' }).expect(422);
