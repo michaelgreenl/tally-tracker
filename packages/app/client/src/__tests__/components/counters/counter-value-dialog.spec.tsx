@@ -13,7 +13,12 @@ const { incrementCounter } = vi.hoisted(() => ({ incrementCounter: vi.fn() }));
 // Keep React state and controls real; replace the native keyboard container.
 vi.mock('react-native', async () => {
     const web = await vi.importActual<typeof import('react-native')>('react-native-web');
-    return { ...web, Platform: { ...web.Platform, OS: 'ios' }, InputAccessoryView: web.View };
+    return {
+        ...web,
+        Platform: { ...web.Platform, OS: 'ios' },
+        InputAccessoryView: web.View,
+        AccessibilityInfo: { ...web.AccessibilityInfo, announceForAccessibilityWithOptions: () => {} },
+    };
 });
 vi.mock('react-native-svg', () => ({ default: 'svg', Path: 'path' }));
 vi.mock('../../../components/shared/dialog', () => ({

@@ -355,13 +355,13 @@ export function AuthScreen({ mode }: AuthScreenProps) {
                             )}
 
                             {Boolean(errorMessage) && (
-                                <View
-                                    accessibilityLiveRegion='polite'
-                                    accessibilityRole='alert'
-                                    style={styles.errorBox}
-                                    testID='auth-error'
-                                >
-                                    <MessageText style={styles.errorText} testID='auth-error-message'>
+                                <View style={styles.errorBox} testID='auth-error'>
+                                    <MessageText
+                                        accessibilityLiveRegion='polite'
+                                        accessibilityRole='alert'
+                                        style={styles.errorText}
+                                        testID='auth-error-message'
+                                    >
                                         {errorMessage}
                                     </MessageText>
                                 </View>

@@ -1,5 +1,4 @@
-import { useEffect } from 'react';
-import { AccessibilityInfo, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutDown, ReduceMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -12,12 +11,6 @@ const exiting = FadeOutDown.duration(150).reduceMotion(ReduceMotion.System);
 
 export function Snackbar({ message, onDismiss }: { message: string; onDismiss: () => void }) {
     const insets = useSafeAreaInsets();
-
-    useEffect(() => {
-        if (message && Platform.OS === 'ios') {
-            AccessibilityInfo.announceForAccessibilityWithOptions(message, { queue: true });
-        }
-    }, [message]);
 
     return (
         <View pointerEvents='box-none' style={[styles.container, { bottom: insets.bottom + 16 }]}>

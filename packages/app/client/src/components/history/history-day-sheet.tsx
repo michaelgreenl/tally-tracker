@@ -1,6 +1,7 @@
 import { addCounterAmount, REQUEST_FAILED_MESSAGE } from '@tally/core/client';
 import { useEffect, useRef, useState } from 'react';
 import {
+    AccessibilityInfo,
     ActivityIndicator,
     Platform,
     Pressable,
@@ -630,7 +631,10 @@ function ActionEditor({ action, increment, window, bottomSpace, onCancel, onSave
                     onIncrement={(step) => {
                         const next = addCounterAmount(amount, step);
                         // An action of zero does not show, so the amount goes across zero.
-                        setAmount(next === 0 ? addCounterAmount(next, step) : next);
+                        const shown = next === 0 ? addCounterAmount(next, step) : next;
+                        setAmount(shown);
+                        // iOS does not read a live region, so VoiceOver gets the new amount from here.
+                        if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(amountText(shown));
                     }}
                     onEditValue={() => {}}
                 >

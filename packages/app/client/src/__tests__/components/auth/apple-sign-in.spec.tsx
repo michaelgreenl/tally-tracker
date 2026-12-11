@@ -29,6 +29,7 @@ const props = { onError: vi.fn(), onSuccess: vi.fn(), onBusyChange: vi.fn() };
 vi.mock('react-native', () => ({
     StyleSheet: { create: (styles: unknown) => styles, flatten: (style: unknown) => style },
     Platform: { OS: 'ios', select: (options: Record<string, unknown>) => options.ios ?? options.default },
+    AccessibilityInfo: { announceForAccessibilityWithOptions: () => {} },
     useWindowDimensions: () => ({ width: 440, height: 956, fontScale: 1 }),
     Modal: ({ visible, children }: { visible: boolean; children?: ReactNode }) =>
         visible ? createElement('div', null, children) : null,

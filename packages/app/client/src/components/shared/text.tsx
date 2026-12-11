@@ -1,5 +1,11 @@
-import { createContext, useContext } from 'react';
-import { StyleSheet, Text as NativeText, TextInput as NativeTextInput } from 'react-native';
+import { createContext, useContext, useEffect } from 'react';
+import {
+    AccessibilityInfo,
+    Platform,
+    StyleSheet,
+    Text as NativeText,
+    TextInput as NativeTextInput,
+} from 'react-native';
 
 import { FONT_SCALE } from '../../theme/fonts';
 
@@ -24,6 +30,12 @@ function fixedSize(style: StyleProp<TextStyle>, fallback?: number): StyleProp<Te
 export function Text({ allowFontScaling, style, ...props }: ComponentProps<typeof NativeText>) {
     // Text inside text takes the size of its parent.
     const nested = useContext(Nested);
+    // iOS gives the alert role no announcement, so VoiceOver gets the text of an alert from here.
+    const alert = props.accessibilityRole === 'alert' && typeof props.children === 'string' ? props.children : '';
+    useEffect(() => {
+        if (alert && Platform.OS === 'ios')
+            AccessibilityInfo.announceForAccessibilityWithOptions(alert, { queue: true });
+    }, [alert]);
     return (
         <Nested value={true}>
             <NativeText

@@ -321,13 +321,14 @@ export function EmailAuthScreen({ mode }: EmailAuthScreenProps) {
                             )}
 
                             {Boolean(errorMessage) && (
-                                <View
-                                    accessibilityLiveRegion='polite'
-                                    accessibilityRole='alert'
-                                    style={styles.errorBox}
-                                    testID='email-auth-error'
-                                >
-                                    <MessageText style={styles.errorText}>{errorMessage}</MessageText>
+                                <View style={styles.errorBox} testID='email-auth-error'>
+                                    <MessageText
+                                        accessibilityLiveRegion='polite'
+                                        accessibilityRole='alert'
+                                        style={styles.errorText}
+                                    >
+                                        {errorMessage}
+                                    </MessageText>
                                 </View>
                             )}
 
