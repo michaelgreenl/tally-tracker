@@ -1,11 +1,17 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 
 // The mock keeps the device's scheduled identifiers, so tests check the final schedule.
-const device = vi.hoisted(() => ({ scheduled: [] as string[], allowed: true }));
+const device = vi.hoisted(() => ({ scheduled: [] as string[], presented: [] as string[], allowed: true }));
 const notifications = vi.hoisted(() => ({
     getAllScheduledNotificationsAsync: vi.fn(async () => device.scheduled.map((identifier) => ({ identifier }))),
     cancelScheduledNotificationAsync: vi.fn(async (identifier: string) => {
         device.scheduled = device.scheduled.filter((item) => item !== identifier);
+    }),
+    getPresentedNotificationsAsync: vi.fn(async () =>
+        device.presented.map((identifier) => ({ request: { identifier } })),
+    ),
+    dismissNotificationAsync: vi.fn(async (identifier: string) => {
+        device.presented = device.presented.filter((item) => item !== identifier);
     }),
     getPermissionsAsync: vi.fn(async () => ({ granted: device.allowed })),
     // iOS refuses a request while notifications are off.
@@ -28,6 +34,7 @@ beforeEach(() => {
     vi.resetModules();
     vi.clearAllMocks();
     device.allowed = true;
+    device.presented = [];
 });
 
 it('replaces stale reminders, keeps other notifications, and schedules each reminder trigger', async () => {
@@ -39,6 +46,14 @@ it('replaces stale reminders, keeps other notifications, and schedules each remi
         { type: 'daily', hour: 9, minute: 30 },
         { type: 'weekly', weekday: 2, hour: 18, minute: 0 },
     ]);
+});
+
+it('removes a delivered reminder that the new set does not keep', async () => {
+    const { ReminderScheduler } = await import('../../../infra/notifications/reminder-scheduler.ios');
+    device.scheduled = [];
+    device.presented = ['reminder-a-daily', 'reminder-b-2', 'other'];
+    await ReminderScheduler.apply([water]);
+    expect(device.presented).toEqual(['reminder-a-daily', 'other']);
 });
 
 it('skips an unchanged set, and applies only the latest of two quick changes', async () => {
@@ -62,4 +77,14 @@ it('removes a reminder while notifications are off, and schedules it again after
     device.allowed = true;
     await ReminderScheduler.apply([water, steps]);
     expect(device.scheduled.sort()).toEqual(['reminder-a-daily', 'reminder-b-2']);
+});
+
+it('schedules a set that came while notifications were off when the same set comes again', async () => {
+    const { ReminderScheduler } = await import('../../../infra/notifications/reminder-scheduler.ios');
+    device.scheduled = [];
+    device.allowed = false;
+    await ReminderScheduler.apply([water]);
+    device.allowed = true;
+    await ReminderScheduler.apply([water]);
+    expect(device.scheduled).toEqual(['reminder-a-daily']);
 });

@@ -51,6 +51,14 @@ async function applyNow(requests: ReminderRequest[]) {
             .filter(({ identifier }) => identifier.startsWith(REMINDER_PREFIX) && !keep.has(identifier))
             .map(({ identifier }) => Notifications.cancelScheduledNotificationAsync(identifier)),
     );
+    // A delivered reminder that the set does not keep goes away too, for example after a sign-out.
+    const presented = await Notifications.getPresentedNotificationsAsync();
+    await Promise.all(
+        presented
+            .map(({ request }) => request.identifier)
+            .filter((identifier) => identifier.startsWith(REMINDER_PREFIX) && !keep.has(identifier))
+            .map((identifier) => Notifications.dismissNotificationAsync(identifier)),
+    );
     // iOS refuses each request while notifications are off. A later apply schedules them.
     if (!(await ReminderScheduler.enabled())) return;
     // A request with an existing identifier replaces it, with the current title and time.
