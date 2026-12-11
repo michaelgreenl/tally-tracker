@@ -5,6 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import app from '../../src/app.js';
 import prisma from '../../src/db/prisma.js';
 import { loginRateLimitStore } from '../../src/db/login-rate-limit.store.js';
+import { sendEmailOtp } from '../../src/services/email.service.js';
+
+vi.mock('../../src/services/email.service.js', () => ({ sendEmailOtp: vi.fn().mockResolvedValue(undefined) }));
 
 let trustProxy: unknown;
 beforeEach(() => {
@@ -83,10 +86,14 @@ describe('Production login limits', { timeout: 30_000 }, () => {
         expect(responses.map((response) => response.status).sort()).toEqual([...Array(30).fill(401), 429]);
     });
 
-    it('answers code requests past the limit for one address as usual, from any IP', async () => {
+    it('sends at most 3 reset codes to one address from any IP, and answers each request the same way', async () => {
         const email = `codes.${randomUUID()}@example.com`;
+        const resetCodes = () =>
+            vi.mocked(sendEmailOtp).mock.calls.filter(([to, , purpose]) => to === email && purpose === 'PASSWORD_RESET')
+                .length;
         await request(app).post('/users').send({ email, password: 'New-password123' }).expect(201);
         vi.stubEnv('NODE_ENV', 'production');
+        vi.stubEnv('EMAIL_OTP_SECRET', 'email-otp-test-secret');
         const responses = [];
         for (let attempt = 1; attempt <= 4; attempt++) {
             responses.push(
@@ -97,9 +104,38 @@ describe('Production login limits', { timeout: 30_000 }, () => {
                     .expect(200),
             );
         }
-        // The same answer each time, so a flood shows no account and does not stop the person.
+        // The same answer each time, so a flood shows no account.
         expect(new Set(responses.map((response) => JSON.stringify(response.body))).size).toBe(1);
-        expect(responses.map((response) => 'retry-after' in response.headers)).toEqual([false, false, false, true]);
+        await expect.poll(resetCodes).toBe(3);
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        expect(resetCodes()).toBe(3);
+    });
+
+    it('keeps the code limits of email checks and password resets apart', async () => {
+        const email = `kinds.${randomUUID()}@example.com`;
+        await request(app).post('/users').send({ email, password: 'New-password123' }).expect(201);
+        vi.stubEnv('NODE_ENV', 'production');
+        vi.stubEnv('EMAIL_OTP_SECRET', 'email-otp-test-secret');
+        for (let attempt = 1; attempt <= 3; attempt++) {
+            await request(app)
+                .post('/users/verify-email/request')
+                .set('X-Forwarded-For', `198.51.100.${40 + attempt}`)
+                .send({ email })
+                .expect(200);
+        }
+        await request(app)
+            .post('/users/reset-password/request')
+            .set('X-Forwarded-For', '198.51.100.44')
+            .send({ email })
+            .expect(200);
+
+        await expect
+            .poll(() =>
+                vi
+                    .mocked(sendEmailOtp)
+                    .mock.calls.some(([to, , purpose]) => to === email && purpose === 'PASSWORD_RESET'),
+            )
+            .toBe(true);
     });
 
     it('limits password resets from one IP with the login limit', async () => {

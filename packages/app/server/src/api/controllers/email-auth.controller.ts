@@ -4,15 +4,24 @@ import { hashPassword, verifyPassword } from '../../util/password.util.js';
 import * as emailOtpRepository from '../../db/repositories/email-otp.repository.js';
 import * as userRepository from '../../db/repositories/user.repository.js';
 import { captureServerError } from '../../monitoring/sentry.js';
-import { digestEmailOtp, issueEmailOtp } from '../../services/email-otp.service.js';
+import { digestEmailOtp, issueEmailOtp, OTP_TTL_MS } from '../../services/email-otp.service.js';
+import { loginRateLimitStore } from '../../db/login-rate-limit.store.js';
 
 import type { AuthResponse, EmailAddressRequest, EmailOtpRequest, PasswordResetRequest } from '@tally/core';
+import type { Options } from 'express-rate-limit';
 import type { Request, Response } from 'express';
 
 export const REQUEST_MESSAGE = 'Check your email';
 const INVALID_CODE_MESSAGE = 'Wrong or expired code';
 const REUSED_PASSWORD_MESSAGE = 'Use a new password';
 const normalizeEmail = (email: string) => email.trim().toLowerCase();
+
+// Codes that go out to one account for one purpose, from any IP. Past the limit no code goes out, but the
+// answer stays the same, so it shows no account. The window is the life of a code, so the newest code
+// works until more codes can go out.
+const CODE_LIMIT = 3;
+const sentCodes = loginRateLimitStore('email-code');
+sentCodes.init?.({ windowMs: OTP_TTL_MS } as Options);
 
 const requestCode = async (
     req: Request<Record<string, never>, AuthResponse, EmailAddressRequest>,
@@ -24,7 +33,12 @@ const requestCode = async (
         const shouldSend = user && (purpose !== 'EMAIL_VERIFICATION' || !user.emailVerifiedAt);
 
         if (shouldSend) {
-            void issueEmailOtp(user, purpose).catch((error: unknown) => {
+            // The count runs after the answer, so the time of the answer shows no account either.
+            void (async () => {
+                const limited = process.env.NODE_ENV === 'production';
+                if (limited && (await sentCodes.increment(`${purpose}:${user.id}`)).totalHits > CODE_LIMIT) return;
+                await issueEmailOtp(user, purpose);
+            })().catch((error: unknown) => {
                 captureServerError(error, { req, source: `emailAuth.request.${purpose}` });
             });
         }

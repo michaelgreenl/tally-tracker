@@ -5,7 +5,7 @@ import { sendEmailOtp } from './email.service.js';
 
 import type { EmailOtpPurpose, User } from '@prisma/client';
 
-const OTP_TTL_MS = 10 * 60 * 1000;
+export const OTP_TTL_MS = 10 * 60 * 1000;
 
 const getSecret = () => {
     const secret = process.env.EMAIL_OTP_SECRET;

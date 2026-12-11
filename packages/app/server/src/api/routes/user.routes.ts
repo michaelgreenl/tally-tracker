@@ -14,12 +14,7 @@ import { jwt } from '../../middleware/auth.middleware.js';
 import { googleLogin, verifyGoogle, connectGoogle } from '../controllers/google-auth.controller.js';
 import { appleLogin, appleNotification, connectApple, verifyApple } from '../controllers/apple-auth.controller.js';
 import { validate } from '../../middleware/validate.middleware.js';
-import {
-    emailAuthLimiter,
-    emailCodeLimiter,
-    loginAccountLimiter,
-    loginIpLimiter,
-} from '../../config/limiters.config.js';
+import { emailAuthLimiter, loginAccountLimiter, loginIpLimiter } from '../../config/limiters.config.js';
 import {
     requestEmailVerification,
     requestPasswordReset,
@@ -73,21 +68,9 @@ router.post(
 router.post('/apple/notifications', validate(appleNotificationSchema), appleNotification);
 router.post('/logout', validate(logoutSchema), logout);
 router.post('/refresh', validate(refreshSchema), refresh);
-router.post(
-    '/verify-email/request',
-    emailAuthLimiter,
-    validate(emailAddressSchema),
-    emailCodeLimiter,
-    requestEmailVerification,
-);
+router.post('/verify-email/request', emailAuthLimiter, validate(emailAddressSchema), requestEmailVerification);
 router.post('/verify-email', validate(emailOtpSchema), verifyEmail);
-router.post(
-    '/reset-password/request',
-    emailAuthLimiter,
-    validate(emailAddressSchema),
-    emailCodeLimiter,
-    requestPasswordReset,
-);
+router.post('/reset-password/request', emailAuthLimiter, validate(emailAddressSchema), requestPasswordReset);
 router.post('/reset-password/verify', validate(emailOtpSchema), verifyPasswordResetCode);
 router.post('/reset-password', loginIpLimiter, validate(passwordResetSchema), resetPassword);
 

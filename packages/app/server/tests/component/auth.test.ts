@@ -56,6 +56,7 @@ vi.mock('../../src/db/repositories/counter.repository', () => ({
 }));
 
 vi.mock('../../src/services/email-otp.service', () => ({
+    OTP_TTL_MS: 600_000,
     digestEmailOtp: vi.fn(() => 'otp-digest'),
     issueEmailOtp: vi.fn(),
 }));
