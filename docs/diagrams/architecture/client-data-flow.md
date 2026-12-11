@@ -8,6 +8,7 @@ src/
 ├── components/
 │   ├── auth/
 │   ├── counters/
+│   ├── history/
 │   ├── settings/
 │   └── shared/
 ├── contexts/              # React providers and account state
@@ -21,6 +22,7 @@ src/
 │   ├── feedback/
 │   ├── http/
 │   ├── monitoring/
+│   ├── notifications/
 │   ├── socket/
 │   ├── storage/
 │   ├── sync/

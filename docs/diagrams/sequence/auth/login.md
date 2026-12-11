@@ -64,8 +64,10 @@ sequenceDiagram
     Counters->>Client: GET /counters
     Counters->>Counters: Queue any guest counters as CREATE commands
     Counters->>Socket: connectSocket()
-    Socket-->>Counters: session-ready after authenticated room admission
     Counters->>Sync: processQueue()
+    Socket-->>Counters: session-ready after authenticated room admission
+    Counters->>Client: GET /counters again (requestRefresh)
+    Note right of Counters: Updates sent before room admission<br/>do not reach the socket. This fetch gets them.
 ```
 
 Login opens Home, or the pending invite. Registration opens Verify Email. "Skip for now" opens Home without verification.

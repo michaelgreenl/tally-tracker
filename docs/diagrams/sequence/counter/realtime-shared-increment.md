@@ -28,14 +28,15 @@ sequenceDiagram
     actor Viewer as User B (Participant)
 
     Note over Writer, DB: The Write Path
-    Writer->>API: PUT /counters/increment/:counterId { amount } + idempotency key
+    Writer->>API: PUT /counters/increment/:counterId { amount, at } + idempotency key
 
     API->>API: runIdempotentMutation()
 
     alt Replayed Idempotency Key
         API-->>Writer: Original status and body, without a second emit
     else Fresh Mutation
-        API->>Repo: increment({ counterId, userId, amount })
+        API->>Repo: increment({ counterId, userId, amount, at })
+        Repo->>DB: Lock the counter row
 
         Note right of API: Security Check (The OR Logic)
         Repo->>DB: Find Counter where:<br/>1. User is Owner<br/>OR<br/>2. Share is ACCEPTED
@@ -46,7 +47,9 @@ sequenceDiagram
             API-->>Writer: 404 Not Found
         else Permission Granted
             DB-->>Repo: Counter Found
-            Repo->>DB: Atomic increment
+            Repo->>Repo: Apply a due reset to the count
+            Repo->>DB: Add the amount to the member's change row for that minute
+            Repo->>DB: Write the new count
             DB-->>API: Updated Counter Data
 
             API->>Repo: getParticipants(counterId)

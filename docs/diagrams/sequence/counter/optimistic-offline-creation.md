@@ -31,32 +31,35 @@ sequenceDiagram
     User->>View: Click "Create Counter"
     View->>Store: createCounter({title: "My Title"})
 
+    opt Reminder set
+        Store->>Store: Save the reminder first
+        Note right of Store: A refused reminder ends the creation.
+    end
+
     Note right of Store: 1. OPTIMISTIC UPDATE
     Store->>Store: Generate UUID (crypto.randomUUID)
     Store->>Store: Push to local array
     Store->>Store: saveState() (Persist to Disk)
 
-    Store-->>View: Return Success (Instant)
-    View-->>User: Show new counter in list
-
-    Note right of Store: 2. BACKGROUND WORK
-
     alt Authenticated user (!isGuest)
         Store->>Svc: Service.create(counter)
         Svc->>Queue: Add "CREATE" Command
         Queue-->>Svc: Command Queued
-        Svc->>Manager: processQueue()
-
-        par Background Sync
-            Manager->>Queue: get()
-            Queue-->>Manager: Pending Commands
-            Manager->>API: POST /counters (Payload + Idempotency Key)
-            API-->>Manager: 201 Created or replayed response
-            Manager->>Queue: remove(Command.id)
-        end
+        Svc-)Manager: processQueue() (not awaited)
     else Guest user
         Store-->>Store: Skip CounterService.create()
         Note right of Store: Guest counters stay local<br/>and do not enter SyncQueue.
+    end
+
+    Store-->>View: Return Success
+    View-->>User: Show new counter in list
+
+    opt 2. BACKGROUND WORK (authenticated user)
+        Manager->>Queue: get()
+        Queue-->>Manager: Pending Commands
+        Manager->>API: POST /counters (Payload + Idempotency Key)
+        API-->>Manager: 201 Created or replayed response
+        Manager->>Queue: remove(Command.id)
     end
 ```
 

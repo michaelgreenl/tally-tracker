@@ -47,7 +47,7 @@ The [diagrams](docs/diagrams) show the data model, the client and server layers,
 
 #### Sharing UI
 
-- **Invite links:** Shared counter cards copy `/join?code=...` links to the clipboard.
+- **Invite links:** Shared counter cards open the share sheet with an app link to `/join?code=...`. The web app copies that link to the clipboard.
 - **Tier gating:** Starting sharing requires a verified Premium account. Existing participants can forward the invite without Premium.
 - **Participants:** Shared cards open a participant list with usernames, presence, and last actions. Owners can remove participants after confirmation.
 - **Guest limits:** Guest sessions can create up to three personal counters; existing guest counters remain usable after the cap is reached.
@@ -58,7 +58,7 @@ The [diagrams](docs/diagrams) show the data model, the client and server layers,
 
 - **Routes:** Express mounts `/users`, `/counters`, `/billing`, and `/health` routes.
 - **Database:** Prisma targets PostgreSQL. Models cover accounts, counters, memberships, sessions, email codes, login limits, and mutation receipts.
-- **Sharing model:** `CounterShare` stores `PENDING`, `ACCEPTED`, and `REJECTED` states with a unique `(counterId, userId)` constraint.
+- **Sharing model:** `CounterShare` stores `ACCEPTED` and `REJECTED` states with a unique `(counterId, userId)` constraint.
 - **Counter access:** Repository queries return owned counters plus counters shared with the user at `ACCEPTED` status.
 
 #### Auth and Validation
@@ -71,7 +71,7 @@ The [diagrams](docs/diagrams) show the data model, the client and server layers,
 #### Realtime and Idempotency
 
 - **Socket rooms:** Socket.io clients join rooms keyed by user ID.
-- **Broadcasting:** Shared counter increments use Prisma atomic increments, then emit `counter-update` to the owner and accepted sharers.
+- **Broadcasting:** A shared counter increment locks the counter row, applies a due reset, records the change for History, and writes the new count. Then the server emits `counter-update` to the owner and accepted sharers.
 - **Duplicate protection:** Counter routes accept `X-Idempotency-Key`; completed duplicate requests replay the original mutation status and body without running the mutation again. Reusing a key for a different user/request, or while the original request is still processing, returns `409`.
 - **Cleanup jobs:** Server startup begins cleanup for expired refresh tokens and login-rate limits. Mutation receipts remain until account deletion.
 

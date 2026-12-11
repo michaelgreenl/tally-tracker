@@ -68,9 +68,9 @@ sequenceDiagram
 
             else Refresh Fails (expired / invalid)
                 API-->>Client: 401
-                Client-->>Restore: ApiError 401
-                Restore->>Storage: Clear local auth
-                Restore-->>Session: null (guest)
+                Client->>Session: 401 handler clears local auth and starts a guest session
+                Client-->>Restore: SessionChangedError
+                Restore-->>Session: SessionChangedError (the guest session stays)
             end
 
         else Network Error

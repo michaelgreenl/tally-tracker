@@ -24,13 +24,13 @@ stateDiagram-v2
     state "Issued (Active)" as Issued
     state "Rotated (Replaced)" as Rotated
     state "Expired (TTL)" as Expired
-    state "Revoked (Logout)" as Revoked
+    state "Revoked" as Revoked
 
     Issued --> Rotated: Used to refresh access token
     Rotated --> Issued: New token issued with fresh expiry
 
     Issued --> Expired: TTL reached without use
-    Issued --> Revoked: User logs out
+    Issued --> Revoked: Logout, password reset, or Apple consent revocation
 
     Expired --> [*]: Session over, user must re-authenticate
     Revoked --> [*]: Session over, token deleted from DB
@@ -54,5 +54,9 @@ stateDiagram-v2
     note left of Revoked
         Logout deletes this login's token family.
         All-device logout revokes every login.
+        A password reset revokes every login.
+        An Apple consent revocation also revokes
+        every login when the account has
+        a stored Apple token.
     end note
 ```

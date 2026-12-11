@@ -9,11 +9,11 @@ Work happens on `dev`. `main` is the live version.
 ## iOS release steps
 
 1. **Set the build number.** On `dev`, increase `ios.buildNumber` in `packages/app/client/app.json`. Each upload needs a new build number. For a new App Store version, also increase `version`. Commit the change.
-2. **Deploy the server.** Merge `dev` into `main`, then push `main`.
+2. **Deploy the server.** Run `bun audit` and compare the result with [dependency security](dependency-security.md). Then merge `dev` into `main`, and push `main`.
 3. **Check the live app.** Make sure that the Render deploy is complete. Open the App Store build of Tally, sign in, and change a counter.
 4. **Archive.** On `main`, run `bun archive:ios` in `packages/app/client`.
 5. **Upload.** In Xcode, open **Window > Organizer**. Select the new archive, then use **Distribute App** to upload it to App Store Connect.
-6. **Test.** Install the build from TestFlight. Check sign-in, counters, sharing, purchases, reminders, and the [widget device checks](ios-widgets.md#verification).
+6. **Test.** Install the build from TestFlight. Check sign-in, counters, sharing, History, purchases, reminders, and the [widget device checks](ios-widgets.md#verification).
 7. **Submit.** In App Store Connect, select the build and submit it for App Review.
 8. **Push the tag.** For example, run `git push origin ios/1.0.1-5`.
 

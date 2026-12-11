@@ -1,6 +1,6 @@
 # PostgreSQL integration tests
 
-This lane runs real Express routes, repositories, transactions, and committed Prisma migrations against the dedicated `tally_tracker_test` database. It does not use Vitest mocks.
+This lane runs real Express routes, repositories, transactions, and committed Prisma migrations against the dedicated `tally_tracker_test` database. It replaces only the outside services: Apple, Google, email, and the RevenueCat HTTP API. Two lock-race tests also replace the user lock.
 
 From the repository root, run:
 
