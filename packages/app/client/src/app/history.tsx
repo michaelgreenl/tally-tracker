@@ -19,7 +19,7 @@ import { HistoryCalendar, HistoryWeekdays } from '../components/history/history-
 import { HistoryDaySheet } from '../components/history/history-day-sheet';
 import { deviceTimeZone, useCounters } from '../contexts/counter-context';
 import { useSession } from '../contexts/session-context';
-import { useCounterHistory } from '../hooks/use-counter-history';
+import { markFailedSave, useCounterHistory } from '../hooks/use-counter-history';
 import { dateOf, dayRuleOf, dayWindow, monthSummaries } from '../utils/counter-history';
 
 import { BASIC_HISTORY_MONTHS } from '@tally/core/client';
@@ -231,6 +231,7 @@ function CounterHistory({ counter }: { counter: ClientCounter }) {
             // A Back from the time of the save leaves only this page, not a page that opened during the save.
             if (navigation.isFocused()) goBack?.();
         } else {
+            if (day) markFailedSave(counter.id, day.year, day.month);
             setNotice(result.message);
             // A sheet that closed with a draft opens again, with the draft. It must be down first, and it
             // waits until History is the page on top again.
@@ -360,6 +361,7 @@ function CounterHistory({ counter }: { counter: ClientCounter }) {
                         changes={history.changes}
                         complete={history.complete}
                         status={history.status}
+                        stale={history.stale}
                         onRetry={() => setVersion((value) => value + 1)}
                         now={now}
                         notice={notice}

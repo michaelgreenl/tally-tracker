@@ -13,6 +13,11 @@ type Shown = Answer & { key: string; complete: boolean };
 // The last answer of the server for each counter and month. A month shows at once when the user opens it again.
 const answers = new Map<string, Answer>();
 const NO_CHANGES: HistoryChange[] = [];
+// Months with a failed History save. The server can have that save, so the cached changes can be old. A month leaves
+// this set when a load of it that started after the failure answers.
+const failedSaves = new Set<string>();
+export const markFailedSave = (counterId: string, year: number, month: number) =>
+    failedSaves.add(`${counterId}:${year}-${month}`);
 // The requests that have no answer at this time. A month and the sheet of one of its days share a request.
 const requests = new Map<string, Promise<CounterChangesResponse['data']>>();
 
@@ -84,6 +89,7 @@ export function useCounterHistory(counter: ClientCounter, rule: DayRule, year: n
             }
             const pending = await pendingChanges(counter).catch(() => []);
             if (!current) return;
+            if (answer) failedSaves.delete(key);
             const saved = answers.get(key);
             setShown({
                 key,
@@ -108,5 +114,7 @@ export function useCounterHistory(counter: ClientCounter, rule: DayRule, year: n
         // False when the server gave no answer for this month. Then the counts of its days are not known.
         complete: loaded?.complete ?? false,
         status: done?.load !== load ? ('loading' as const) : done.answered ? ('loaded' as const) : ('failed' as const),
+        // True after a failed save of this month, until a later load answers.
+        stale: failedSaves.has(key),
     };
 }

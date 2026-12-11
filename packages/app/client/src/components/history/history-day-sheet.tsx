@@ -63,6 +63,9 @@ type HistoryDaySheetProps = {
     complete: boolean;
     // The result of the last request for the changes.
     status: 'loading' | 'loaded' | 'failed';
+    // A save of this month failed, so the server can have changes that the actions here do not show. No edit starts
+    // until a later load answers.
+    stale: boolean;
     // Asks for the changes again.
     onRetry: () => void;
     // The time at which the sheet opened.
@@ -104,6 +107,7 @@ export function HistoryDaySheet({
     changes,
     complete,
     status,
+    stale,
     onRetry,
     now,
     notice,
@@ -121,8 +125,6 @@ export function HistoryDaySheet({
     // request can go again: the server then applies it once.
     const [edit, setEdit] = useState<{ saved: HistoryAction[]; draft: HistoryAction[]; failed?: boolean } | null>(null);
     const [saving, setSaving] = useState(false);
-    // A failed save can be on the server, so the actions here can be old. No edit starts until the day loads again.
-    const [stale, setStale] = useState(false);
     // The actions of the last save of a day. They show until the server sends the changes again.
     const [savedDraft, setSavedDraft] = useState<{ date: HistoryDate; actions: HistoryAction[] } | null>(null);
     // The action whose amount or time the user changes.
@@ -168,10 +170,7 @@ export function HistoryDaySheet({
     const [seen, setSeen] = useState(changes);
     if (seen !== changes) {
         setSeen(changes);
-        if (status === 'loaded') {
-            setSavedDraft(null);
-            setStale(false);
-        }
+        if (status === 'loaded') setSavedDraft(null);
     }
 
     async function save(next: { saved: HistoryAction[]; draft: HistoryAction[] }) {
@@ -179,7 +178,6 @@ export function HistoryDaySheet({
         if (!edits) return true;
         setSaving(true);
         const done = await onSave(edits);
-        if (!done) setStale(true);
         setSaving(false);
         if (done) setSavedDraft({ date, actions: byTime(next.draft) });
         return done;

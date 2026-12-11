@@ -305,6 +305,28 @@ describe('Counter history', () => {
         cy.get('[data-testid="history-edit"]').should('not.be.disabled');
     });
 
+    it('starts no edit after a failed save when History opens again before the day loads', () => {
+        cy.intercept('PUT', `**/counters/${counter.id}/changes`, { statusCode: 503, body: { success: false } }).as(
+            'refused',
+        );
+        cy.get('[data-testid="history-day-2026-11-18"]').click();
+        cy.get('[data-testid="history-edit"]').click();
+        removeFirstAction();
+        cy.intercept('GET', `**/counters/${counter.id}/changes*`, { statusCode: 503, body: { success: false } }).as(
+            'notLoaded',
+        );
+        cy.get('[data-testid="history-edit-done"]').click();
+        cy.wait('@refused');
+        cy.get('[data-testid="history-edit-cancel"]').click();
+        cy.get('[data-testid="counter-form-backdrop"]').click(5, 5, { force: true });
+        cy.get('[data-testid="history-back"]').click();
+        cy.get(`[data-testid="counter-${counter.id}-menu"]`).click();
+        cy.get(`[data-testid="counter-${counter.id}-history"]`).click();
+        cy.get('[data-testid="history-day-2026-11-18"]').click();
+
+        cy.get('[data-testid="history-edit"]').should('be.disabled');
+    });
+
     it('opens the draft of a failed save only when History is on top again', () => {
         cy.intercept('PUT', `**/counters/${counter.id}/changes`, {
             statusCode: 503,
