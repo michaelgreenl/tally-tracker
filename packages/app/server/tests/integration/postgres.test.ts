@@ -206,7 +206,8 @@ describe('PostgreSQL integration', () => {
                 socket.once('counters-changed', arrived);
                 return arrived;
             });
-            await join(inviteCode);
+            // A member who left joins again with the same link. A removed member needs the new link.
+            await join(action === 'leave' ? counter.inviteCode : inviteCode);
             await vi.waitFor(() => rejoined.forEach((arrived) => expect(arrived).toHaveBeenCalled()));
             await request(app).delete(`/counters/${counter.id}`).set('Authorization', member.authorization).expect(404);
             const deleted = sockets.map((socket) => {

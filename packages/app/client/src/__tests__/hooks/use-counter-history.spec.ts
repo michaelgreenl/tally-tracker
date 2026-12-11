@@ -36,6 +36,31 @@ it('uses one request for a month and the sheet of one of its days', async () => 
     expect(changes).toHaveBeenCalledOnce();
 });
 
+it('gives each change of a shared counter the name of its member', async () => {
+    changes.mockResolvedValue({
+        data: {
+            changes: [
+                { id: '1', amount: 1, at: '2026-11-18T09:00:00.000Z', userId: 'ana' },
+                { id: '2', amount: 1, at: '2026-11-18T10:00:00.000Z', userId: 'ben' },
+                { id: '3', amount: 1, at: '2026-11-18T11:00:00.000Z', userId: null },
+            ],
+            // A member with no username has null. A deleted account has no user ID.
+            usernames: { ana: 'Ana', ben: null },
+            countBefore: 0,
+        },
+    });
+    let shown: ReturnType<typeof useCounterHistory> | undefined;
+    function Probe() {
+        shown = useCounterHistory({ ...counter, id: 'shared-1' }, { zone: 'UTC', minute: 0 }, 2026, 11, 0);
+        return null;
+    }
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    const root = createRoot(document.createElement('div'));
+    await act(async () => root.render(createElement(Probe)));
+
+    expect(shown!.changes.map((change) => change.username)).toEqual(['Ana', null, undefined]);
+});
+
 it('loads a month again only when the counter changed', async () => {
     const show = mount();
     await show(counter);
