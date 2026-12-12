@@ -7,7 +7,8 @@ private let accent = Color(red: 15 / 255, green: 120 / 255, blue: 153 / 255)
 private let goalReached = Color(red: 74 / 255, green: 222 / 255, blue: 128 / 255)
 private let periods = ["DAILY": "today", "WEEKLY": "this week", "MONTHLY": "this month"]
 
-// The line below the count, for example "of 4 today". The app card uses the same text.
+// The line below the count, for example "of 4 today". The app card uses the same words. The widget shows
+// numbers in the format of the locale, for example "1,500". The app card shows "1500".
 private struct Progress {
   let goal: String?
   // A short form of the goal, for example "10K", for narrow spaces.

@@ -44,6 +44,6 @@ To make an old version show the update screen, set `MIN_APP_VERSION` on Render, 
 
 Reminders use `expo-notifications`. Its config plugin adds the Push Notifications entitlement, `aps-environment`, although Tally sends no push notifications. The signing profile must include that capability. The archive uses automatic signing with `-allowProvisioningUpdates`, which lets Xcode update the profile. If signing fails, enable Push Notifications for `com.tallytracker.app` in the Apple Developer account.
 
-The Release build reads the API URL from `.env.production`. It also needs the local `.env` and `.env.production.local` files, which git ignores. When `.env.sentry-build-plugin` has a Sentry token, the build uploads source maps and debug symbols to Sentry.
+The Release build reads the API URL from `.env.production`. It also needs the local `.env` and `.env.production.local` files, which git ignores. In `.env`, set `EXPO_PUBLIC_APPLE_SIGN_IN_ENABLED=true` and the public iOS RevenueCat key, which starts with `appl_`. When `.env.sentry-build-plugin` has a Sentry token, the build uploads source maps and debug symbols to Sentry.
 
 Keep each archive that you upload. Its debug symbols match crash reports from that build. Do not add archives to git.
