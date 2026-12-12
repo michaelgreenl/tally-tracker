@@ -45,7 +45,7 @@ sequenceDiagram
     else Email not verified
         App-->>User: Open Verify Email
     else Ready to join
-        App->>API: POST /counters/join { inviteCode } + idempotency key
+        App->>API: POST /counters/join { inviteCode }
 
         activate API
         Note right of API: The verifiedEmail middleware returns<br/>403 EMAIL_VERIFICATION_REQUIRED<br/>for unverified accounts.

@@ -81,7 +81,10 @@ export function CounterMembersDialog({
                 });
         };
         refresh();
-        const unsubscribe = subscribeToCounterUpdates(refresh, refresh);
+        // A change of another counter does not change this list.
+        const unsubscribe = subscribeToCounterUpdates((changed) => {
+            if (!changed || changed.id === counterId) refresh();
+        }, refresh);
         const foreground = AppState.addEventListener('change', (state) => {
             if (state === 'active') refresh();
         });

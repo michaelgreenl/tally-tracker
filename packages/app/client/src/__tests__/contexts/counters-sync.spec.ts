@@ -7,7 +7,7 @@ import { CounterProvider, useCounters } from '../../contexts/counter-context';
 import { CounterStorage } from '../../infra/storage/counter-storage';
 import { SyncManager } from '../../infra/sync/sync-manager';
 import { SyncQueue } from '../../infra/sync/sync-queue';
-import { changeSession } from '../../services/session/session-scope';
+import { changeSession, getSessionScope, writeSession } from '../../services/session/session-scope';
 import { ReminderScheduler } from '../../infra/notifications/reminder-scheduler';
 import { ReminderStorage } from '../../infra/storage/reminder-storage';
 import { ApiError } from '../../infra/http/api';
@@ -559,6 +559,88 @@ it('keeps an app tap that arrives during a widget handoff, then syncs both amoun
     expect(remote[0].count).toBe(2.25);
     expect(state.counters.find((counter) => counter.id === initial.id)?.count).toBe(2.25);
     expect(await SyncQueue.get()).toEqual([]);
+});
+
+it.each(['before', 'after'])(
+    'keeps guest counters when the app stops just %s it saves them for the account',
+    async (stop) => {
+        await act(async () => root.unmount());
+        await CounterStorage.save([
+            { ...initial, userId: 'guest' },
+            { ...other, userId: 'guest' },
+        ]);
+        remote = [];
+        // The app stops at the save of the counters for the account. No later write lands.
+        let stopped = false;
+        bridge.setItem.mockImplementation(async (key: string, value: string) => {
+            const moved = key === 'app_counters' && value.includes('"userId":"account"');
+            if (stopped || (moved && stop === 'before')) {
+                stopped = true;
+                throw new Error('Stopped');
+            }
+            bridge.values.set(key, value);
+            if (moved) stopped = true;
+        });
+        bridge.fetch.mockImplementation(async (_path, options) => {
+            if (options.method === 'POST') throw new ApiError('Offline', 0);
+            return { success: true, data: { counters: [] } };
+        });
+        root = createRoot(document.createElement('div'));
+        await act(async () => root.render(createElement(CounterProvider, null, createElement(Probe))));
+        await act(async () => root.unmount());
+
+        // The next launch starts from the storage at the stop.
+        bridge.setItem.mockImplementation(async (key: string, value: string) => {
+            bridge.values.set(key, value);
+        });
+        bridge.fetch.mockImplementation(async (_path, options) => {
+            if (options.method === 'POST') {
+                // The server refuses a second counter with the same ID.
+                if (remote.some((counter) => counter.id === options.body.id)) throw new ApiError('Failed', 500);
+                remote.push({ ...options.body, userId: 'account', type: 'PERSONAL', inviteCode: null });
+            }
+            return { success: true, data: { counters: structuredClone(remote) } };
+        });
+        root = createRoot(document.createElement('div'));
+        await act(async () => root.render(createElement(CounterProvider, null, createElement(Probe))));
+        await act(async () => SyncManager.processQueue());
+
+        expect(remote.map((counter) => counter.id)).toEqual([initial.id, other.id]);
+        expect(await SyncQueue.get()).toEqual([]);
+    },
+);
+
+it('keeps widget taps when a newer refresh skips the save of the fetched counters', async () => {
+    await act(async () => root.unmount());
+    await CounterStorage.clear();
+    bridge.widgetTaps = [{ id: crypto.randomUUID(), owner: 'account', counterId: initial.id, amount: 0.5 }];
+    bridge.fetch.mockImplementation(async (_path, options) => {
+        if (options.method === 'PUT') remote[0].count += options.body.amount;
+        return { success: true, data: { counters: structuredClone(remote) } };
+    });
+    let finishFetch!: () => void;
+    bridge.fetch.mockImplementationOnce(
+        () =>
+            new Promise((resolve) => {
+                finishFetch = () => resolve({ success: true, data: { counters: structuredClone(remote) } });
+            }),
+    );
+    root = createRoot(document.createElement('div'));
+    await act(async () => root.render(createElement(CounterProvider, null, createElement(Probe))));
+    // Another write holds the session lock when the fetched counters are ready to save.
+    let unlock!: () => void;
+    const held = writeSession(getSessionScope(), () => new Promise<void>((resolve) => (unlock = resolve)));
+    await act(async () => {
+        finishFetch();
+        // Mocked storage answers in microtasks. After one task, the fetched counters wait for the lock.
+        await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    await act(async () => bridge.update());
+    await act(async () => {
+        unlock();
+        await held;
+    });
+    await vi.waitFor(() => expect(remote[0].count).toBe(1.5));
 });
 
 it('imports widget taps after fetching a counter missing from the device cache', async () => {

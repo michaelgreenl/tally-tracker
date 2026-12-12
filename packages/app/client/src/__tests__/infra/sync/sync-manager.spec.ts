@@ -259,7 +259,7 @@ describe('SyncManager', () => {
             endpoint,
             expect.objectContaining({
                 method,
-                headers: { 'X-Idempotency-Key': 'command', 'X-Account-Id': 'user-1' },
+                headers: { 'X-Idempotency-Key': 'command' },
             }),
         );
     });

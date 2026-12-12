@@ -218,6 +218,17 @@ describe('Socket server authentication', () => {
         expect(io.sockets.adapter.rooms.get(TEST_USER_ID)).toEqual(new Set([connection.serverSocket.id]));
     });
 
+    it('tells an expired token apart, so the app can refresh it and connect again', async () => {
+        const token = jsonwebtoken.sign(
+            { id: TEST_USER_ID, sessionVersion: 0, sessionId: 'session-123', exp: Math.floor(Date.now() / 1000) - 60 },
+            TEST_JWT_SECRET,
+            { audience: AUDIENCE, issuer: ISSUER },
+        );
+        const error = await connectExpectingError({ auth: { token } });
+
+        expect(error.message).toBe('Expired token');
+    });
+
     it('rejects a token with a bad signature', async () => {
         const token = signAccessToken({ id: TEST_USER_ID, sessionVersion: 0 }, WRONG_JWT_SECRET);
         const error = await connectExpectingError({ auth: { token } });

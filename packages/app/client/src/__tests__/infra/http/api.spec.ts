@@ -48,6 +48,7 @@ describe('apiFetch', () => {
     });
 
     it('sends native credentials and JSON bodies', async () => {
+        changeSession('account');
         fetchMock.mockResolvedValue(jsonResponse({ success: true }));
 
         await apiFetch('/counters', { method: 'POST', body: { title: 'Walks' } });
@@ -60,6 +61,7 @@ describe('apiFetch', () => {
                 headers: {
                     Authorization: 'Bearer expired-access-token',
                     'Content-Type': 'application/json',
+                    'X-Account-Id': 'account',
                     'X-App-Version': '1.2.0',
                 },
                 method: 'POST',

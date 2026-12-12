@@ -8,6 +8,7 @@ import { Server } from 'socket.io';
 import { parse as parseCookie } from 'cookie';
 import { socketCorsOpts } from '../config/cors.config.js';
 import * as userRepository from '../db/repositories/user.repository.js';
+import jsonwebtoken from 'jsonwebtoken';
 import jwtUtil from '../util/jwt.util.js';
 import { schedulePresence } from './presence.js';
 
@@ -17,6 +18,8 @@ import type { Socket } from 'socket.io';
 const ACCESS_TOKEN_COOKIE = 'access_token';
 const AUTH_ERROR = 'Not authenticated';
 const INVALID_TOKEN_ERROR = 'Invalid token';
+// The app refreshes an expired token and connects again. It does not try again after other refusals.
+const EXPIRED_TOKEN_ERROR = 'Expired token';
 
 type SocketAuthPayload = {
     token?: unknown;
@@ -77,8 +80,9 @@ const authenticateSocket = async (socket: Socket, next: (error?: Error) => void)
         if (expectedUserId && expectedUserId !== verified.userId) throw new Error(INVALID_TOKEN_ERROR);
         Object.assign(socket.data, verified);
         return next();
-    } catch {
-        return next(new Error(INVALID_TOKEN_ERROR));
+    } catch (error) {
+        const expired = error instanceof jsonwebtoken.TokenExpiredError;
+        return next(new Error(expired ? EXPIRED_TOKEN_ERROR : INVALID_TOKEN_ERROR));
     }
 };
 

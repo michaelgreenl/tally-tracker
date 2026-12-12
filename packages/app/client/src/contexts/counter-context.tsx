@@ -352,24 +352,25 @@ function AccountCounters({ children }: PropsWithChildren) {
                 // Refresh count/content without moving cards whenever server updatedAt ordering changes.
                 const currentOrder = countersRef.current.map((counter) => counter.id);
                 const next = orderCounters(reconciled.counters, currentOrder.length ? currentOrder : order);
-                if (reconciled.guestCounters.length) {
-                    // The guest counters keep their IDs. Their reminders go to the account before it schedules them.
-                    const saved = savedReminders.current!;
-                    savedReminders.current = saved.then(() => ReminderStorage.moveGuestTo(userId)).catch(() => saved);
-                    void savedReminders.current.then(setReminders);
-                    await persistMutation(
-                        () => next,
-                        () => CounterService.consolidate(reconciled.guestCounters, scope),
-                    );
-                } else {
-                    await writeSession(scope, async () => {
-                        if (!active || fetchRevision !== revision.current || pendingWrites.current > 0) return;
-                        await replaceCounters(next);
-                    });
-                }
-                // A counter cache can be empty after an account switch. Import its saved widget
-                // taps after fetching the counters; only a successful fetch can retire missing IDs.
-                await writeSession(scope, () => importWidgetChanges(remoteCounters !== null));
+                const saved = await writeSession(scope, async () => {
+                    if (!active || fetchRevision !== revision.current || pendingWrites.current > 0) return false;
+                    if (reconciled.guestCounters.length) {
+                        // The guest counters keep their IDs. Their reminders go to the account before it schedules them.
+                        const earlier = savedReminders.current!;
+                        savedReminders.current = earlier
+                            .then(() => ReminderStorage.moveGuestTo(userId))
+                            .catch(() => earlier);
+                        void savedReminders.current.then(setReminders);
+                        // Guest counters move to the account. Their CREATE commands save before the counters do.
+                        // After a stop between the two writes, the next launch finds the commands.
+                        await CounterService.consolidate(reconciled.guestCounters, scope);
+                    }
+                    await replaceCounters(next);
+                    return true;
+                });
+                // A counter cache can be empty after an account switch. Import its saved widget taps after
+                // this run saves the fetched counters. Only a saved fetch can retire missing IDs.
+                await writeSession(scope, () => importWidgetChanges(saved && remoteCounters !== null));
                 assertSession(scope);
                 connectSocket();
                 await SyncManager.processQueue();
@@ -388,7 +389,7 @@ function AccountCounters({ children }: PropsWithChildren) {
         return () => {
             active = false;
         };
-    }, [importWidgetChanges, replaceCounters, persistMutation, session.ready, session.user?.id, refreshKey, scope]);
+    }, [importWidgetChanges, replaceCounters, session.ready, session.user?.id, refreshKey, scope]);
 
     async function createCounter(
         title: string,
@@ -621,13 +622,6 @@ function AccountCounters({ children }: PropsWithChildren) {
         setLoading(true);
 
         try {
-            if (countersRef.current.length === 0) {
-                const localCounters = await CounterService.getAllLocal();
-                assertSession(scope);
-                countersRef.current = localCounters;
-                setCounters(localCounters);
-            }
-
             const response = await CounterService.join(code, scope);
             const counter = response.data?.counter;
             if (!response.success || !counter) return fail(response.message || REQUEST_FAILED_MESSAGE);

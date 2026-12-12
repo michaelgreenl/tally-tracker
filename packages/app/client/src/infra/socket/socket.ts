@@ -53,8 +53,7 @@ export const subscribeToPresence = (listener: () => void, onDisconnect: () => vo
     };
 };
 
-socket.on('disconnect', (reason) => {
-    if (reason !== 'io server disconnect') return;
+const reconnect = () => {
     const scope = getSessionScope();
     if (!scope.userId) return;
     // Expiry requires fresh credentials; revocation ends the local session instead.
@@ -63,9 +62,26 @@ socket.on('disconnect', (reason) => {
             if (scope === getSessionScope()) connectSocket();
         })
         .catch(() => undefined);
+};
+
+socket.on('disconnect', (reason) => {
+    if (reason === 'io server disconnect') reconnect();
 });
 
-export const subscribeToCounterUpdates = (listener: () => void, onConnect: () => void) => {
+// The server refuses a handshake with an expired token, and then the socket stops. A session check refreshes the
+// token, so the app connects again. It tries one time until a connection works. Other refusals end there.
+let retried = false;
+socket.on('connect', () => {
+    retried = false;
+});
+socket.on('connect_error', (error) => {
+    if (error.message !== 'Expired token' || retried) return;
+    retried = true;
+    reconnect();
+});
+
+// The listener gets the changed counter for 'counter-update', and nothing for 'counters-changed'.
+export const subscribeToCounterUpdates = (listener: (counter?: { id: string }) => void, onConnect: () => void) => {
     socket.on('counter-update', listener);
     socket.on('counters-changed', listener);
     socket.on('session-ready', onConnect);

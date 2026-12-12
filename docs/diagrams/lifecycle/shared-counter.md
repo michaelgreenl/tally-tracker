@@ -24,7 +24,7 @@ stateDiagram-v2
     state "Accepted (Active)" as Accepted
     state "Rejected (Hidden)" as Rejected
 
-    Accepted --> Rejected: Member clicks "Remove"
+    Accepted --> Rejected: Member taps "Leave"
     Accepted --> Rejected: Owner removes the member
     Rejected --> Accepted: Member who left opens the invite link again
 

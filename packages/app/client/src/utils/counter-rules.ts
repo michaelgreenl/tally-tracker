@@ -31,12 +31,14 @@ export const reconcileAuthenticatedCounters = (
     const migratedLocal = eligibleLocal.map((counter) =>
         counter.userId === 'guest' ? { ...counter, userId } : counter,
     );
-    const guestCounters = eligibleLocal
-        .filter((counter) => counter.userId === 'guest')
-        .map((counter) => ({ ...counter, userId }));
     const remoteIds = new Set(availableRemoteCounters.map((counter) => counter.id));
     const commands = pending.filter((item) => item.queuedByUserId === userId);
     const pendingIds = new Set(commands.map((item) => item.entityId));
+    // A guest counter with a queued command or a server copy moved to the account before.
+    // A second CREATE of it fails on the server and stops the queue.
+    const guestCounters = eligibleLocal
+        .filter((counter) => counter.userId === 'guest' && !pendingIds.has(counter.id) && !remoteIds.has(counter.id))
+        .map((counter) => ({ ...counter, userId }));
     const removedIds = new Set(
         commands.filter((item) => item.type === 'DELETE' || item.type === 'REMOVE').map((item) => item.entityId),
     );

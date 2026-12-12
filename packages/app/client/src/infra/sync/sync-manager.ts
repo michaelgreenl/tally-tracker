@@ -148,7 +148,7 @@ export const SyncManager = {
     async executeCommand(command: MutationCommand, sessionScope = getSessionScope()) {
         assertSession(sessionScope);
         if (sessionScope.userId !== command.queuedByUserId) throw new SessionChangedError();
-        const headers = { 'X-Idempotency-Key': command.id, 'X-Account-Id': command.queuedByUserId };
+        const headers = { 'X-Idempotency-Key': command.id };
         const options = { headers, sessionScope };
 
         switch (command.type) {
