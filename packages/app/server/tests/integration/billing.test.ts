@@ -143,6 +143,12 @@ describe('RevenueCat billing integration', () => {
         });
         const expired = await request(app).get('/users/check-auth').set('Authorization', authorization).expect(200);
         expect(expired.body.data.user.tier).toBe('BASIC');
+        const named = await request(app)
+            .post('/users/username')
+            .set('Authorization', authorization)
+            .send({ username: 'Expired_member' })
+            .expect(200);
+        expect(named.body.data.user.tier).toBe('BASIC');
         await request(app).post(`/counters/${counter.id}/share`).set('Authorization', authorization).expect(403);
 
         await prisma.user.update({ where: { id: user.id }, data: { premiumExpiresAt: null, billingSandbox: true } });

@@ -27,8 +27,6 @@ const userSelectSchema = {
     premiumExpiresAt: true,
     billingSandbox: true,
     emailVerifiedAt: true,
-    createdAt: true,
-    updatedAt: true,
 };
 
 // An expired cached grant cannot keep access when a webhook is delayed or missed.
@@ -64,7 +62,9 @@ export const setUsername = (userId: string, username: string) =>
     withLockedUser(userId, async (user, tx) => {
         if (!user) return null;
         if (user.username) return user;
-        return tx.user.update({ where: { id: userId }, data: { username, usernameKey: usernameKey(username) } });
+        return withCurrentTier(
+            await tx.user.update({ where: { id: userId }, data: { username, usernameKey: usernameKey(username) } }),
+        );
     });
 
 // The Apple request can take 8 s, so this transaction gets more time than the default 5 s.
@@ -94,12 +94,7 @@ export const getUserById = (userId: string) =>
             where: {
                 id: userId,
             },
-            select: {
-                ...userSelectSchema,
-                sharedCounters: {
-                    select: { status: true, counter: true },
-                },
-            },
+            select: userSelectSchema,
         })
         .then(withCurrentTier);
 

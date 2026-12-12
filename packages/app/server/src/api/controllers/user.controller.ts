@@ -217,15 +217,7 @@ export const logout = async (req: Request, res: Response<AuthResponse>) => {
         let access: { id: string; sessionVersion: number; sessionId: string } | null = null;
         if (token) {
             try {
-                const decoded = jwt.verify(token);
-                if (
-                    typeof decoded !== 'string' &&
-                    typeof decoded.id === 'string' &&
-                    typeof decoded.sessionVersion === 'number' &&
-                    typeof decoded.sessionId === 'string'
-                ) {
-                    access = { id: decoded.id, sessionVersion: decoded.sessionVersion, sessionId: decoded.sessionId };
-                }
+                access = jwt.verify(token);
             } catch {
                 /* A valid refresh token can still revoke an expired access session. */
             }

@@ -32,6 +32,7 @@ const mockRes = () => {
 };
 
 const mockNext: NextFunction = vi.fn();
+const claims = { id: 'user-123', sessionVersion: 0, sessionId: 'session-123', exp: 0 };
 
 describe('Auth Middleware', () => {
     beforeEach(() => {
@@ -39,7 +40,7 @@ describe('Auth Middleware', () => {
     });
 
     it('should extract token from access_token cookie', async () => {
-        vi.mocked(jwtUtil.verify).mockReturnValue({ id: 'user-123', sessionVersion: 0, sessionId: 'session-123' });
+        vi.mocked(jwtUtil.verify).mockReturnValue(claims);
         vi.mocked(userRepository.getUserAuthById).mockResolvedValue({
             id: 'user-123',
             email: 'test@example.com',
@@ -63,7 +64,7 @@ describe('Auth Middleware', () => {
     });
 
     it('should extract token from Bearer header', async () => {
-        vi.mocked(jwtUtil.verify).mockReturnValue({ id: 'user-123', sessionVersion: 0, sessionId: 'session-123' });
+        vi.mocked(jwtUtil.verify).mockReturnValue(claims);
         vi.mocked(userRepository.getUserAuthById).mockResolvedValue({
             id: 'user-123',
             email: 'test@example.com',
@@ -89,7 +90,7 @@ describe('Auth Middleware', () => {
     });
 
     it('should prefer an explicit Bearer token over a stale cookie', async () => {
-        vi.mocked(jwtUtil.verify).mockReturnValue({ id: 'user-123', sessionVersion: 0, sessionId: 'session-123' });
+        vi.mocked(jwtUtil.verify).mockReturnValue(claims);
         vi.mocked(userRepository.getUserAuthById).mockResolvedValue({
             id: 'user-123',
             email: 'test@example.com',
@@ -138,7 +139,7 @@ describe('Auth Middleware', () => {
     });
 
     it('should reject a token from an invalidated session', async () => {
-        vi.mocked(jwtUtil.verify).mockReturnValue({ id: 'user-123', sessionVersion: 0, sessionId: 'session-123' });
+        vi.mocked(jwtUtil.verify).mockReturnValue(claims);
         vi.mocked(userRepository.getUserAuthById).mockResolvedValue({
             id: 'user-123',
             email: 'test@example.com',
@@ -155,7 +156,7 @@ describe('Auth Middleware', () => {
     });
 
     it('reports a database outage without rejecting valid credentials', async () => {
-        vi.mocked(jwtUtil.verify).mockReturnValue({ id: 'user-123', sessionVersion: 0, sessionId: 'session-123' });
+        vi.mocked(jwtUtil.verify).mockReturnValue(claims);
         const outage = new Error('Database unavailable');
         vi.mocked(userRepository.getUserAuthById).mockRejectedValue(outage);
 

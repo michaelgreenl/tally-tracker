@@ -17,14 +17,6 @@ export const jwt = async (req: Request, res: Response, next: NextFunction) => {
     let decoded;
     try {
         decoded = jwtUtil.verify(token);
-        if (
-            typeof decoded === 'string' ||
-            typeof decoded.id !== 'string' ||
-            typeof decoded.sessionVersion !== 'number' ||
-            typeof decoded.sessionId !== 'string'
-        ) {
-            throw new Error('Invalid token payload');
-        }
     } catch {
         return res.status(UNAUTHORIZED).json({ success: false, message: 'Invalid token' });
     }

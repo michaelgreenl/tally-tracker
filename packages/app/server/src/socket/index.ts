@@ -23,13 +23,6 @@ type SocketAuthPayload = {
     userId?: unknown;
 };
 
-type VerifiedToken = {
-    id?: unknown;
-    sessionVersion?: unknown;
-    sessionId?: unknown;
-    exp?: unknown;
-};
-
 const getHeaderValue = (value: string | string[] | undefined) => {
     if (Array.isArray(value)) return value[0];
 
@@ -59,18 +52,7 @@ const getAuthToken = (socket: Socket) => {
 };
 
 const getVerifiedUserId = async (token: string) => {
-    const decoded = jwtUtil.verify(token) as VerifiedToken;
-
-    if (
-        typeof decoded.id !== 'string' ||
-        !decoded.id ||
-        typeof decoded.sessionVersion !== 'number' ||
-        typeof decoded.sessionId !== 'string' ||
-        typeof decoded.exp !== 'number'
-    ) {
-        throw new Error(INVALID_TOKEN_ERROR);
-    }
-
+    const decoded = jwtUtil.verify(token);
     const user = await userRepository.getUserAuthById(decoded.id, decoded.sessionId);
     if (!user || user.sessionVersion !== decoded.sessionVersion) throw new Error(INVALID_TOKEN_ERROR);
 
