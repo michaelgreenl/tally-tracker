@@ -1,6 +1,6 @@
 # PostgreSQL integration tests
 
-This lane runs real Express routes, repositories, transactions, and committed Prisma migrations against the dedicated `tally_tracker_test` database. It replaces only the outside services: Apple, Google, email, and the RevenueCat HTTP API. Two lock-race tests also replace the user lock.
+This lane runs real Express routes, repositories, transactions, and committed Prisma migrations against the dedicated `tally_tracker_test` database. It replaces only the outside services: Apple, Google, email, and the RevenueCat HTTP API. Two lock-race tests also replace the user lock, and the billing tests replace Socket.IO with an emitter that sends nothing.
 
 From the repository root, run:
 

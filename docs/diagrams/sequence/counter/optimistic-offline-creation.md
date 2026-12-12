@@ -31,22 +31,27 @@ sequenceDiagram
     User->>View: Click "Create Counter"
     View->>Store: createCounter({title: "My Title"})
 
+    Store->>Store: Generate UUID (crypto.randomUUID)
+
     opt Reminder set
-        Store->>Store: Save the reminder first
+        Store->>Store: Save the reminder of the new ID first
         Note right of Store: A refused reminder ends the creation.
     end
 
     Note right of Store: 1. OPTIMISTIC UPDATE
-    Store->>Store: Generate UUID (crypto.randomUUID)
     Store->>Store: Push to local array
-    Store->>Store: saveState() (Persist to Disk)
 
     alt Authenticated user (!isGuest)
-        Store->>Svc: Service.create(counter)
-        Svc->>Queue: Add "CREATE" Command
-        Queue-->>Svc: Command Queued
+        par Save and queue at the same time
+            Store->>Store: saveState() (Persist to Disk)
+        and
+            Store->>Svc: Service.create(counter)
+            Svc->>Queue: Add "CREATE" Command
+            Queue-->>Svc: Command Queued
+        end
         Svc-)Manager: processQueue() (not awaited)
     else Guest user
+        Store->>Store: saveState() (Persist to Disk)
         Store-->>Store: Skip CounterService.create()
         Note right of Store: Guest counters stay local<br/>and do not enter SyncQueue.
     end

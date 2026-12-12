@@ -14,7 +14,7 @@ It does not certify production configuration or replace device and provider chec
 - Failed remote logout does not block local sign-out. The client reports incomplete revocation.
 - Refresh rotation and revocation use account locks and transactions.
 - A rotated token can return the same active replacement for 30 seconds. It cannot create another replacement.
-- Any other use of a rotated token ends its session, because the token can be a copy that an attacker has.
+- Any other use of a rotated token ends its session, because the token can be a copy that an attacker has. An open socket of that session closes when its access token expires, within 45 minutes.
 - Database and network failures preserve the local session and pending work.
 
 Passwords require eight Unicode code points, an uppercase letter, and a number.

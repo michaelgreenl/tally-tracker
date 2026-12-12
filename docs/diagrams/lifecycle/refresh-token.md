@@ -30,7 +30,7 @@ stateDiagram-v2
     Rotated --> Issued: New token issued with fresh expiry
 
     Issued --> Expired: TTL reached without use
-    Issued --> Revoked: Logout, password reset, or Apple consent revocation
+    Issued --> Revoked: Logout, password reset, Apple consent revocation, or reuse of a rotated token
 
     Expired --> [*]: Session over, user must re-authenticate
     Revoked --> [*]: Session over, token deleted from DB
@@ -58,5 +58,7 @@ stateDiagram-v2
         An Apple consent revocation also revokes
         every login when the account has
         a stored Apple token.
+        A use of a rotated token after its
+        30-second retry window revokes this login.
     end note
 ```

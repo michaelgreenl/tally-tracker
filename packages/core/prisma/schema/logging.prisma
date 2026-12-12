@@ -9,7 +9,9 @@ model IdempotencyLog {
     requestHash    String?           @map("request_hash")
     status         IdempotencyStatus @default(COMPLETED)
     responseStatus Int?              @map("response_status")
-    // The server no longer writes the body. Remove this column in a later release.
+    // The server no longer writes the body, but it still selects the column. To remove the column, first release a
+    // server that does not select it (mark the field @ignore). Drop the column in a later release, because the old
+    // server keeps serving during a deploy.
     responseBody   Json?             @map("response_body")
     createdAt      DateTime          @default(now()) @map("created_at")
     updatedAt      DateTime          @default(now()) @updatedAt @map("updated_at")
