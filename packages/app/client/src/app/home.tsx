@@ -341,7 +341,7 @@ export default function HomeScreen() {
                                 session.dismissVerificationPrompt();
                                 router.push({
                                     pathname: '/verify-email',
-                                    params: { email: session.user?.email, returnTo: '/home' },
+                                    params: { returnTo: '/home' },
                                 });
                             }}
                             style={styles.modalPrimary}

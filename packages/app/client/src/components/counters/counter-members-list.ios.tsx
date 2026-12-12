@@ -23,7 +23,7 @@ import type { CounterMembersListProps, CounterMembersListRowProps } from './coun
 
 const rowGap = 8;
 // Match the 10pt trailing inset measured on the native swipe action.
-const trailingInset = Number(Platform.Version) >= 26 ? 10 : 0;
+const trailingInset = Number.parseInt(String(Platform.Version), 10) >= 26 ? 10 : 0;
 
 export function getCounterMemberRowHeight() {
     return Math.max(64, Math.ceil(44 * FONT_SCALE) + rowGap);

@@ -77,7 +77,7 @@ export function CounterCard({
             return;
         }
         if (!alreadyShared && !user?.emailVerified) {
-            router.push({ pathname: '/verify-email', params: { email: user?.email, returnTo: '/home' } });
+            router.push({ pathname: '/verify-email', params: { returnTo: '/home' } });
             return;
         }
         setSharing(true);

@@ -40,7 +40,7 @@ export default function JoinScreen() {
             if (!session.user?.emailVerified) {
                 router.replace({
                     pathname: '/verify-email',
-                    params: { email: session.user?.email, inviteCode: code, returnTo: '/home' },
+                    params: { inviteCode: code, returnTo: '/home' },
                 });
                 return;
             }

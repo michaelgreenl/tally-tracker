@@ -57,7 +57,8 @@ export function AppleSignIn({
             }
             if (connect) {
                 assertSession(scope);
-                await session.refreshUser();
+                // Apple is linked. A later refresh updates the profile if this one fails.
+                await session.refreshUser().catch(() => undefined);
                 if (focus.current !== startedFocus) return;
                 assertSession(scope);
             }

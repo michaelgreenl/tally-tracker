@@ -130,6 +130,7 @@ beforeEach(() => {
     mocks.connection.mockResolvedValue({ success: true, data: { google: false, apple: false } });
     mocks.connect.mockResolvedValue({ success: true });
     mocks.connectGoogle.mockResolvedValue({ success: true });
+    mocks.refreshUser.mockResolvedValue(undefined);
     mocks.googleSignIn.mockResolvedValue({ type: 'success', data: { idToken: 'google-token' } });
 });
 
@@ -252,6 +253,17 @@ it.each(['apple', 'google'])(
         expect(container.querySelector(`[data-testid="${provider}-sign-in"]`)).toBeNull();
         expect(mocks.login).not.toHaveBeenCalled();
         if (provider === 'google') expect(connect).toHaveBeenLastCalledWith({ idToken: 'google-token' });
+    },
+);
+
+it.each(['apple', 'google'])(
+    'shows %s connected, with no error, when the profile refresh after the connection fails',
+    async (provider) => {
+        mocks.refreshUser.mockRejectedValue(new Error('Offline'));
+        await openMethods();
+        await press(`${provider}-sign-in`);
+        expect(container.querySelector(`[data-testid="${provider}-connected"]`)).not.toBeNull();
+        expect(container.querySelector('[data-testid="sign-in-methods-error"]')).toBeNull();
     },
 );
 

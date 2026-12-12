@@ -31,7 +31,8 @@ export default function LegalDocumentScreen() {
                     <Pressable
                         accessibilityRole='button'
                         hitSlop={8}
-                        onPress={() => (router.canGoBack() ? router.back() : router.replace('/login'))}
+                        onPress={() => (router.canGoBack() ? router.back() : router.replace('/home'))}
+                        testID='legal-back'
                     >
                         <Text style={styles.backLink}>Back</Text>
                     </Pressable>

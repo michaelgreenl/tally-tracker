@@ -243,7 +243,6 @@ function UpgradeContent({ session }: { session: ReturnType<typeof useSession> })
                                     href={{
                                         pathname: '/verify-email',
                                         params: {
-                                            email: session.user!.email,
                                             returnTo: '/upgrade',
                                             plan: selectedPlan.id,
                                         },

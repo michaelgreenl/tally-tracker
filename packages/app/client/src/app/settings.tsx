@@ -96,7 +96,7 @@ export default function SettingsScreen() {
                                         <Link
                                             href={{
                                                 pathname: '/verify-email',
-                                                params: { email: session.user?.email, returnTo: '/settings' },
+                                                params: { returnTo: '/settings' },
                                             }}
                                             asChild
                                         >

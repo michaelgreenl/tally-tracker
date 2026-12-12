@@ -80,7 +80,8 @@ export function GoogleSignIn({ connect = false, disabled, busy, rememberMe, onBu
             if (result.success) {
                 if (connect) {
                     assertSession(scope.current);
-                    await session.refreshUser();
+                    // The provider is linked. A later refresh updates the profile if this one fails.
+                    await session.refreshUser().catch(() => undefined);
                     if (!active.current) return;
                     assertSession(scope.current);
                 }
