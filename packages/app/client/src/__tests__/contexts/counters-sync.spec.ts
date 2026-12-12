@@ -610,6 +610,70 @@ it.each(['before', 'after'])(
     },
 );
 
+it('keeps guest counters when the user adds a counter during the first load after sign-in', async () => {
+    await act(async () => root.unmount());
+    await CounterStorage.save([{ ...initial, userId: 'guest' }]);
+    remote = [];
+    bridge.fetch.mockImplementation(async (_path, options) => {
+        if (options.method === 'POST') {
+            remote.push({ ...options.body, userId: 'account', type: 'PERSONAL', inviteCode: null });
+        }
+        return { success: true, data: { counters: structuredClone(remote) } };
+    });
+    // The first counter fetch after sign-in is slow, and Home shows no counters yet.
+    let finishFetch!: () => void;
+    bridge.fetch.mockImplementationOnce(
+        () => new Promise((resolve) => (finishFetch = () => resolve({ success: true, data: { counters: [] } }))),
+    );
+    root = createRoot(document.createElement('div'));
+    await act(async () => root.render(createElement(CounterProvider, null, createElement(Probe))));
+    await act(async () => {
+        await state.createCounter('Steps', '#000000' as HexColor);
+    });
+    await act(async () => finishFetch());
+    // The answer to the new counter asks for one more load, which waits for the end of the refresh window.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 350)));
+    await act(() => SyncManager.processQueue());
+
+    expect(remote.map((counter) => counter.title).sort()).toEqual(['Steps', 'Water']);
+});
+
+it('saves the guest reminders for the account before the CREATE commands of the guest counters', async () => {
+    await act(async () => root.unmount());
+    await ReminderStorage.set('guest', initial.id, { times: [540], weekdays: [2] });
+    await CounterStorage.save([{ ...initial, userId: 'guest' }]);
+    remote = [];
+    const saves: string[] = [];
+    bridge.setItem.mockImplementation(async (key: string, value: string) => {
+        saves.push(key);
+        bridge.values.set(key, value);
+    });
+    root = createRoot(document.createElement('div'));
+    await act(async () => root.render(createElement(CounterProvider, null, createElement(Probe))));
+
+    // A later launch moves only counters without a command. A stop between the two writes must keep the reminders.
+    const writes = saves.filter((key) => key === 'app_reminders_account' || key === 'app_sync_queue');
+    expect(writes.slice(0, 2)).toEqual(['app_reminders_account', 'app_sync_queue']);
+});
+
+it('shows a guest counter in the account only after the load moves it', async () => {
+    await act(async () => root.unmount());
+    await CounterStorage.save([{ ...initial, userId: 'guest' }]);
+    // The guest tapped the widget just before the sign-in.
+    bridge.widgetTaps = [{ id: crypto.randomUUID(), owner: 'guest', counterId: initial.id, amount: 1 }];
+    remote = [];
+    let finishFetch!: () => void;
+    bridge.fetch.mockImplementationOnce(
+        () => new Promise((resolve) => (finishFetch = () => resolve({ success: true, data: { counters: [] } }))),
+    );
+    root = createRoot(document.createElement('div'));
+    await act(async () => root.render(createElement(CounterProvider, null, createElement(Probe))));
+
+    // A tap before its CREATE would queue a change of a counter that the server does not have.
+    expect(state.counters).toEqual([]);
+    await act(async () => finishFetch());
+});
+
 it('keeps widget taps when a newer refresh skips the save of the fetched counters', async () => {
     await act(async () => root.unmount());
     await CounterStorage.clear();

@@ -118,6 +118,10 @@ export const WidgetSync = {
         bridge.acknowledge((discardMissing ? taps : accepted).map((tap) => tap.id));
         // Prune receipts on the next import, not after acknowledgement. A failed cleanup
         // write must not leave the in-memory count behind the saved count.
-        return counters.filter((counter) => counter.userId === 'guest' || isMember(counter, scope.userId));
+        // An account shows a stored guest counter only after the load moves it. A tap before its CREATE
+        // would queue a change of a counter that the server does not have.
+        return counters.filter((counter) =>
+            scope.userId ? isMember(counter, scope.userId) : counter.userId === 'guest',
+        );
     },
 };

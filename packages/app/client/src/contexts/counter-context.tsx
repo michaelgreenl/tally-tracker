@@ -134,6 +134,9 @@ function AccountCounters({ children }: PropsWithChildren) {
     if (session.ready) savedReminders.current ??= ReminderStorage.getAll(session.user?.id || 'guest').catch(() => ({}));
     const revision = useRef(0);
     const pendingWrites = useRef(0);
+    // After sign-in, the stored guest counters move to the account when a load of this session saves.
+    // Until then, the screen does not show them, and a write keeps them in storage.
+    const loaded = useRef(false);
     const refreshTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
     const refreshWaits = useRef(false);
     // A write, its answer, and its socket echo each ask for a refresh. The first request fetches at once.
@@ -193,13 +196,13 @@ function AccountCounters({ children }: PropsWithChildren) {
     }, []);
 
     const replaceCounters = useCallback(
-        async (counters: ClientCounter[]) => {
+        async (counters: ClientCounter[], hidden: readonly ClientCounter[] = []) => {
             assertSession(scope);
             // Apply due resets before the counts show, save, or reach the widget.
             const next = rollCounters(counters);
             countersRef.current = next;
             setCounters(next);
-            await CounterService.persist(next);
+            await CounterService.persist([...next, ...hidden]);
             await WidgetSync.publish(next, scope);
             void applyReminders(next).catch(() => console.warn('Reminder scheduling failed'));
         },
@@ -218,7 +221,12 @@ function AccountCounters({ children }: PropsWithChildren) {
                 await writeSession(scope, async () => {
                     await importWidgetChanges();
                     const next = update(rollCounters(countersRef.current));
-                    await Promise.all([replaceCounters(next), enqueue?.()]);
+                    const waiting = loaded.current
+                        ? []
+                        : (await CounterService.getAllLocal()).filter(
+                              (counter) => counter.userId === 'guest' && !next.some((item) => item.id === counter.id),
+                          );
+                    await Promise.all([replaceCounters(next, waiting), enqueue?.()]);
                 });
             } finally {
                 pendingWrites.current -= 1;
@@ -314,6 +322,7 @@ function AccountCounters({ children }: PropsWithChildren) {
                         const localCounters = (await CounterService.getAllLocal()).filter(
                             (counter) => counter.userId === 'guest',
                         );
+                        loaded.current = true;
                         await replaceCounters(orderCounters(localCounters, order));
                         await importWidgetChanges(true);
                     });
@@ -361,10 +370,13 @@ function AccountCounters({ children }: PropsWithChildren) {
                             .then(() => ReminderStorage.moveGuestTo(userId))
                             .catch(() => earlier);
                         void savedReminders.current.then(setReminders);
+                        // A later launch moves only counters without a command. So the reminders save first.
+                        await savedReminders.current;
                         // Guest counters move to the account. Their CREATE commands save before the counters do.
                         // After a stop between the two writes, the next launch finds the commands.
                         await CounterService.consolidate(reconciled.guestCounters, scope);
                     }
+                    loaded.current = true;
                     await replaceCounters(next);
                     return true;
                 });
