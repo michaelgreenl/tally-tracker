@@ -1,4 +1,3 @@
-import 'dotenv/config';
 import { APP_VERSION_HEADER } from '@tally/core';
 
 const getAllowedOrigins = () => {

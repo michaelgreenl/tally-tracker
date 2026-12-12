@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import rateLimit from 'express-rate-limit';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import app from '../../src/app.js';
 import prisma from '../../src/db/prisma.js';
 import { loginRateLimitStore } from '../../src/db/login-rate-limit.store.js';
@@ -9,13 +9,7 @@ import { sendEmailOtp } from '../../src/services/email.service.js';
 
 vi.mock('../../src/services/email.service.js', () => ({ sendEmailOtp: vi.fn().mockResolvedValue(undefined) }));
 
-let trustProxy: unknown;
-beforeEach(() => {
-    trustProxy = app.get('trust proxy');
-    app.set('trust proxy', 1);
-});
 afterEach(() => {
-    app.set('trust proxy', trustProxy);
     vi.unstubAllEnvs();
 });
 
@@ -106,6 +100,12 @@ describe('Production login limits', { timeout: 30_000 }, () => {
             ),
         );
         expect(responses.map((response) => response.status).sort()).toEqual([...Array(30).fill(401), 429]);
+        // The limit counts the client IP that the proxy sends. A request from another IP is not limited.
+        await request(app)
+            .post('/users/login')
+            .set('X-Forwarded-For', '203.0.113.9')
+            .send({ email: 'unknown-other@example.com', password: 'Wrong-password1' })
+            .expect(401);
     });
 
     it('sends at most 3 reset codes to one address from any IP, and answers each request the same way', async () => {

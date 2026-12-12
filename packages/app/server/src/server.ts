@@ -1,11 +1,10 @@
 import dotenv from 'dotenv';
 import { createServer } from 'http';
 import { validateEnvironment } from './config/environment.js';
-import { initSentry } from './monitoring/sentry.js';
+import { flushSentry, initSentry } from './monitoring/sentry.js';
 
-dotenv.config({
-    path: `.env.${process.env.NODE_ENV || 'development'}`,
-});
+// The file of the environment comes first, so its values win over the values in .env.
+dotenv.config({ path: [`.env.${process.env.NODE_ENV || 'development'}`, '.env'], quiet: true });
 validateEnvironment();
 initSentry();
 
@@ -19,7 +18,6 @@ const httpServer = createServer(app);
 const io = initializeIO(httpServer);
 
 app.set('io', io);
-app.set('trust proxy', 1);
 
 const PORT = process.env.PORT || 3000;
 
@@ -27,4 +25,14 @@ httpServer.listen(PORT, () => {
     console.log(`Server running on ${PORT}`);
 
     startCleanupJob();
+});
+
+// At a deploy, Render sends SIGTERM to the old server and stops it 30 seconds later. First, the open
+// requests finish and Sentry sends the queued errors. The timer stops the server before Render does.
+process.once('SIGTERM', () => {
+    setTimeout(() => process.exit(0), 25_000).unref();
+    io.close(async () => {
+        await flushSentry();
+        process.exit(0);
+    });
 });

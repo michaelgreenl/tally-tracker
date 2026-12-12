@@ -46,6 +46,9 @@ export const initSentry = () => {
     });
 };
 
+// Sends the queued events. It waits 2 seconds at most.
+export const flushSentry = () => Sentry.flush(2_000);
+
 export const getSentryErrorHandlers = (): ErrorRequestHandler[] => {
     if (!isSentryEnabled()) return [];
 

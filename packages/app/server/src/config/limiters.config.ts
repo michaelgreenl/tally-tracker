@@ -1,4 +1,3 @@
-import 'dotenv/config';
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { REQUEST_FAILED_MESSAGE } from '@tally/core';
 import { loginRateLimitStore } from '../db/login-rate-limit.store.js';
@@ -26,7 +25,8 @@ export const limiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     // Version 1.1.0 sends about 4 requests for each tap, and people behind one network share an IP.
     max: 6000,
-    message: 'Too many requests from this IP, please try again later.',
+    // No message: each app version shows its usual text for a failed request.
+    message: { success: false },
     standardHeaders: true,
     legacyHeaders: false,
     keyGenerator: accountOrIp,
