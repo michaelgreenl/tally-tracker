@@ -16,10 +16,13 @@ const NO_CHANGES: HistoryChange[] = [];
 // Months with a failed History save. The server can have that save, so the cached changes can be old. A month leaves
 // this set when a load of it that started after the failure answers.
 const failedSaves = new Set<string>();
-export const markFailedSave = (counterId: string, year: number, month: number) =>
-    failedSaves.add(`${counterId}:${year}-${month}`);
 // The requests that have no answer at this time. A month and the sheet of one of its days share a request.
 const requests = new Map<string, Promise<CounterChangesResponse['data']>>();
+export const markFailedSave = (counterId: string, year: number, month: number) => {
+    failedSaves.add(`${counterId}:${year}-${month}`);
+    // A request of this counter from before the failure can miss the save. A new load does not share it.
+    for (const request of requests.keys()) if (request.startsWith(`${counterId},`)) requests.delete(request);
+};
 
 // The taps of a counter that wait in the sync queue. The server does not have them at this time.
 async function pendingChanges(counter: ClientCounter): Promise<HistoryChange[]> {

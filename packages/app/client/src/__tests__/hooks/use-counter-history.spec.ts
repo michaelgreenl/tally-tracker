@@ -3,7 +3,7 @@ import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { beforeEach, expect, it, vi } from 'vitest';
 
-import { useCounterHistory } from '../../hooks/use-counter-history';
+import { markFailedSave, useCounterHistory } from '../../hooks/use-counter-history';
 
 import type { ClientCounter } from '@tally/core/client';
 
@@ -57,6 +57,32 @@ it('gives each change of a shared counter the name of its member', async () => {
     await act(async () => root.render(createElement(Probe)));
 
     expect(shown!.changes.map((change) => change.username)).toEqual(['Ana', null, undefined]);
+});
+
+it('keeps a month locked after a failed save until a load from after the failure answers', async () => {
+    const locked = { ...counter, id: 'counter-locked' };
+    const shown: Record<string, ReturnType<typeof useCounterHistory>> = {};
+    function Page({ name, version }: { name: string; version: number }) {
+        shown[name] = useCounterHistory(locked, { zone: 'UTC', minute: 0 }, 2026, 11, version);
+        return null;
+    }
+    // The page asks for the month before the save. The answer comes late, and it does not have the save.
+    let answerEarly!: () => void;
+    changes.mockImplementationOnce(
+        () => new Promise((resolve) => (answerEarly = () => resolve({ data: { changes: [], countBefore: 0 } }))),
+    );
+    const first = createRoot(document.createElement('div'));
+    await act(async () => first.render(createElement(Page, { name: 'first', version: 0 })));
+    // The server has the save, but its answer is lost. The page then loads again.
+    markFailedSave(locked.id, 2026, 11);
+    changes.mockImplementation(() => new Promise(() => {}));
+    await act(async () => first.render(createElement(Page, { name: 'first', version: 1 })));
+    // The user goes Back and opens History again before the early answer arrives.
+    const second = createRoot(document.createElement('div'));
+    await act(async () => second.render(createElement(Page, { name: 'second', version: 0 })));
+    await act(async () => answerEarly());
+
+    expect(shown.second.stale).toBe(true);
 });
 
 it('loads a month again only when the counter changed', async () => {
