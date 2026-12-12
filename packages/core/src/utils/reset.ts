@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import type { ResetIntervalType } from '../types/generated/index.ts';
+import type { ResetIntervalType } from '../types/index.ts';
 
 export const RESET_INTERVALS = ['DAILY', 'WEEKLY', 'MONTHLY'] as const satisfies readonly ResetIntervalType[];
 export const resetIntervalSchema = z.enum(RESET_INTERVALS).nullable();

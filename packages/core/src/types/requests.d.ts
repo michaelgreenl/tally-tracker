@@ -1,5 +1,5 @@
 import { HexColor } from './index';
-import { ResetIntervalType } from './generated/index.ts';
+import { ResetIntervalType } from './index.ts';
 
 export interface AccessTokenPayload {
     id: string;

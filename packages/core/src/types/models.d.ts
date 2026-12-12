@@ -1,5 +1,4 @@
-import { User, Counter, CounterShare, ResetIntervalType } from './generated';
-import { HexColor } from './index';
+import { Counter, CounterShare, HexColor, ResetIntervalType, User } from './index';
 
 export type ClientUser = Omit<
     User,
