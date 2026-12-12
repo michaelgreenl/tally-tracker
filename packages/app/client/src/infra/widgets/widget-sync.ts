@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { CounterStorage } from '../storage/counter-storage';
 import { SyncQueue } from '../sync/sync-queue';
 import { assertSession } from '../../services/session/session-scope';
+import { isMember } from '../../utils/counter-rules';
 import { widgetBridge } from './widget-bridge';
 
 import type { ClientCounter } from '@tally/core/client';
@@ -81,14 +82,9 @@ export const WidgetSync = {
         const now = Date.now();
         // Apply due resets first, so a tap from an ended period cannot count in the new one.
         const counters = state.counters.map((counter) => rollCounter({ ...counter }, now));
-        const accepted = taps.filter((tap) => {
-            const counter = counters.find((item) => item.id === tap.counterId);
-            return (
-                counter &&
-                (counter.userId === tap.owner ||
-                    counter.shares?.some((share) => share.userId === tap.owner && share.status === 'ACCEPTED'))
-            );
-        });
+        const accepted = taps.filter((tap) =>
+            counters.some((counter) => counter.id === tap.counterId && isMember(counter, tap.owner)),
+        );
         if (!accepted.length && !discardMissing) return null;
         for (const tap of accepted) {
             if (receipts.has(tap.id)) continue;
@@ -122,11 +118,6 @@ export const WidgetSync = {
         bridge.acknowledge((discardMissing ? taps : accepted).map((tap) => tap.id));
         // Prune receipts on the next import, not after acknowledgement. A failed cleanup
         // write must not leave the in-memory count behind the saved count.
-        return counters.filter(
-            (counter) =>
-                counter.userId === 'guest' ||
-                counter.userId === scope.userId ||
-                counter.shares?.some((share) => share.userId === scope.userId && share.status === 'ACCEPTED'),
-        );
+        return counters.filter((counter) => counter.userId === 'guest' || isMember(counter, scope.userId));
     },
 };

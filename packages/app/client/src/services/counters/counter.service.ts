@@ -43,7 +43,6 @@ let unanswered: { request: string; key: string } | null = null;
 export const CounterService = {
     getAllLocal: CounterStorage.getAll,
     persist: CounterStorage.save,
-    clearLocal: CounterStorage.clear,
     getOrder: CounterStorage.getOrder,
     persistOrder: CounterStorage.saveOrder,
 

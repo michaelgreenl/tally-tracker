@@ -14,7 +14,6 @@ export type CounterMembersListRowProps = {
     username: string;
     disabled: boolean;
     onRemove?: () => void;
-    height: number;
     testID: string;
 };
 

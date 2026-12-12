@@ -10,6 +10,11 @@ export const isGuestEligible = (counter: ClientCounter) => counter.type !== 'SHA
 export const isGuestCounterLimitReached = (counters: readonly ClientCounter[]) =>
     counters.filter(isGuestEligible).length >= GUEST_COUNTER_CAP;
 
+// The account owns the counter or is an accepted member of it.
+export const isMember = (counter: ClientCounter, userId: string | null) =>
+    counter.userId === userId ||
+    (counter.shares ?? []).some((share) => share.userId === userId && share.status === 'ACCEPTED');
+
 export function orderCounters(counters: readonly ClientCounter[], ids: readonly string[]) {
     const positions = new Map(ids.map((id, index) => [id, index]));
     return [...counters].sort((a, b) => (positions.get(a.id) ?? ids.length) - (positions.get(b.id) ?? ids.length));
@@ -22,12 +27,7 @@ export const reconcileAuthenticatedCounters = (
     pending: readonly MutationCommand[] = [],
 ) => {
     const availableRemoteCounters = remoteCounters ?? [];
-    const eligibleLocal = localCounters.filter(
-        (counter) =>
-            counter.userId === 'guest' ||
-            counter.userId === userId ||
-            counter.shares?.some((share) => share.userId === userId && share.status === 'ACCEPTED'),
-    );
+    const eligibleLocal = localCounters.filter((counter) => counter.userId === 'guest' || isMember(counter, userId));
     const migratedLocal = eligibleLocal.map((counter) =>
         counter.userId === 'guest' ? { ...counter, userId } : counter,
     );

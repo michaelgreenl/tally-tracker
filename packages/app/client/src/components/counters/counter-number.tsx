@@ -8,9 +8,9 @@ import type { TextStyle } from 'react-native';
 
 const AnimatedText = Animated.createAnimatedComponent(Text);
 
-export type CounterNumberProps = { value: number; label?: string; testID?: string; style: TextStyle };
+export type CounterNumberProps = { value: number; testID?: string; style: TextStyle };
 
-export function CounterNumber({ value, label, testID, style }: CounterNumberProps) {
+export function CounterNumber({ value, testID, style }: CounterNumberProps) {
     const [transition, setTransition] = useState({ value, direction: 0 });
     const reduceMotion = useReducedMotion();
     if (value !== transition.value) setTransition({ value, direction: value < transition.value ? -1 : 1 });
@@ -18,12 +18,7 @@ export function CounterNumber({ value, label, testID, style }: CounterNumberProp
     const changed = transition.direction !== 0;
 
     return (
-        <View
-            accessible={Boolean(label)}
-            accessibilityLabel={label}
-            style={{ minWidth: 80, flexShrink: 1, overflow: 'hidden' }}
-            testID={testID}
-        >
+        <View style={{ minWidth: 80, flexShrink: 1, overflow: 'hidden' }} testID={testID}>
             <AnimatedText
                 key={value}
                 entering={!reduceMotion && changed ? (decreasing ? FadeInUp : FadeInDown).duration(180) : undefined}

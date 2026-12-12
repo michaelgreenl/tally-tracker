@@ -36,7 +36,7 @@ const isAfter = (a: HistoryDate, b: HistoryDate) =>
     Date.UTC(a.year, a.month - 1, a.day) > Date.UTC(b.year, b.month - 1, b.day);
 const twoDigits = (value: number) => String(value).padStart(2, '0');
 // The id of a date, for example 2026-11-18.
-export const dateId = ({ year, month, day }: HistoryDate) => `${year}-${twoDigits(month)}-${twoDigits(day)}`;
+const dateId = ({ year, month, day }: HistoryDate) => `${year}-${twoDigits(month)}-${twoDigits(day)}`;
 
 // The names of the weekdays, above the months.
 export function HistoryWeekdays({ counter }: { counter: ClientCounter }) {

@@ -41,9 +41,7 @@ export const AuthService = {
     },
 
     getAccessToken: tokenStorage.getAccessToken,
-    setAccessToken: tokenStorage.setAccessToken,
     getRefreshToken: tokenStorage.getRefreshToken,
-    setRefreshToken: tokenStorage.setRefreshToken,
 
     clearLocalAuth(scope = getSessionScope()) {
         return writeSession(scope, async () => {

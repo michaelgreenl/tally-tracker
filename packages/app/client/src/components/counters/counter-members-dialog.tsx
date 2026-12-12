@@ -236,7 +236,6 @@ export function CounterMembersDialog({
                                     username={member.username ?? 'participant'}
                                     disabled={removing}
                                     onRemove={canRemove ? confirmRemoval : undefined}
-                                    height={rowHeight}
                                     testID={`counter-member-${member.id}-remove`}
                                 >
                                     {row}

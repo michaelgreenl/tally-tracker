@@ -118,8 +118,4 @@ export const SyncQueue = {
             await this.save(queue.filter((command) => command.id !== id));
         });
     },
-
-    clear() {
-        return AsyncStorage.removeItem(QUEUE_KEY);
-    },
 };

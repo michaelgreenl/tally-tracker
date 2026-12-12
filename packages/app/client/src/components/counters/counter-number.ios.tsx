@@ -19,7 +19,7 @@ import { Text as NativeText } from '../shared/text';
 
 import type { CounterNumberProps } from './counter-number';
 
-export function CounterNumber({ value, label, testID, style }: CounterNumberProps) {
+export function CounterNumber({ value, testID, style }: CounterNumberProps) {
     const [transition, setTransition] = useState({ value, decreasing: false });
     const reduceMotion = useReducedMotion();
     if (value !== transition.value) setTransition({ value, decreasing: value < transition.value });
@@ -45,7 +45,7 @@ export function CounterNumber({ value, label, testID, style }: CounterNumberProp
                         monospacedDigit(),
                         lineLimit(1),
                         minimumScaleFactor(0.3),
-                        accessibilityLabel(label ?? String(value)),
+                        accessibilityLabel(String(value)),
                         contentTransition(reduceMotion ? 'opacity' : 'numericText', {
                             countsDown: transition.decreasing,
                         }),
