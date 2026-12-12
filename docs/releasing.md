@@ -35,11 +35,12 @@ To make an old version show the update screen, set `MIN_APP_VERSION` on Render, 
 
 `bun archive:ios` does these steps:
 
-1. It stops if the working tree has changes, or if a tag already uses the build number.
-2. It regenerates `ios/` with `expo prebuild --clean`.
-3. It archives a Release build within the CPU limits in [AGENTS.md](../AGENTS.md).
-4. It saves `Tally <version> (<build>).xcarchive` in `~/Library/Developer/Xcode/Archives/<date>/`. Xcode's Organizer lists archives from that folder.
-5. It adds a local annotated tag, `ios/<version>-<build>`, to the archived commit.
+1. It stops if the working tree has changes, if `origin/main` does not have the commit, or if a tag already uses the build number.
+2. It runs the widget checks of `bun test:widgets`. If a check fails, it stops.
+3. It regenerates `ios/` with `expo prebuild --clean`.
+4. It archives a Release build within the CPU limits in [AGENTS.md](../AGENTS.md).
+5. It saves `Tally <version> (<build>).xcarchive` in `~/Library/Developer/Xcode/Archives/<date>/`. Xcode's Organizer lists archives from that folder.
+6. It adds a local annotated tag, `ios/<version>-<build>`, to the archived commit.
 
 Reminders use `expo-notifications`. Its config plugin adds the Push Notifications entitlement, `aps-environment`, although Tally sends no push notifications. The signing profile must include that capability. The archive uses automatic signing with `-allowProvisioningUpdates`, which lets Xcode update the profile. If signing fails, enable Push Notifications for `com.tallytracker.app` in the Apple Developer account.
 

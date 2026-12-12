@@ -5,6 +5,11 @@ if [ -n "$(git status --porcelain)" ]; then
     echo 'Commit or stash your changes before you archive.' >&2
     exit 1
 fi
+# Releases come from main. Step 2 of docs/releasing.md pushes main, which updates origin/main.
+if ! git merge-base --is-ancestor HEAD origin/main; then
+    echo 'Archive a commit that is on main.' >&2
+    exit 1
+fi
 version=$(node -p "require('./app.json').expo.version")
 build=$(node -p "require('./app.json').expo.ios.buildNumber")
 tag="ios/$version-$build"
@@ -15,6 +20,8 @@ fi
 # Xcode's Organizer lists archives from this folder.
 archive="$HOME/Library/Developer/Xcode/Archives/$(date +%F)/Tally $version ($build).xcarchive"
 
+# Widget code runs while Tally is closed. Stop if its checks fail.
+sh scripts/test-widgets.sh
 expo prebuild --platform ios --clean
 xcodebuild archive -workspace ios/Tally.xcworkspace -scheme Tally -configuration Release \
     -destination 'generic/platform=iOS' -archivePath "$archive" -allowProvisioningUpdates \
