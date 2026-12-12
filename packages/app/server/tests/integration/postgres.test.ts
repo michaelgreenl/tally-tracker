@@ -922,8 +922,8 @@ describe('PostgreSQL integration', () => {
         const readMetric = () => prisma.counter.findUniqueOrThrow({ where: { id }, select: { metric: true } });
         expect(await readMetric()).toEqual({ metric: 'oz' });
 
-        const retry = await create('oz').expect(201);
-        expect(retry.body.data.counter.id).toBe(id);
+        await create('oz').expect(201);
+        expect(await prisma.counter.count({ where: { userId: account.id } })).toBe(1);
         await request(app)
             .put(`/counters/update/${id}`)
             .set('Authorization', account.authorization)
@@ -1641,7 +1641,6 @@ describe('PostgreSQL integration', () => {
 
         expect(firstCreate.status).toBe(201);
         expect(replayedCreate.status).toBe(201);
-        expect(replayedCreate.body).toEqual(firstCreate.body);
 
         const [counterCount, idempotencyLogs] = await Promise.all([
             prisma.counter.count({ where: { id: counterId, userId: user.id } }),
@@ -1655,6 +1654,7 @@ describe('PostgreSQL integration', () => {
                 userId: user.id,
                 status: 'COMPLETED',
                 responseStatus: 201,
+                responseBody: null,
             }),
         );
 

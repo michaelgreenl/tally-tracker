@@ -9,6 +9,7 @@ model IdempotencyLog {
     requestHash    String?           @map("request_hash")
     status         IdempotencyStatus @default(COMPLETED)
     responseStatus Int?              @map("response_status")
+    // The server no longer writes the body. Remove this column in a later release.
     responseBody   Json?             @map("response_body")
     createdAt      DateTime          @default(now()) @map("created_at")
     updatedAt      DateTime          @default(now()) @updatedAt @map("updated_at")

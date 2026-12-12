@@ -46,12 +46,6 @@ const hashRequest = (req: Request): string => {
     return createHash('sha256').update(JSON.stringify(payload)).digest('hex');
 };
 
-const toJsonValue = (body: unknown) => {
-    if (body === undefined) return Prisma.JsonNull;
-
-    return JSON.parse(JSON.stringify(body)) as Prisma.InputJsonValue;
-};
-
 const isUniqueConstraintError = (error: unknown): error is Prisma.PrismaClientKnownRequestError =>
     typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002';
 
@@ -84,9 +78,10 @@ const replayExisting = async <TBody>(
         return { status: OK_NO_CONTENT, replayed: true };
     }
 
+    // The apps read only the status of a replay, so a receipt keeps no body.
     return {
         status: existing.responseStatus,
-        body: existing.responseBody as TBody,
+        body: existing.responseStatus < 400 ? { success: true } : { success: false, message: REQUEST_FAILED_MESSAGE },
         replayed: true,
     };
 };
@@ -124,7 +119,6 @@ export const runIdempotentMutation = async <TBody>(
                 data: {
                     status: 'COMPLETED',
                     responseStatus: mutationResponse.status,
-                    responseBody: toJsonValue(mutationResponse.body),
                 },
             });
 

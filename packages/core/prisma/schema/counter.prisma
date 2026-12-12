@@ -42,6 +42,8 @@ model Counter {
     createdAt DateTime @default(now()) @map("created_at")
     updatedAt DateTime @updatedAt @map("updated_at")
 
+    // The counter list of an account and account deletion find counters by owner.
+    @@index([userId])
     @@map("counters")
 }
 
@@ -97,5 +99,7 @@ model CounterShare {
     updatedAt DateTime @updatedAt @map("updated_at")
 
     @@unique([counterId, userId])
+    // The counter list, the join limit, and account deletion find the shares of one account.
+    @@index([userId])
     @@map("counter_shares")
 }

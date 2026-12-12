@@ -33,7 +33,7 @@ sequenceDiagram
     API->>API: runIdempotentMutation()
 
     alt Replayed Idempotency Key
-        API-->>Writer: Original status and body, without a second emit
+        API-->>Writer: Original status, without a second emit
     else Fresh Mutation
         API->>Repo: increment({ counterId, userId, amount, at })
         Repo->>DB: Lock the counter row

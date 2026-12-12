@@ -351,7 +351,6 @@ describe('Counter Routes', () => {
             expect(first.status).toBe(OK);
             expect(second.status).toBe(OK);
             expect(counterRepository.put).toHaveBeenCalledTimes(1);
-            expect(second.body.data.counter.title).toBe('Saved Title');
         });
     });
 });

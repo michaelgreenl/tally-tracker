@@ -57,7 +57,7 @@ flowchart TB
     Data_Layer -- "Queries" --> Infrastructure
 ```
 
-Counter mutations run inside `IdempotencyService` transactions. A retry with the same key replays the stored response.
+Counter mutations run inside `IdempotencyService` transactions. A retry with the same key gets the status of the first request again.
 
 Google and Apple sign-in finish through `UserController.sendSession()`, the same session path as password login.
 

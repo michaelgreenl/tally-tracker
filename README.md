@@ -72,7 +72,7 @@ The [diagrams](docs/diagrams) show the data model, the client and server layers,
 
 - **Socket rooms:** Socket.io clients join rooms keyed by user ID.
 - **Broadcasting:** A shared counter increment locks the counter row, applies a due reset, records the change for History, and writes the new count. Then the server emits `counter-update` to the owner and accepted sharers.
-- **Duplicate protection:** Counter routes accept `X-Idempotency-Key`; completed duplicate requests replay the original mutation status and body without running the mutation again. Reusing a key for a different user/request returns `409`.
+- **Duplicate protection:** Counter routes accept `X-Idempotency-Key`; completed duplicate requests replay the original mutation status without running the mutation again. Reusing a key for a different user/request returns `409`.
 - **Cleanup jobs:** Server startup begins cleanup for expired refresh tokens and login-rate limits. Mutation receipts remain until account deletion.
 
 ## Tech Stack
