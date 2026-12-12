@@ -16,7 +16,6 @@ const counter = { id: 'counter-1', count: 2, updatedAt: '2026-11-18T09:00:00.000
 
 // A month and the sheet of one of its days use the hook with the same month.
 function mount() {
-    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     const root = createRoot(document.createElement('div'));
     function Probe({ shown }: { shown: ClientCounter }) {
         useCounterHistory(shown, { zone: 'UTC', minute: 0 }, 2026, 11, 0);
@@ -54,7 +53,6 @@ it('gives each change of a shared counter the name of its member', async () => {
         shown = useCounterHistory({ ...counter, id: 'shared-1' }, { zone: 'UTC', minute: 0 }, 2026, 11, 0);
         return null;
     }
-    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     const root = createRoot(document.createElement('div'));
     await act(async () => root.render(createElement(Probe)));
 

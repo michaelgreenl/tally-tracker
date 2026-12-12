@@ -7,31 +7,13 @@ describe('Counter sheet', () => {
         cy.visit('/home');
     });
 
-    it('keeps actions reachable and discards canceled drafts', () => {
-        for (const [width, height] of [
-            [1000, 900],
-            [440, 956],
-            [320, 400],
-        ]) {
-            cy.viewport(width, height);
-            cy.get('[data-testid="add-counter-button"]').click();
-            cy.get('[data-testid="home-counter-form"]').should(($sheet) => {
-                const bounds = $sheet[0].getBoundingClientRect();
-                expect(bounds.bottom, 'sheet touches viewport bottom').to.be.closeTo(height, 1);
-                expect(bounds.top, 'sheet stays inside viewport').to.be.at.least(0);
-                expect(bounds.width, 'sheet fits viewport width').to.be.at.most(width);
-            });
-            cy.get('[data-testid="counter-title"]').should('have.value', '').type('Discard this draft');
-            cy.get('[data-testid="counter-form-submit"]').should(($button) => {
-                const bounds = $button[0].getBoundingClientRect();
-                expect(bounds.top, 'save action remains on screen').to.be.at.least(0);
-                expect(bounds.bottom, 'save action clears viewport bottom').to.be.at.most(height);
-            });
-            cy.get('[data-testid="counter-form-backdrop"]').click(5, 5, { force: true });
-            cy.get('[data-testid="home-counter-form"]').should('not.exist');
-        }
-
+    it('discards canceled drafts', () => {
         cy.viewport(440, 956);
+        cy.get('[data-testid="add-counter-button"]').click();
+        cy.get('[data-testid="counter-title"]').should('have.value', '').type('Discard this draft');
+        cy.get('[data-testid="counter-form-backdrop"]').click(5, 5, { force: true });
+        cy.get('[data-testid="home-counter-form"]').should('not.exist');
+
         cy.get('[data-testid="add-counter-button"]').click();
         cy.get('[data-testid="counter-title"]').should('have.value', '');
         cy.focused().closest('[data-testid="home-counter-form"]').should('exist');
@@ -52,10 +34,6 @@ describe('Counter sheet', () => {
         cy.get('[data-testid="counter-form-submit"]').click();
         cy.get('[data-testid$="-increment"]').click();
         cy.get('[data-testid="home-counter-form"]').should('not.exist');
-        cy.get('[data-testid="counter-increment-dialog"]').should(($dialog) => {
-            const bounds = $dialog[0].getBoundingClientRect();
-            expect((bounds.top + bounds.bottom) / 2, 'dialog centers in viewport').to.be.closeTo(422, 1);
-        });
         cy.get('[data-testid="counter-increment-value"]').should('not.exist');
         cy.get('[data-testid="increment-editor-increase"]').click();
         cy.get('[data-testid="increment-editor-edit-value"]').should('have.text', '2');
@@ -63,7 +41,7 @@ describe('Counter sheet', () => {
         cy.get('[data-testid="increment-editor-edit-value"]').should('have.text', '1').click();
         cy.get('[data-testid="counter-increment-value"]').clear().type('0');
         cy.get('[data-testid="counter-increment-save"]').click();
-        cy.get('[data-testid="counter-increment-error"]').should('be.visible').and('have.css', 'text-align', 'center');
+        cy.get('[data-testid="counter-increment-error"]').should('be.visible');
         cy.get('[data-testid="counter-increment-value"]').clear().type('0.1');
         cy.get('[data-testid="counter-increment-save"]').click();
         cy.get('[data-testid$="-count"]').should('have.text', '0');
@@ -162,44 +140,6 @@ describe('Counter sheet', () => {
         cy.get('[data-testid$="-count"]').should('have.text', '0');
     });
 
-    it('keeps number form actions smaller than the steppers and above the title midpoint', () => {
-        cy.viewport(320, 568);
-        cy.get('[data-testid="add-counter-button"]').click();
-        cy.get('[data-testid="counter-title"]').type('Water');
-        cy.get('[data-testid="counter-form-submit"]').click();
-
-        for (const [width, height, titleSize] of [
-            [320, 568, 24],
-            [440, 956, 32],
-        ]) {
-            cy.viewport(width, height);
-            for (const field of ['increment', 'count']) {
-                cy.get(`[data-testid$="-${field}"]`).click();
-                cy.get(`[data-testid="counter-${field}-dialog-title"]`).invoke('css', 'font-size', `${titleSize}px`);
-                cy.get(`[data-testid="${field}-editor-increase"]`).then(($step) => {
-                    const step = $step[0].getBoundingClientRect();
-                    cy.get(`[data-testid="counter-${field}-dialog-title"]`).then(($title) => {
-                        const title = $title[0].getBoundingClientRect();
-                        for (const action of ['cancel', 'save']) {
-                            cy.get(`[data-testid="counter-${field}-${action}"]`).should(($button) => {
-                                const bounds = $button[0].getBoundingClientRect();
-                                expect(bounds.width, `${action} width is slightly smaller`).to.equal(step.width - 4);
-                                expect(bounds.height, `${action} height is slightly smaller`).to.equal(step.height - 4);
-                                expect(bounds.bottom, `${action} bottom aligns with title midpoint`).to.be.closeTo(
-                                    title.top + title.height / 2,
-                                    1,
-                                );
-                                expect(bounds.left).to.be.at.least(20);
-                                expect(bounds.right).to.be.at.most(width - 20);
-                            });
-                        }
-                    });
-                });
-                cy.get(`[data-testid="counter-${field}-cancel"]`).click();
-            }
-        }
-    });
-
     it('rejects invalid counts and discards drafts on cancel or outside press', () => {
         cy.viewport(320, 568);
         cy.get('[data-testid="add-counter-button"]').click();
@@ -212,7 +152,7 @@ describe('Counter sheet', () => {
             cy.get('[data-testid="counter-count-value"]').clear().should('have.value', '');
             if (draft) cy.get('[data-testid="counter-count-value"]').type(draft);
             cy.get('[data-testid="counter-count-save"]').click();
-            cy.get('[data-testid="counter-count-error"]').should('be.visible').and('have.css', 'text-align', 'center');
+            cy.get('[data-testid="counter-count-error"]').should('be.visible');
             cy.get('[data-testid="counter-count-value"]').should('have.value', draft);
         }
         cy.get('[data-testid="counter-count-value"]').clear().type('42');

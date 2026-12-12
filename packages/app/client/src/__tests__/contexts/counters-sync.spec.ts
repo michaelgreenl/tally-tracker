@@ -111,7 +111,6 @@ function Probe() {
 
 beforeEach(async () => {
     vi.clearAllMocks();
-    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     changeSession('account');
     bridge.values.clear();
     bridge.widgetTaps = [];
@@ -132,7 +131,6 @@ beforeEach(async () => {
 
 afterEach(async () => {
     await act(async () => root.unmount());
-    vi.unstubAllGlobals();
 });
 
 it('drops the queued changes of a counter that the account no longer has', async () => {

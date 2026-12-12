@@ -41,7 +41,6 @@ vi.mock('../../../contexts/counter-context', () => ({
 }));
 
 it('changes the count sign, clears draft errors, and saves a negative decimal change', async () => {
-    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     incrementCounter.mockResolvedValue({ success: true });
     const container = document.createElement('div');
     document.body.append(container);
@@ -92,6 +91,5 @@ it('changes the count sign, clears draft errors, and saves a negative decimal ch
     } finally {
         await act(async () => root.unmount());
         container.remove();
-        vi.unstubAllGlobals();
     }
 });

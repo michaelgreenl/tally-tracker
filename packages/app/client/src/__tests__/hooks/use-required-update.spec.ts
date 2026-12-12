@@ -13,7 +13,6 @@ vi.mock('expo-constants', () => ({
 vi.mock('../../infra/http/api', () => ({ APP_VERSION: '1.2.0', default: api.fetch }));
 
 async function requiredUpdate() {
-    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     let result: string | null = null;
     function Probe() {
         result = useRequiredUpdate();

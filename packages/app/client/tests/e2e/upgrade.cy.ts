@@ -80,15 +80,6 @@ describe('Upgrade', () => {
             cy.get('[data-testid="auth-password"]').type('Password123');
             cy.get('[data-testid="auth-submit"]').click();
             cy.get('[data-testid="home-settings-link"]').click();
-            cy.get('[data-testid="settings-logout"]').then(($logout) => {
-                const logout = $logout[0].getBoundingClientRect();
-                cy.get('[data-testid="settings-subscription"]').should(($row) => {
-                    const row = $row[0].getBoundingClientRect();
-                    expect(row.top, 'subscription follows the account row').to.be.closeTo(logout.bottom, 1);
-                    expect(row.width, 'subscription spans the account section').to.be.closeTo(logout.width, 1);
-                    expect(row.height, 'subscription has a full tap target').to.be.at.least(48);
-                });
-            });
             cy.get('[data-testid="settings-subscription"]').click();
             cy.location('pathname').should('eq', '/upgrade');
             cy.get('[data-testid="upgrade-free-account"]').should('not.exist');

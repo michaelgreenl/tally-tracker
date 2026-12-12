@@ -95,7 +95,6 @@ beforeEach(async () => {
     vi.resetAllMocks();
     storage.clear();
     secure.clear();
-    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     vi.stubGlobal('__DEV__', false);
     vi.stubGlobal('fetch', fetchMock);
     vi.stubEnv('EXPO_PUBLIC_REVENUECAT_IOS_API_KEY', '');

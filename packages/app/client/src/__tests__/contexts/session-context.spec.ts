@@ -56,7 +56,6 @@ function Probe() {
 beforeEach(async () => {
     changeSession();
     vi.resetAllMocks();
-    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     apiKey.mockReturnValue('');
     auth.getCachedUser.mockResolvedValue(basic);
     auth.getAccessToken.mockResolvedValue('access');
@@ -68,7 +67,6 @@ beforeEach(async () => {
 
 afterEach(async () => {
     await act(async () => root.unmount());
-    vi.unstubAllGlobals();
 });
 
 it('applies verified Premium access and later removes it after server revocation', async () => {

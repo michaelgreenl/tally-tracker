@@ -29,7 +29,6 @@ vi.mock('expo-haptics', () => ({
 }));
 
 it('gives feedback only for enabled presses and keeps counting when haptics are unavailable', async () => {
-    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     vi.mocked(Haptics.impactAsync).mockRejectedValue(new Error('Haptics unavailable'));
     const container = document.createElement('div');
     const root = createRoot(container);
@@ -58,6 +57,5 @@ it('gives feedback only for enabled presses and keeps counting when haptics are 
         expect(Haptics.impactAsync).toHaveBeenCalledExactlyOnceWith(Haptics.ImpactFeedbackStyle.Medium);
     } finally {
         await act(async () => root.unmount());
-        vi.unstubAllGlobals();
     }
 });

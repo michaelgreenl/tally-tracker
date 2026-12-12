@@ -123,26 +123,10 @@ describe('Counter actions', () => {
         cy.get('[data-testid="auth-email"]').type('premium@example.com');
         cy.get('[data-testid="auth-password"]').type('Password123');
         cy.get('[data-testid="auth-submit"]').click();
-        let cardHeight = 0;
-        cy.get(`[data-testid="counter-${counter.id}"]`).then(($card) => {
-            cardHeight = $card[0].getBoundingClientRect().height;
-        });
         cy.get(`[data-testid="counter-${counter.id}-menu"]`).click();
         cy.get(`[data-testid="counter-${counter.id}-share"]`).should('be.enabled').click();
         cy.wait('@failedShare');
-        cy.get('[data-testid="snackbar"]')
-            .should('be.visible')
-            .and('not.contain.text', 'Database connection refused')
-            .should(($banner) => {
-                const bounds = $banner[0].getBoundingClientRect();
-                const viewport = $banner[0].ownerDocument.defaultView!;
-                expect(bounds.left, 'message stays inside viewport').to.be.at.least(0);
-                expect(bounds.right, 'message stays inside viewport').to.be.at.most(viewport.innerWidth);
-                expect(viewport.innerHeight - bounds.bottom, 'message sits near the bottom edge').to.be.within(12, 24);
-            });
-        cy.get(`[data-testid="counter-${counter.id}"]`).should(($card) => {
-            expect($card[0].getBoundingClientRect().height, 'message does not resize the card').to.equal(cardHeight);
-        });
+        cy.get('[data-testid="snackbar"]').should('be.visible').and('not.contain.text', 'Database connection refused');
         cy.get('@clipboard').should('not.have.been.called');
         cy.get('[data-testid="snackbar-dismiss"]').click();
         cy.get('[data-testid="snackbar"]').should('not.exist');

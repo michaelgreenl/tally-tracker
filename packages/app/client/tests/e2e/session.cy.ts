@@ -29,7 +29,6 @@ for (const allDevices of [false, true]) {
         cy.get('[data-testid="settings-logout"]').click();
         cy.get('[data-testid="logout-all-devices"]').should('not.be.checked');
         if (allDevices) cy.get('[data-testid="logout-all-devices"]').click().should('be.checked');
-        cy.get('[data-testid="logout-confirm"]').screenshot(`logout-${allDevices ? 'all' : 'current'}-session`);
         cy.get('[data-testid="logout-confirm-submit"]').click();
         cy.wait('@logout').its('request.body.allDevices').should('eq', allDevices);
         cy.location('pathname').should('eq', '/login');

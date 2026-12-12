@@ -75,19 +75,11 @@ describe('RevenueCat entitlement verification', () => {
     });
 
     it('rejects malformed provider data instead of treating a missing expiration as lifetime access', async () => {
-        vi.stubGlobal(
-            'fetch',
-            vi.fn().mockResolvedValue(
-                Response.json({
-                    request_date_ms: now.getTime(),
-                    subscriber: {
-                        entitlements: { premium: { product_identifier: 'lifetime' } },
-                        subscriptions: {},
-                        non_subscriptions: {},
-                    },
-                }),
-            ),
-        );
+        // A lifetime purchase that is correct in each other way. Only the expiration is missing.
+        const customer = buildRevenueCatCustomer({ expiresAt: null });
+        const { expires_date: _missing, ...premium } = customer.subscriber.entitlements.premium;
+        const malformed = { ...customer, subscriber: { ...customer.subscriber, entitlements: { premium } } };
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(malformed)));
         await expect(fetchPremiumEntitlement('account-id')).rejects.toThrow();
     });
 });

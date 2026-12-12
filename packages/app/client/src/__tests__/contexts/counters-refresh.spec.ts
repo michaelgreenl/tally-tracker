@@ -61,7 +61,6 @@ function Probe() {
 
 beforeEach(async () => {
     vi.resetAllMocks();
-    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     vi.mocked(CounterService.getAllLocal).mockResolvedValue([local]);
     vi.mocked(CounterService.fetchRemote).mockResolvedValue([local]);
     root = createRoot(document.createElement('div'));
@@ -70,7 +69,6 @@ beforeEach(async () => {
 
 afterEach(async () => {
     await act(async () => root.unmount());
-    vi.unstubAllGlobals();
     vi.useRealTimers();
 });
 

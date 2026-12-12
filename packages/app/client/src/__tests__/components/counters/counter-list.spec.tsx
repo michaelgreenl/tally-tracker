@@ -44,14 +44,12 @@ vi.mock('react-native-reorderable-list', () => ({
 }));
 
 beforeEach(() => {
-    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     container = document.createElement('div');
     root = createRoot(container);
 });
 
 afterEach(async () => {
     await act(async () => root.unmount());
-    vi.unstubAllGlobals();
 });
 
 it('keeps the native refresh control mounted but inactive during reorder', async () => {

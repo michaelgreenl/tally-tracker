@@ -6,6 +6,7 @@ import { AppleSignIn } from '../../../components/auth/apple-sign-in.ios';
 import { GoogleButton } from '../../../components/auth/google-button.native';
 import { GoogleSignIn } from '../../../components/auth/google-sign-in';
 import { SignInMethods } from '../../../components/settings/sign-in-methods';
+import { ApiError } from '../../../infra/http/api';
 import { changeSession } from '../../../services/session/session-scope';
 import type { ReactNode } from 'react';
 import type { Root } from 'react-dom/client';
@@ -115,7 +116,6 @@ async function openMethods() {
 
 beforeEach(() => {
     vi.resetAllMocks();
-    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     vi.stubEnv('EXPO_PUBLIC_APPLE_SIGN_IN_ENABLED', 'true');
     vi.stubEnv('EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID', 'test.apps.googleusercontent.com');
     changeSession();
@@ -136,7 +136,6 @@ beforeEach(() => {
 afterEach(async () => {
     await act(async () => root.unmount());
     vi.unstubAllEnvs();
-    vi.unstubAllGlobals();
 });
 
 it('renders native sign-in buttons in the first commit and keeps them mounted across focus changes', async () => {
@@ -243,7 +242,7 @@ it.each(['apple', 'google'])(
     'keeps a failed %s connection open, then shows connected only after a successful retry',
     async (provider) => {
         const connect = provider === 'apple' ? mocks.connect : mocks.connectGoogle;
-        connect.mockResolvedValueOnce({ success: false, message: 'This account is already in use.' });
+        connect.mockRejectedValueOnce(new ApiError('This account is already in use.'));
         await openMethods();
         await press(`${provider}-sign-in`);
         expect(container.querySelector('[data-testid="sign-in-methods-error"]')).not.toBeNull();

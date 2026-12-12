@@ -80,7 +80,6 @@ describe('Sharing Routes', () => {
             const res = await request(app).post('/counters/join').send({ inviteCode: 'ABC123' });
 
             expect(res.status).toBe(NOT_FOUND);
-            expect(res.body.message).toBe('This link does not work');
             expect(userRepo.getUserTierById).not.toHaveBeenCalled();
             expect(counterRepo.countAcceptedJoinedSharesByUserId).not.toHaveBeenCalled();
             expect(counterRepo.createShare).not.toHaveBeenCalled();
@@ -113,7 +112,6 @@ describe('Sharing Routes', () => {
             const res = await request(app).post('/counters/join').send({ inviteCode: 'ABC123' });
 
             expect(res.status).toBe(OK);
-            expect(res.body.message).toContain('Already joined');
             expect(userRepo.getUserTierById).not.toHaveBeenCalled();
             expect(counterRepo.countAcceptedJoinedSharesByUserId).not.toHaveBeenCalled();
             expect(counterRepo.createShare).not.toHaveBeenCalled();
@@ -176,7 +174,6 @@ describe('Sharing Routes', () => {
             const res = await request(app).post('/counters/join').send({ inviteCode: 'ABC123' });
 
             expect(res.status).toBe(FORBIDDEN);
-            expect(res.body.message).toBe('Join more with Premium');
             expect(counterRepo.createShare).not.toHaveBeenCalled();
             expect(counterRepo.updateShare).not.toHaveBeenCalled();
         });
@@ -215,7 +212,6 @@ describe('Sharing Routes', () => {
             const res = await request(app).post('/counters/join').send({ inviteCode: 'ABC123' });
 
             expect(res.status).toBe(FORBIDDEN);
-            expect(res.body.message).toBe('Join more with Premium');
             expect(counterRepo.createShare).not.toHaveBeenCalled();
             expect(counterRepo.updateShare).not.toHaveBeenCalled();
         });

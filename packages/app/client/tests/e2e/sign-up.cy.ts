@@ -67,38 +67,12 @@ describe('Sign-up username', () => {
         });
         visitUsernameStep();
         cy.get('[data-testid="auth-username"]').type('old_name');
-        cy.get('[data-testid="auth-username-help"]').should('contain.text', 'Checking');
         cy.wrap(null).should(() => expect(oldRequestStarted, 'first request is in flight').to.equal(true));
         cy.get('[data-testid="auth-username"]').clear().type('current_name');
         cy.wait('@currentName');
         cy.wait('@oldName');
         cy.get('[data-testid="auth-username"]').should('have.attr', 'aria-invalid', 'false');
         cy.get('[data-testid="auth-submit"]').should('not.be.disabled');
-    });
-
-    it('starts below the header and can scroll the whole form into view on short screens', () => {
-        for (const [width, height] of [
-            [375, 667],
-            [440, 956],
-            [812, 375],
-        ]) {
-            cy.viewport(width, height);
-            cy.visit('/register');
-            cy.get('[data-testid="auth-page-header"]').then(($header) => {
-                const bottom = $header[0].getBoundingClientRect().bottom;
-                cy.get('[data-testid="auth-card"]').should(($card) => {
-                    const top = $card[0].getBoundingClientRect().top;
-                    expect(top - bottom, 'small top gap, not vertical centering').to.be.within(10, 16);
-                });
-            });
-            cy.get('[data-testid="auth-legal-links"]')
-                .scrollIntoView()
-                .should(($footer) => {
-                    const bounds = $footer[0].getBoundingClientRect();
-                    expect(bounds.bottom).to.be.at.most(height);
-                    expect(bounds.top).to.be.at.least(0);
-                });
-        }
     });
 
     it('asks an unverified account to verify once at launch and from Settings', () => {

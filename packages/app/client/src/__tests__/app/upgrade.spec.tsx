@@ -42,7 +42,6 @@ let container: HTMLDivElement;
 
 beforeEach(async () => {
     vi.resetAllMocks();
-    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     session.isPremium = false;
     session.user.tier = 'BASIC';
     session.user.emailVerified = true;
@@ -63,7 +62,6 @@ afterEach(async () => {
     await act(async () => root.unmount());
     container.remove();
     vi.restoreAllMocks();
-    vi.unstubAllGlobals();
 });
 
 it('keeps checkout available after a failed restore but blocks duplicate purchases after checkout', async () => {
