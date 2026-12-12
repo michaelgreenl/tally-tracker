@@ -36,12 +36,21 @@ describe('socket handshake refusals', () => {
         await import('../../../infra/socket/socket');
     });
 
-    it('refreshes an expired token and connects again one time', async () => {
-        await refuse('Expired token');
-        await refuse('Expired token');
+    it.each(['Expired token', 'Try again'])(
+        'checks the session after the refusal "%s", then connects again one time',
+        async (message) => {
+            let checked!: () => void;
+            checkAuth.mockImplementationOnce(
+                () => new Promise<undefined>((resolve) => (checked = () => resolve(undefined))),
+            );
+            await refuse(message);
+            const beforeCheck = socket.connect.mock.calls.length;
+            checked();
+            await refuse(message);
 
-        expect(socket.connect).toHaveBeenCalledTimes(1);
-    });
+            expect([beforeCheck, socket.connect.mock.calls.length]).toEqual([0, 1]);
+        },
+    );
 
     it('does not check the session after other refusals', async () => {
         await refuse('Invalid token');

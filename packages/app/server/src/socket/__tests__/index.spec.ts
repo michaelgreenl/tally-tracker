@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { io as createClient } from 'socket.io-client';
 
 import initializeIO from '../index.js';
+import * as userRepository from '../../db/repositories/user.repository.js';
 
 import type { AddressInfo } from 'net';
 import type { Server as HttpServer } from 'http';
@@ -227,6 +228,21 @@ describe('Socket server authentication', () => {
         const error = await connectExpectingError({ auth: { token } });
 
         expect(error.message).toBe('Expired token');
+    });
+
+    it('answers a browser that has only its refresh cookie as an expired token', async () => {
+        // The browser dropped the expired access cookie. The app refreshes the token and connects again.
+        const error = await connectExpectingError({ extraHeaders: { Cookie: 'refresh_token=refresh-123' } });
+
+        expect(error.message).toBe('Expired token');
+    });
+
+    it('asks the app to try again when the session check fails', async () => {
+        vi.mocked(userRepository.getUserAuthById).mockRejectedValueOnce(new Error('Connection timeout'));
+        const token = signAccessToken({ id: TEST_USER_ID, sessionVersion: 0 });
+        const error = await connectExpectingError({ auth: { token } });
+
+        expect(error.message).toBe('Try again');
     });
 
     it('rejects a token with a bad signature', async () => {

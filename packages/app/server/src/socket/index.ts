@@ -16,10 +16,12 @@ import { Server as HttpServer } from 'http';
 import type { Socket } from 'socket.io';
 
 const ACCESS_TOKEN_COOKIE = 'access_token';
+const REFRESH_TOKEN_COOKIE = 'refresh_token';
 const AUTH_ERROR = 'Not authenticated';
 const INVALID_TOKEN_ERROR = 'Invalid token';
-// The app refreshes an expired token and connects again. It does not try again after other refusals.
+// After these two answers, the app checks its session and connects again. It does not try again after other refusals.
 const EXPIRED_TOKEN_ERROR = 'Expired token';
+const RETRY_ERROR = 'Try again';
 
 type SocketAuthPayload = {
     token?: unknown;
@@ -32,10 +34,10 @@ const getHeaderValue = (value: string | string[] | undefined) => {
     return value;
 };
 
-const getCookieToken = (cookieHeader: string | undefined) => {
+const getCookieToken = (cookieHeader: string | undefined, name = ACCESS_TOKEN_COOKIE) => {
     if (!cookieHeader) return undefined;
 
-    const token = parseCookie(cookieHeader)[ACCESS_TOKEN_COOKIE];
+    const token = parseCookie(cookieHeader)[name];
     return token || undefined;
 };
 
@@ -56,7 +58,10 @@ const getAuthToken = (socket: Socket) => {
 
 const getVerifiedUserId = async (token: string) => {
     const decoded = jwtUtil.verify(token);
-    const user = await userRepository.getUserAuthById(decoded.id, decoded.sessionId);
+    // A database failure does not prove that the token is bad.
+    const user = await userRepository.getUserAuthById(decoded.id, decoded.sessionId).catch(() => {
+        throw new Error(RETRY_ERROR);
+    });
     if (!user || user.sessionVersion !== decoded.sessionVersion) throw new Error(INVALID_TOKEN_ERROR);
 
     return {
@@ -71,7 +76,9 @@ const authenticateSocket = async (socket: Socket, next: (error?: Error) => void)
     const token = getAuthToken(socket);
 
     if (!token) {
-        return next(new Error(AUTH_ERROR));
+        // A browser drops the access cookie when its token expires, and keeps the refresh cookie.
+        const refreshCookie = getCookieToken(getHeaderValue(socket.handshake.headers.cookie), REFRESH_TOKEN_COOKIE);
+        return next(new Error(refreshCookie ? EXPIRED_TOKEN_ERROR : AUTH_ERROR));
     }
 
     try {
@@ -81,8 +88,9 @@ const authenticateSocket = async (socket: Socket, next: (error?: Error) => void)
         Object.assign(socket.data, verified);
         return next();
     } catch (error) {
-        const expired = error instanceof jsonwebtoken.TokenExpiredError;
-        return next(new Error(expired ? EXPIRED_TOKEN_ERROR : INVALID_TOKEN_ERROR));
+        if (error instanceof jsonwebtoken.TokenExpiredError) return next(new Error(EXPIRED_TOKEN_ERROR));
+        const retry = error instanceof Error && error.message === RETRY_ERROR;
+        return next(new Error(retry ? RETRY_ERROR : INVALID_TOKEN_ERROR));
     }
 };
 

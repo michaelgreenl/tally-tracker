@@ -68,14 +68,16 @@ socket.on('disconnect', (reason) => {
     if (reason === 'io server disconnect') reconnect();
 });
 
-// The server refuses a handshake with an expired token, and then the socket stops. A session check refreshes the
-// token, so the app connects again. It tries one time until a connection works. Other refusals end there.
+// After a refusal, the socket stops. The server answers 'Expired token' for an expired token, and 'Try again' when
+// it cannot check the session. A session check refreshes the token, then the app connects again. It tries one time
+// until a connection works. Other refusals end there.
+const RETRIED_REFUSALS = ['Expired token', 'Try again'];
 let retried = false;
 socket.on('connect', () => {
     retried = false;
 });
 socket.on('connect_error', (error) => {
-    if (error.message !== 'Expired token' || retried) return;
+    if (!RETRIED_REFUSALS.includes(error.message) || retried) return;
     retried = true;
     reconnect();
 });
