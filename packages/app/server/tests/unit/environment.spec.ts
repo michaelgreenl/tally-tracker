@@ -14,7 +14,7 @@ const production = {
 
 describe('startup configuration', () => {
     it('keeps local development and test setup independent of production services', () => {
-        for (const NODE_ENV of [undefined, 'development', 'test']) {
+        for (const NODE_ENV of ['development', 'test']) {
             expect(() => validateEnvironment({ NODE_ENV })).not.toThrow();
         }
     });
@@ -45,6 +45,7 @@ describe('startup configuration', () => {
         ['PORT', '70000'],
         ['REVENUECAT_ALLOW_SANDBOX', 'yes'],
         ['NODE_ENV', 'prodution'],
+        ['NODE_ENV', undefined],
     ])('rejects invalid %s without exposing its value', (field, value) => {
         let message = '';
         try {

@@ -1,8 +1,8 @@
-import bcrypt from 'bcrypt';
 import request from 'supertest';
 import { beforeEach, expect, it, vi } from 'vitest';
 import app from '../../src/app.js';
 import prisma from '../../src/db/prisma.js';
+import { hashPassword } from '../../src/util/password.util.js';
 import {
     AppleAuthError,
     exchangeAppleCode,
@@ -38,7 +38,7 @@ const password = 'Existing-password1';
 
 async function existingAccount(email = 'existing@gmail.com') {
     const user = await prisma.user.create({
-        data: { email, password: await bcrypt.hash(password, 10), tier: 'PREMIUM' },
+        data: { email, password: await hashPassword(password), tier: 'PREMIUM' },
     });
     const login = await request(app).post('/users/login').send({ email, password, rememberMe: true }).expect(200);
     return { user, accessToken: login.body.data.accessToken as string };

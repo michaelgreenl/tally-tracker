@@ -124,6 +124,11 @@ export const login = async (
     if (!user?.password || !match) {
         return res.status(UNAUTHORIZED).json({ success: false, message: 'Wrong email or password' });
     }
+    // An account from before scrypt has a bcrypt hash. Its next sign-in saves a scrypt hash.
+    if (user.password.startsWith('$2')) {
+        const hash = await hashPassword(password);
+        if (await userRepository.replacePasswordHash(user.id, user.password, hash)) user.password = hash;
+    }
 
     return sendSession(user, rememberMe, res);
 };

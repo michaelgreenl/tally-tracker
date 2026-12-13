@@ -1,9 +1,9 @@
-import bcrypt from 'bcrypt';
+import { hashPassword } from '../../src/util/password.util.js';
 import { TEST_USER_ID } from './counter.fixture.js';
 
 import type { User } from '@prisma/client';
 
-const hashedPassword = bcrypt.hashSync('password123', 10);
+const hashedPassword = await hashPassword('password123');
 
 export const buildUser = (overrides: Partial<User> = {}): User => ({
     id: TEST_USER_ID,

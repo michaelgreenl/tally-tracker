@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
+import bcrypt from 'bcrypt';
 import { createServer } from 'node:http';
 import { Prisma } from '@prisma/client';
 import type { PrismaClient } from '@prisma/client';
@@ -1413,6 +1414,17 @@ describe('PostgreSQL integration', () => {
         const duplicate = await request(app).post('/users').send({ email: email.toUpperCase(), password });
         expect(duplicate.status).toBe(422);
         expect(await prisma.user.count({ where: { email: email.toLowerCase() } })).toBe(1);
+    });
+
+    it('moves a bcrypt password to scrypt at the next sign-in', async () => {
+        const email = `bcrypt.${randomUUID()}@example.com`;
+        const password = 'Integration-password1';
+        await prisma.user.create({ data: { email, password: await bcrypt.hash(password, 4) } });
+
+        await request(app).post('/users/login').send({ email, password }).expect(200);
+
+        expect((await prisma.user.findUniqueOrThrow({ where: { email } })).password).toMatch(/^scrypt-v1\$/);
+        await request(app).post('/users/login').send({ email, password }).expect(200);
     });
 
     it('consumes email codes and invalidates sessions after a password reset', async () => {

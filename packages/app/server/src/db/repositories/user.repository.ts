@@ -58,6 +58,10 @@ export const createUser = async ({
         data: { email, password, ...(username && { username, usernameKey: usernameKey(username) }) },
     });
 
+// Saves a new hash of the same password. It saves nothing when the password changed after the check.
+export const replacePasswordHash = async (id: string, from: string, to: string) =>
+    (await prisma.user.updateMany({ where: { id, password: from }, data: { password: to } })).count === 1;
+
 export const setUsername = (userId: string, username: string) =>
     withLockedUser(userId, async (user, tx) => {
         if (!user) return null;

@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { appVersionSchema } from '@tally/core';
 
 export function validateEnvironment(env: Record<string, string | undefined> = process.env) {
-    if (env.NODE_ENV && !['development', 'test', 'production'].includes(env.NODE_ENV)) {
+    // A missing value would turn off the production checks and limits with no error.
+    if (!['development', 'test', 'production'].includes(env.NODE_ENV ?? '')) {
         throw new Error('Invalid configuration: NODE_ENV');
     }
     if (env.NODE_ENV !== 'production') return;

@@ -1,4 +1,3 @@
-import bcrypt from 'bcrypt';
 import request from 'supertest';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import app from '../../src/app.js';
@@ -20,7 +19,7 @@ const google = (body = {}) =>
 
 async function existingAccount(email = 'existing@example.com') {
     const password = 'Existing-password1';
-    const user = await prisma.user.create({ data: { email, password: await bcrypt.hash(password, 10) } });
+    const user = await prisma.user.create({ data: { email, password: await hashPassword(password) } });
     const login = await request(app).post('/users/login').send({ email, password, rememberMe: true }).expect(200);
     return {
         user,
