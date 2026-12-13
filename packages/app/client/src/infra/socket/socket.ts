@@ -53,6 +53,22 @@ export const subscribeToPresence = (listener: () => void, onDisconnect: () => vo
     };
 };
 
+// While the server cannot answer, the app tries again after growing delays, until a connection works or the session
+// changes.
+const RETRY_DELAYS = [5_000, 15_000, 60_000];
+let retries = 0;
+let retryTimer: ReturnType<typeof setTimeout> | undefined;
+const retryLater = (retry: () => void) => {
+    const scope = getSessionScope();
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(
+        () => {
+            if (scope === getSessionScope()) retry();
+        },
+        RETRY_DELAYS[Math.min(retries++, RETRY_DELAYS.length - 1)],
+    );
+};
+
 const reconnect = () => {
     const scope = getSessionScope();
     if (!scope.userId) return;
@@ -61,7 +77,8 @@ const reconnect = () => {
         .then(() => {
             if (scope === getSessionScope()) connectSocket();
         })
-        .catch(() => undefined);
+        // During a server outage the refresh fails. A refused refresh ends the session, which stops the retries.
+        .catch(() => retryLater(reconnect));
 };
 
 socket.on('disconnect', (reason) => {
@@ -69,26 +86,17 @@ socket.on('disconnect', (reason) => {
 });
 
 // After a refusal, the socket stops. After 'Expired token', a session check refreshes the token, then the app connects
-// again. It tries one time until a connection works. After 'Try again', the server could not check the session, so the
-// app connects again after growing delays. Other refusals end there.
-const RETRY_DELAYS = [5_000, 15_000, 60_000];
+// again. It does this one time until a connection works. After 'Try again', the server could not check the session, so
+// the app connects again later. Other refusals end there.
 let retried = false;
-let retries = 0;
-let retryTimer: ReturnType<typeof setTimeout> | undefined;
 socket.on('connect', () => {
     retried = false;
     retries = 0;
+    clearTimeout(retryTimer);
 });
 socket.on('connect_error', (error) => {
     if (error.message === 'Try again') {
-        const scope = getSessionScope();
-        clearTimeout(retryTimer);
-        retryTimer = setTimeout(
-            () => {
-                if (scope === getSessionScope()) connectSocket();
-            },
-            RETRY_DELAYS[Math.min(retries++, RETRY_DELAYS.length - 1)],
-        );
+        retryLater(connectSocket);
         return;
     }
     if (error.message !== 'Expired token' || retried) return;

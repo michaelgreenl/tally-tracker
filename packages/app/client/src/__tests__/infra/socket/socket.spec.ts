@@ -31,7 +31,7 @@ const refuse = async (message: string) => {
 describe('socket handshake refusals', () => {
     beforeEach(async () => {
         vi.resetModules();
-        vi.clearAllMocks();
+        vi.resetAllMocks();
         handlers.clear();
         await import('../../../infra/socket/socket');
     });
@@ -52,20 +52,36 @@ describe('socket handshake refusals', () => {
         expect([beforeCheck, afterCheck, socket.connect.mock.calls.length]).toEqual([0, 1, 1]);
     });
 
-    it('keeps connecting again after a delay while the server cannot check the session', async () => {
+    it('connects again after growing delays while the server cannot check the session', async () => {
         vi.useFakeTimers();
+        // The session check fails too while the database is down.
+        checkAuth.mockRejectedValue(new Error('Server error'));
         try {
-            const refuseBusy = () => handlers.get('connect_error')!(new Error('Try again'));
-            refuseBusy();
-            // The database can still be down, so the app does not try again at once.
-            await vi.advanceTimersByTimeAsync(1_000);
-            const early = socket.connect.mock.calls.length;
-            await vi.advanceTimersByTimeAsync(59_000);
-            // The database is still down, so the next handshake gets the same answer.
-            refuseBusy();
-            await vi.advanceTimersByTimeAsync(60_000);
+            const connects: number[] = [];
+            for (const delay of [5_000, 15_000, 60_000, 60_000]) {
+                handlers.get('connect_error')!(new Error('Try again'));
+                await vi.advanceTimersByTimeAsync(delay - 1);
+                connects.push(socket.connect.mock.calls.length);
+                await vi.advanceTimersByTimeAsync(1);
+                connects.push(socket.connect.mock.calls.length);
+            }
 
-            expect([early, socket.connect.mock.calls.length]).toEqual([0, 2]);
+            expect(connects).toEqual([0, 1, 1, 2, 2, 3, 3, 4]);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('checks the session again after growing delays while the check fails', async () => {
+        vi.useFakeTimers();
+        // The token expired during a database outage. The refresh fails two times, then the database is back.
+        checkAuth.mockRejectedValueOnce(new Error('Server error')).mockRejectedValueOnce(new Error('Server error'));
+        try {
+            handlers.get('connect_error')!(new Error('Expired token'));
+            await vi.advanceTimersByTimeAsync(5_000 + 15_000);
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(socket.connect).toHaveBeenCalledTimes(1);
         } finally {
             vi.useRealTimers();
         }
