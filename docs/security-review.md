@@ -10,6 +10,7 @@ It does not certify production configuration or replace device and provider chec
 - Web Locks coordinate credential changes across browser tabs.
 - Logout closes private UI immediately and preserves unsent commands under their original account.
 - Default logout revokes only the current login, including its rotated refresh tokens and sockets.
+- The database keeps only a SHA-256 digest of each refresh token. A token from before this change stays a plain value until its next refresh or its expiry, 30 days at most.
 - Selecting “Log out all devices” revokes every account session. This option is off by default.
 - Failed remote logout does not block local sign-out. The client reports incomplete revocation.
 - Refresh rotation and revocation use account locks and transactions.
@@ -60,6 +61,16 @@ See [billing](billing.md) for credentials, sandbox isolation, and entitlement ru
 
 Email codes are hashed, expire, have attempt limits, and can be consumed only once.
 A password reset revokes existing sessions. Reusing the current password does not consume a valid recovery code.
+
+## Client address
+
+The sign-in limits count requests for each client address. A request reaches the server through Cloudflare and Render's proxy, and `trust proxy` in `app.ts` is the number of these proxies. To check the number after a deploy, send a few requests and read one header:
+
+```bash
+for i in 1 2 3 4; do curl -s -D - -o /dev/null https://tally-tracker-server.onrender.com/health | grep -i ratelimit-remaining; done
+```
+
+The number must decrease by 1 with each request. If it changes between unrelated values, the server counts a proxy address, and `trust proxy` is too small. Then add a made-up `X-Forwarded-For` header to the requests. The numbers must continue to decrease by 1. If they start again near the limit, a client can set its own address, and `trust proxy` is too large.
 
 ## Validation and monitoring
 

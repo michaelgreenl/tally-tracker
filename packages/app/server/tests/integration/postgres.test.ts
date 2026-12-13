@@ -16,6 +16,7 @@ import { digestEmailOtp } from '../../src/services/email-otp.service.js';
 import * as userRepository from '../../src/db/repositories/user.repository.js';
 import { MAX_HISTORY_CHANGES } from '../../src/db/repositories/counter.repository.js';
 import jwtUtil from '../../src/util/jwt.util.js';
+import { refreshTokenRowId } from '../../src/util/refresh-token.util.js';
 import { cleanup } from '../../src/db/cron.js';
 
 let app: Express;
@@ -812,7 +813,7 @@ describe('PostgreSQL integration', () => {
             }),
         ).toBe(1);
         await prisma.refreshToken.update({
-            where: { id: original },
+            where: { id: refreshTokenRowId(original) },
             data: { rotatedAt: new Date(Date.now() - 31_000) },
         });
         await refresh(original).expect(401);
@@ -823,6 +824,33 @@ describe('PostgreSQL integration', () => {
             .expect(401);
         expect(await prisma.refreshToken.count({ where: { sessionId } })).toBe(0);
         await request(app).get('/users/check-auth').set('Authorization', account.authorization).expect(200);
+    });
+
+    it('keeps only a digest of a refresh token, and does not accept the digest as a token', async () => {
+        const account = await sharingAccount('BASIC');
+        const login = await request(app)
+            .post('/users/login')
+            .send({ email: account.email, password: account.password, rememberMe: true })
+            .expect(200);
+        const sessionId = (jwtUtil.verify(login.body.data.accessToken) as { sessionId: string }).sessionId;
+        const row = await prisma.refreshToken.findFirstOrThrow({ where: { sessionId } });
+        const refresh = (token: string) => request(app).post('/users/refresh').set('Cookie', `refresh_token=${token}`);
+
+        expect(row.id).not.toBe(login.body.data.refreshToken);
+        await refresh(row.id).expect(401);
+        await refresh(login.body.data.refreshToken).expect(200);
+    });
+
+    it('refreshes a token from before the database kept only digests', async () => {
+        const account = await sharingAccount('BASIC');
+        const old = await prisma.refreshToken.create({
+            data: { userId: account.id, expiresAt: new Date(Date.now() + 60_000) },
+        });
+        const refresh = (refreshToken: string) => request(app).post('/users/refresh').send({ refreshToken });
+
+        const first = await refresh(old.id).expect(200);
+
+        await refresh(first.body.data.refreshToken).expect(200);
     });
 
     it('does not issue a refresh credential when logout wins the user lock', async () => {
@@ -1177,8 +1205,8 @@ describe('PostgreSQL integration', () => {
             .send({ email, password, rememberMe: true })
             .expect(200);
         const { accessToken, refreshToken } = login.body.data;
-        const versionOf = async (id: string) =>
-            (await prisma.refreshToken.findUniqueOrThrow({ where: { id } })).appVersion;
+        const versionOf = async (token: string) =>
+            (await prisma.refreshToken.findUniqueOrThrow({ where: { id: refreshTokenRowId(token) } })).appVersion;
         expect(await versionOf(refreshToken)).toBe('1.2.0');
 
         // An updated app reports its new version when it starts.
@@ -1674,7 +1702,9 @@ describe('PostgreSQL integration', () => {
         expect(bearerGet.body.data.counters).toHaveLength(1);
         expect(bearerGet.body.data.counters[0]).toEqual(expect.objectContaining({ id: counterId, userId: user.id }));
 
-        expect(await prisma.refreshToken.count({ where: { id: refreshToken, userId: user.id } })).toBe(1);
+        expect(
+            await prisma.refreshToken.count({ where: { id: refreshTokenRowId(refreshToken), userId: user.id } }),
+        ).toBe(1);
 
         const deletion = await request(app).delete('/users').set('Authorization', `Bearer ${accessToken}`);
         expect(deletion.status).toBe(200);

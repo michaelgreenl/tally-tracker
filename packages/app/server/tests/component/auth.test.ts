@@ -155,7 +155,7 @@ describe('Auth Routes', () => {
             expect(res.body.data).toMatchObject({
                 user: { id: TEST_USER_ID },
                 accessToken: expect.any(String),
-                refreshToken: TEST_REFRESH_TOKEN_ID,
+                refreshToken: expect.any(String),
             });
             expect(userRepository.createUser).toHaveBeenCalledWith(expect.objectContaining({ email: 'new@test.com' }));
             expect(issueEmailOtp).toHaveBeenCalledWith(
@@ -283,7 +283,11 @@ describe('Auth Routes', () => {
         it('should rotate tokens with valid refresh token', async () => {
             const oldToken = buildRefreshToken();
             const newToken = buildRefreshToken({ id: NEW_REFRESH_TOKEN_ID });
-            vi.mocked(tokenRepository.rotate).mockResolvedValue({ user: buildUser(), token: newToken });
+            vi.mocked(tokenRepository.rotate).mockResolvedValue({
+                user: buildUser(),
+                token: newToken,
+                refreshToken: NEW_REFRESH_TOKEN_ID,
+            });
 
             const res = await request(app).post('/users/refresh').send({ refreshToken: TEST_REFRESH_TOKEN_ID });
 

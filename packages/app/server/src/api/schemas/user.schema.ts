@@ -44,17 +44,13 @@ export const appleNotificationSchema = z.object({
     body: z.object({ payload: z.string().min(1).max(16384) }),
 });
 
-const refreshTokenBodySchema = z.object({
-    body: z
-        .object({
-            refreshToken: z.string().uuid().optional(),
-        })
-        .optional(),
-});
+// A token from before the database kept only digests is a UUID.
+const refreshToken = z.union([z.string().regex(/^[\w-]{43}$/), z.string().uuid()]).optional();
+const refreshTokenBodySchema = z.object({ body: z.object({ refreshToken }).optional() });
 
 export const refreshSchema = refreshTokenBodySchema;
 export const logoutSchema = z.object({
-    body: z.object({ refreshToken: z.string().uuid().optional(), allDevices: z.boolean().optional() }).optional(),
+    body: z.object({ refreshToken, allDevices: z.boolean().optional() }).optional(),
 });
 
 const codeSchema = z.string().regex(/^\d{6}$/, 'Code must contain six digits');

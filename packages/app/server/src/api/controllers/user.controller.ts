@@ -14,6 +14,7 @@ import { readAccessToken } from '../../util/access-token.util.js';
 import { appVersionOf } from '../../util/app-version.util.js';
 import jwt from '../../util/jwt.util.js';
 import { hashPassword, verifyPassword } from '../../util/password.util.js';
+import { newRefreshToken, refreshTokenRowId } from '../../util/refresh-token.util.js';
 import { Prisma } from '@prisma/client';
 
 import type { Request, Response } from 'express';
@@ -144,8 +145,10 @@ export const sendSession = async (user: User, rememberMe: boolean | undefined, r
         )
             return null;
         // Even a non-remembered login needs its own revocable session. Its refresh secret stays on the server.
+        const refreshToken = newRefreshToken();
         const token = await tx.refreshToken.create({
             data: {
+                id: refreshTokenRowId(refreshToken),
                 userId: user.id,
                 expiresAt: new Date(Date.now() + (rememberMe ? REFRESH_TOKEN_TTL : 24 * 60 * 60 * 1000)),
                 appVersion: appVersionOf(res.req),
@@ -160,7 +163,7 @@ export const sendSession = async (user: User, rememberMe: boolean | undefined, r
             // A remembered session gets the default lifetime, the same as a refreshed token.
             rememberMe ? undefined : '1d',
         );
-        return { user: toClientUser(current), accessToken, refreshToken: rememberMe ? token.id : undefined };
+        return { user: toClientUser(current), accessToken, refreshToken: rememberMe ? refreshToken : undefined };
     });
     if (!credentials) return res.status(UNAUTHORIZED).json({ success: false, message: 'Sign in again' });
     const { accessToken, refreshToken } = credentials;
@@ -198,7 +201,7 @@ export const refresh = async (
         return res.status(UNAUTHORIZED).json({ success: false, message: 'Invalid or expired refresh token' });
     }
 
-    const { user, token: newTokenRecord } = rotated;
+    const { user, token: newTokenRecord, refreshToken } = rotated;
     const accessToken = jwt.sign({
         id: user.id,
         sessionVersion: user.sessionVersion,
@@ -206,11 +209,11 @@ export const refresh = async (
     });
 
     res.cookie('access_token', accessToken, shortAccessCookieConfig);
-    res.cookie('refresh_token', newTokenRecord.id, refreshCookieConfig);
+    res.cookie('refresh_token', refreshToken, refreshCookieConfig);
 
     res.json({
         success: true,
-        data: { accessToken, refreshToken: newTokenRecord.id },
+        data: { accessToken, refreshToken },
     });
 };
 
