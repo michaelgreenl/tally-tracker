@@ -112,8 +112,10 @@ const ok = (): ActionResult => ({ success: true });
 const fail = (message: string): ActionResult => ({ success: false, message });
 
 export function CounterProvider({ children }: PropsWithChildren) {
-    const { sessionId } = useSession();
-    return <AccountCounters key={sessionId}>{children}</AccountCounters>;
+    const { sessionId, user } = useSession();
+    // On the web, a sign-in in another tab restores the account in this session. The account then starts again,
+    // so it does not show the guest counters before its load moves them.
+    return <AccountCounters key={`${sessionId}:${user?.id ?? ''}`}>{children}</AccountCounters>;
 }
 
 function AccountCounters({ children }: PropsWithChildren) {

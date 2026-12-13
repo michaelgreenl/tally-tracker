@@ -674,6 +674,22 @@ it('shows a guest counter in the account only after the load moves it', async ()
     await act(async () => finishFetch());
 });
 
+it('shows no guest counters in a web tab that follows the sign-in of another tab', async () => {
+    await act(async () => root.unmount());
+    await CounterStorage.save([{ ...initial, userId: 'guest' }]);
+    remote = [];
+    bridge.userId = null;
+    root = createRoot(document.createElement('div'));
+    await act(async () => root.render(createElement(CounterProvider, null, createElement(Probe))));
+    // Another tab signed in. This tab restores the account in the same session, and its first fetch is slow.
+    bridge.fetch.mockImplementationOnce(() => new Promise(() => {}));
+    bridge.userId = 'account';
+    await act(async () => root.render(createElement(CounterProvider, null, createElement(Probe))));
+
+    // A tap before the move would queue a change of a counter that the server does not have.
+    expect(state.counters).toEqual([]);
+});
+
 it('keeps widget taps when a newer refresh skips the save of the fetched counters', async () => {
     await act(async () => root.unmount());
     await CounterStorage.clear();
