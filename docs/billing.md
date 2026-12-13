@@ -40,9 +40,11 @@ Set these server-only values:
 | `REVENUECAT_SECRET_API_KEY` | A RevenueCat secret API key with access to the v1 customer lookup.       |
 | `REVENUECAT_ENTITLEMENT_ID` | The entitlement identifier configured in the RevenueCat project.       |
 | `REVENUECAT_WEBHOOK_SECRET` | At least 32 random characters.                                           |
-| `REVENUECAT_ALLOW_SANDBOX`  | `true` on the test backend. Leave `false` on the public release backend. |
+| `REVENUECAT_ALLOW_SANDBOX`  | `true` on the public release backend. See the paragraph below.           |
 
-Never add a secret key to an `EXPO_PUBLIC_` variable. Keep test and public release billing in separate RevenueCat projects and databases. This prevents sandbox purchases from replacing a customer's production entitlement snapshot.
+Never add a secret key to an `EXPO_PUBLIC_` variable. Keep test and public release billing in separate RevenueCat projects and databases. This keeps development purchases out of customer accounts.
+
+App Store, TestFlight, and App Review builds use the public release backend. TestFlight and App Review buy in the Apple sandbox. With `REVENUECAT_ALLOW_SANDBOX=false`, the server gives no Premium for a sandbox purchase, so App Review cannot unlock Premium. With `true`, each TestFlight tester can get Premium without a charge.
 
 Configure the RevenueCat webhook with:
 

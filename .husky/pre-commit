@@ -1,5 +1,8 @@
 #!/usr/bin/env sh
 
+# The local resource limits in AGENTS.md allow one Vitest worker.
+export VITEST_MAX_WORKERS=1
+
 echo "🛂 Running lint..."
 bun lint:all
 
