@@ -30,13 +30,17 @@ httpServer.listen(PORT, () => {
 // At a deploy, Render sends SIGTERM to the old server and stops it 30 seconds later. First, the open
 // requests finish and Sentry sends the queued errors. The timer stops the server before Render does.
 process.once('SIGTERM', () => {
-    // The Render log of a deploy shows the first line when the signal reaches node, and the second line when the open
-    // requests finished in time.
+    // The Render log of a deploy shows the first line when the signal reaches node. The second line shows how the
+    // server stopped: after every connection closed, or at the timer. With no second line, something else stopped it.
     console.log('SIGTERM received. The server stops after the open requests finish.');
-    setTimeout(() => process.exit(0), 25_000).unref();
-    io.close(async () => {
+    let stopping = false;
+    const stop = async (line: string) => {
+        if (stopping) return;
+        stopping = true;
         await flushSentry();
-        console.log('Server stopped.');
+        console.log(line);
         process.exit(0);
-    });
+    };
+    setTimeout(() => void stop('Server stopped by the timer.'), 25_000).unref();
+    io.close(() => void stop('Server stopped.'));
 });
