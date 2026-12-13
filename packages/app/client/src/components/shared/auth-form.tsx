@@ -1,8 +1,8 @@
 import { Link } from 'expo-router';
 import { forwardRef, useEffect, useState } from 'react';
-import { AccessibilityInfo, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
-import { Text, TextInput } from './text';
+import { Text, TextInput, announce } from './text';
 import { colors } from '../../theme/colors';
 import { fonts } from '../../theme/fonts';
 import { unstable_styles as webStyles } from './auth-form.module.css';
@@ -25,8 +25,7 @@ export function FieldLabel({ label, error, onErrorPress, style, testID }: FieldL
     // An alert speaks on iOS through Text. An error that is a button speaks from here.
     const spoken = onErrorPress && error ? error : '';
     useEffect(() => {
-        if (spoken && Platform.OS === 'ios')
-            AccessibilityInfo.announceForAccessibilityWithOptions(spoken, { queue: true });
+        if (spoken) announce(spoken);
     }, [spoken]);
     return (
         <View style={[styles.labelRow, style]}>

@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Text, TextInput } from '../shared/text';
+import { Text, TextInput, announce } from '../shared/text';
 import { colors } from '../../theme/colors';
 import { fonts } from '../../theme/fonts';
 import { useSession } from '../../contexts/session-context';
@@ -114,7 +114,10 @@ export function AuthScreen({ mode }: AuthScreenProps) {
         if (submitDisabled) return;
         if (completingRegistration) {
             if (!parsedUsername.success) {
-                setErrorMessage(parsedUsername.error.issues[0].message);
+                const message = parsedUsername.error.issues[0].message;
+                // The line under the field shows the error of a name. Only an empty field has no line.
+                setErrorMessage(username ? '' : message);
+                if (username) announce(message);
                 usernameInputRef.current?.focus();
                 return;
             }
@@ -123,8 +126,10 @@ export function AuthScreen({ mode }: AuthScreenProps) {
             const result = await session.setUsername(username);
             setPasswordLoading(false);
             if (!result.success) {
-                if (result.code === 'USERNAME_TAKEN') setAvailability({ username, available: false });
-                setErrorMessage(result.message);
+                if (result.code === 'USERNAME_TAKEN') {
+                    setAvailability({ username, available: false });
+                    announce(result.message);
+                } else setErrorMessage(result.message);
                 return;
             }
             router.replace(inviteCode ? { pathname: '/join', params: { code: inviteCode } } : '/home');

@@ -16,6 +16,11 @@ import type { StyleProp, TextStyle } from 'react-native';
 // Styles hold the design size. `allowFontScaling={false}` keeps the design size.
 const Nested = createContext(false);
 
+// VoiceOver reads `message`. iOS gives the alert role and live regions no announcement.
+export function announce(message: string) {
+    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibilityWithOptions(message, { queue: true });
+}
+
 function fixedSize(style: StyleProp<TextStyle>, fallback?: number): StyleProp<TextStyle> {
     if (FONT_SCALE === 1) return style;
     const flat = StyleSheet.flatten(style) ?? {};
@@ -33,8 +38,7 @@ export function Text({ allowFontScaling, style, ...props }: ComponentProps<typeo
     // iOS gives the alert role no announcement, so VoiceOver gets the text of an alert from here.
     const alert = props.accessibilityRole === 'alert' && typeof props.children === 'string' ? props.children : '';
     useEffect(() => {
-        if (alert && Platform.OS === 'ios')
-            AccessibilityInfo.announceForAccessibilityWithOptions(alert, { queue: true });
+        if (alert) announce(alert);
     }, [alert]);
     return (
         <Nested value={true}>

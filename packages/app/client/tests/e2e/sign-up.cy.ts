@@ -37,6 +37,7 @@ describe('Sign-up username', () => {
         cy.get('[data-testid="auth-username"]').type('ab');
         cy.get('[data-testid="auth-submit"]').click();
         cy.get('[data-testid="auth-username"]').should('have.focus').and('have.attr', 'aria-invalid', 'true');
+        cy.get('[data-testid="auth-error"]').should('not.exist');
         cy.get('@availability.all').should('have.length', 0);
         cy.get('[data-testid="auth-username"]').clear().type('taken_name');
         cy.wait('@availability');
@@ -51,6 +52,7 @@ describe('Sign-up username', () => {
         cy.get('[data-testid="auth-username"]')
             .should('have.value', 'new_name')
             .and('have.attr', 'aria-invalid', 'true');
+        cy.get('[data-testid="auth-error"]').should('not.exist');
         cy.get('[data-testid="auth-submit"]').should('be.disabled');
         cy.get('[data-testid="auth-username"]').type('_2');
         cy.wait('@availability');

@@ -1,16 +1,16 @@
 export const legalDocuments = {
     privacy: {
         title: 'Privacy Policy',
-        updated: 'July 8, 2026',
+        updated: 'December 13, 2026',
         introduction:
             'Tally is a cross-platform counter app. This policy explains the information Tally handles when you use the app.',
         sections: [
             {
                 title: 'Information the app handles',
                 paragraphs: [
-                    'Account information, such as the email address used to create or sign in to an account.',
+                    'Account information, such as the email address used to create or sign in to an account, your username, and your purchase status.',
                     'Authentication records, such as password hashes, access tokens, and refresh tokens.',
-                    'Counter data, such as counter titles, counts, colors, invite codes, and sharing relationships.',
+                    'Counter data, such as counter titles, counts, colors, invite codes, sharing relationships, and the time and member of each count change.',
                     'Local guest data stored on your device when you use the app without signing in.',
                     'Diagnostic information needed to operate, secure, and troubleshoot the service, such as app version, device or browser details, operating system, error stack traces, request path, and event timestamps.',
                 ],
@@ -25,6 +25,7 @@ export const legalDocuments = {
                 title: 'Sharing',
                 paragraphs: [
                     'Tally does not sell personal information. Information may be processed by infrastructure and service providers that help operate features you use, such as hosting, database, authentication, app-store, payment, or diagnostics services.',
+                    "Members of a shared counter can see each other's username, when each member has the app open, and each count change with its time.",
                     'Diagnostics are used for crash and error reporting. Tally does not intentionally send passwords, authentication tokens, or counter contents in diagnostic events.',
                 ],
             },
@@ -32,6 +33,7 @@ export const legalDocuments = {
                 title: 'Retention and deletion',
                 paragraphs: [
                     'Account data is kept while your account is active or as needed to operate and secure the service. You can request account deletion from the Delete Account page. Guest data stored locally on your device can be removed by deleting the app or clearing app data.',
+                    "After you delete your account, the count changes that you made in another person's shared counter stay in its history without your name.",
                 ],
             },
             {
@@ -128,7 +130,7 @@ export const legalDocuments = {
     },
     'delete-account': {
         title: 'Delete Account',
-        updated: 'July 6, 2026',
+        updated: 'December 13, 2026',
         introduction:
             'You can delete your Tally account and associated account data from the app, or request deletion if you cannot access the app. Deletion removes account access and server-side data linked to the account, including saved counters, sharing relationships, and active sessions.',
         sections: [
@@ -152,6 +154,7 @@ export const legalDocuments = {
                 title: 'What may remain',
                 paragraphs: [
                     'Some operational records may be retained for a limited time when needed for security, fraud prevention, legal compliance, or debugging. Guest counters stored only on your device are removed by deleting the app or clearing app data.',
+                    "The count changes that you made in another person's shared counter stay in its history without your name.",
                 ],
             },
         ],
