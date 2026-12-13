@@ -78,7 +78,14 @@ const HistoryMonth = memo(function HistoryMonth({
     onSelect,
     onStatus,
 }: HistoryMonthProps) {
-    const history = useCounterHistory(counter, rule, year, month, version);
+    const history = useCounterHistory(
+        counter,
+        rule,
+        year,
+        month,
+        version,
+        year === today.year && month === today.month,
+    );
     const summaries = history.complete
         ? monthSummaries(counter, rule, history.changes, history.countBefore, year, month)
         : NO_SUMMARIES;
@@ -163,7 +170,15 @@ function CounterHistory({ counter }: { counter: ClientCounter }) {
         leave.current = () => navigation.dispatch(data.action);
     });
     // The changes for the sheet, from the month of its day.
-    const history = useCounterHistory(counter, rule, (day ?? today).year, (day ?? today).month, version);
+    const shownDay = day ?? today;
+    const history = useCounterHistory(
+        counter,
+        rule,
+        shownDay.year,
+        shownDay.month,
+        version,
+        shownDay.year === today.year && shownDay.month === today.month,
+    );
     const others = counters.filter((item) => item.id !== counter.id);
     const cellWidth = (Math.min(width, MAX_WIDTH) - 2 * PADDING) / 7;
     const loads = Object.values(statuses);

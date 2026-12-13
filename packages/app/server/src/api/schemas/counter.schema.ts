@@ -113,6 +113,7 @@ export const getChangesSchema = z.object({
         .object({
             from: z.iso.datetime(),
             to: z.iso.datetime(),
+            after: changeIdSchema.optional(),
         })
         .refine(({ from, to }) => {
             const range = Date.parse(to) - Date.parse(from);

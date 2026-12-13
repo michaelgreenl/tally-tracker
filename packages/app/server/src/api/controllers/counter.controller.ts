@@ -5,7 +5,6 @@ import {
     FORBIDDEN,
     NOT_FOUND,
     CONFLICT,
-    UNPROCESSABLE_ENTITY,
     REQUEST_FAILED_MESSAGE,
     BASIC_HISTORY_MONTHS,
 } from '@tally/core';
@@ -233,7 +232,7 @@ const basicHistoryStart = (now = Date.now()) => {
 };
 
 export const changes = async (req: Request, res: Response<CounterChangesResponse>) => {
-    const { from, to } = req.query as { from: string; to: string };
+    const { from, to, after } = req.query as { from: string; to: string; after?: string };
     if (new Date(from).getTime() < basicHistoryStart()) {
         const user = await userRepository.getUserTierById(req.user!.id);
         if (user?.tier !== 'PREMIUM') {
@@ -245,11 +244,9 @@ export const changes = async (req: Request, res: Response<CounterChangesResponse
         userId: req.user!.id,
         from: new Date(from),
         to: new Date(to),
+        after: after === undefined ? undefined : BigInt(after),
     });
     if (!history) return res.status(NOT_FOUND).json({ success: false, message: REQUEST_FAILED_MESSAGE });
-    if (history === 'too-large') {
-        return res.status(UNPROCESSABLE_ENTITY).json({ success: false, message: REQUEST_FAILED_MESSAGE });
-    }
     res.json({ success: true, data: history });
 };
 

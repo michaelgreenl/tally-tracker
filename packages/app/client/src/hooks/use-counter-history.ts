@@ -40,21 +40,44 @@ async function pendingChanges(counter: ClientCounter): Promise<HistoryChange[]> 
         });
 }
 
+// Follows `value` at most once in each `wait` ms.
+function useThrottled<T>(value: T, wait: number) {
+    const [shown, setShown] = useState(() => ({ value, at: Date.now() }));
+    useEffect(() => {
+        if (shown.value === value) return;
+        const timer = setTimeout(() => setShown({ value, at: Date.now() }), Math.max(0, shown.at + wait - Date.now()));
+        return () => clearTimeout(timer);
+    }, [value, wait, shown]);
+    return shown.value;
+}
+
 // The changes of a counter for one month. They load again when the server changed the counter,
 // when a tap on this device changed its count, when its reset rule changed, and when `version`
 // changes. The page gives a new version after it saves an edit. A refresh gives a new object
 // for each counter, so the object does not start a load.
-export function useCounterHistory(counter: ClientCounter, rule: DayRule, year: number, month: number, version: number) {
+// `live` is true for the month that has the current time. A tap adds its change at the current time, so each
+// count change loads only that month again. The other months follow a count change at most once in 30 s. That
+// is enough for an edit of another member and for a late tap of a device that was offline.
+export function useCounterHistory(
+    counter: ClientCounter,
+    rule: DayRule,
+    year: number,
+    month: number,
+    version: number,
+    live: boolean,
+) {
     const key = `${counter.id}:${year}-${month}`;
     const [shown, setShown] = useState<Shown | null>(null);
+    const current = `${counter.count},${counter.updatedAt}`;
+    const earlier = useThrottled(current, 30_000);
+    const state = live ? current : earlier;
     // One object for each load. The answer of an earlier load does not count.
     const load = useMemo(
         () => ({}),
         // eslint-disable-next-line react-hooks/exhaustive-deps
         [
             counter.id,
-            counter.count,
-            counter.updatedAt,
+            state,
             counter.resetInterval,
             counter.resetWeekday,
             counter.resetMonthDay,
@@ -72,7 +95,7 @@ export function useCounterHistory(counter: ClientCounter, rule: DayRule, year: n
         const { from, to } = monthRange(counter, rule, year, month);
         void (async () => {
             const failed = failures.get(counter.id);
-            const request = [counter.id, from, to, version, counter.count, counter.updatedAt].join();
+            const request = [counter.id, from, to, version, state].join();
             const answering =
                 requests.get(request) ??
                 CounterService.changes(counter.id, from, to)

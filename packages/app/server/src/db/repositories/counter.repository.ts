@@ -370,26 +370,31 @@ export const increment = async (
         .then(serializeCounter);
 };
 
-// The most changes that one History answer sends. It is far more than a person makes in the longest range
-// that History reads, and it keeps one read small.
+// The most changes that one History answer sends, which keeps one read small. A range with more changes sends the
+// rest in more answers.
 export const MAX_HISTORY_CHANGES = 20_000;
 
-// The changes of a counter in a time range, the earliest first. `to` is not in the range.
+// The changes of a counter in a time range, the earliest first. `to` is not in the range. `after` continues a
+// range from the last change of the answer before: `from` is the time of that change, and `after` is its ID.
 const readChanges = async (
-    { counterId, userId, from, to }: { counterId: string; userId: string; from: Date; to: Date },
+    { counterId, userId, from, to, after }: { counterId: string; userId: string; from: Date; to: Date; after?: bigint },
     db: DbClient,
 ) => {
     const counter = await getByIdOrShare({ counterId, userId }, db);
 
     if (!counter) return null;
 
-    const changes = await db.counterChange.findMany({
-        where: { counterId, at: { gte: from, lt: to } },
+    const rows = await db.counterChange.findMany({
+        where: {
+            counterId,
+            at: { gte: from, lt: to },
+            ...(after !== undefined && { NOT: { at: from, id: { lte: after } } }),
+        },
         orderBy: [{ at: 'asc' }, { id: 'asc' }],
         select: { id: true, amount: true, at: true, userId: true },
         take: MAX_HISTORY_CHANGES + 1,
     });
-    if (changes.length > MAX_HISTORY_CHANGES) return 'too-large' as const;
+    const changes = rows.slice(0, MAX_HISTORY_CHANGES);
     // The members of a shared counter see who made each change. The answer has each name once.
     const members =
         counter.type === 'SHARED'
@@ -414,6 +419,7 @@ const readChanges = async (
         })),
         ...(members && { usernames: Object.fromEntries(members.map(({ id, username }) => [id, username])) }),
         countBefore: later ? addCounterAmount(counter.count, -Number(later._sum.amount ?? 0)) : null,
+        ...(rows.length > MAX_HISTORY_CHANGES && { more: true as const }),
     };
 };
 

@@ -111,3 +111,30 @@ describe('CounterService.editChanges', () => {
         expect(keys).toEqual(['key-1', 'key-1', 'key-2']);
     });
 });
+
+describe('CounterService.changes', () => {
+    it('reads a range with more changes than one answer in parts', async () => {
+        const first = { id: '1', amount: 1, at: '2026-01-05T00:00:01.000Z', userId: 'ana' };
+        const second = { id: '2', amount: 1, at: '2026-01-05T00:00:02.000Z', userId: 'ben' };
+        vi.mocked(apiFetch)
+            .mockReset()
+            .mockResolvedValueOnce({
+                success: true,
+                data: { changes: [first], usernames: { ana: 'Ana' }, countBefore: 0, more: true },
+            })
+            .mockResolvedValueOnce({
+                success: true,
+                data: { changes: [second], usernames: { ben: 'Ben' }, countBefore: 1 },
+            });
+
+        const response = await CounterService.changes('counter-1', Date.UTC(2026, 0, 1), Date.UTC(2026, 1, 1));
+
+        expect(response.data).toEqual({
+            changes: [first, second],
+            usernames: { ana: 'Ana', ben: 'Ben' },
+            countBefore: 0,
+        });
+        const next = new URLSearchParams(String(vi.mocked(apiFetch).mock.calls[1][0]).split('?')[1]);
+        expect([next.get('from'), next.get('after')]).toEqual([first.at, first.id]);
+    });
+});

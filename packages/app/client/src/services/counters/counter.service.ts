@@ -61,12 +61,26 @@ export const CounterService = {
     },
 
     // The count changes of a counter in a time range. The times are epoch milliseconds.
-    changes(counterId: string, from: number, to: number, sessionScope = getSessionScope()) {
-        const range = new URLSearchParams({ from: new Date(from).toISOString(), to: new Date(to).toISOString() });
-        return apiFetch<CounterChangesResponse>(`/counters/${counterId}/changes?${range}`, {
-            method: 'GET',
-            sessionScope,
-        });
+    async changes(counterId: string, from: number, to: number, sessionScope = getSessionScope()) {
+        const read = (start: string, after?: string) => {
+            const range = new URLSearchParams({ from: start, to: new Date(to).toISOString(), ...(after && { after }) });
+            return apiFetch<CounterChangesResponse>(`/counters/${counterId}/changes?${range}`, {
+                method: 'GET',
+                sessionScope,
+            });
+        };
+        const response = await read(new Date(from).toISOString());
+        if (!response.data) return response;
+        // One answer has a limit. A range with more changes comes in more answers.
+        let { changes, usernames, more } = response.data;
+        while (more) {
+            const last = changes[changes.length - 1];
+            const part = (await read(last.at, last.id)).data;
+            changes = [...changes, ...(part?.changes ?? [])];
+            usernames = usernames && { ...usernames, ...part?.usernames };
+            more = part?.more;
+        }
+        return { ...response, data: { ...response.data, changes, usernames, more } };
     },
 
     // The history of a counter is on the server only, so an edit does not wait in the sync queue.

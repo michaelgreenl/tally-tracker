@@ -490,7 +490,7 @@ describe('PostgreSQL integration', () => {
         await tap(5).expect(200);
     });
 
-    it('refuses a History read with more changes than one answer sends', async () => {
+    it('sends a History range with more changes than one answer in parts', async () => {
         const account = await sharingAccount('PREMIUM');
         const created = await request(app)
             .post('/counters')
@@ -502,12 +502,20 @@ describe('PostgreSQL integration', () => {
             INSERT INTO counter_changes (counter_id, amount, at)
             SELECT ${counterId}, 1, timestamp '2026-01-05 00:00:00' + g * interval '1 second'
             FROM generate_series(1, ${MAX_HISTORY_CHANGES + 1}::int) AS g`;
+        const read = (query: Record<string, string>) =>
+            request(app)
+                .get(`/counters/${counterId}/changes`)
+                .set('Authorization', account.authorization)
+                .query({ to: '2026-02-01T00:00:00.000Z', ...query })
+                .expect(200);
 
-        await request(app)
-            .get(`/counters/${counterId}/changes`)
-            .set('Authorization', account.authorization)
-            .query({ from: '2026-01-01T00:00:00.000Z', to: '2026-02-01T00:00:00.000Z' })
-            .expect(422);
+        const first = await read({ from: '2026-01-01T00:00:00.000Z' });
+        const last = first.body.data.changes[MAX_HISTORY_CHANGES - 1];
+        const rest = await read({ from: last.at, after: last.id });
+
+        expect(first.body.data.more).toBe(true);
+        expect(rest.body.data.changes).toHaveLength(1);
+        expect(rest.body.data.more).toBeUndefined();
     });
 
     it('keeps the count of a counter whose reset rule went away apart from its earlier changes', async () => {

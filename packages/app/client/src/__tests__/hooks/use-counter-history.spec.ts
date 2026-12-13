@@ -18,8 +18,8 @@ const counter = { id: 'counter-1', count: 2, updatedAt: '2026-11-18T09:00:00.000
 function mount() {
     const root = createRoot(document.createElement('div'));
     function Probe({ shown }: { shown: ClientCounter }) {
-        useCounterHistory(shown, { zone: 'UTC', minute: 0 }, 2026, 11, 0);
-        useCounterHistory(shown, { zone: 'UTC', minute: 0 }, 2026, 11, 0);
+        useCounterHistory(shown, { zone: 'UTC', minute: 0 }, 2026, 11, 0, true);
+        useCounterHistory(shown, { zone: 'UTC', minute: 0 }, 2026, 11, 0, true);
         return null;
     }
     return (shown: ClientCounter) => act(async () => root.render(createElement(Probe, { shown })));
@@ -50,7 +50,7 @@ it('gives each change of a shared counter the name of its member', async () => {
     });
     let shown: ReturnType<typeof useCounterHistory> | undefined;
     function Probe() {
-        shown = useCounterHistory({ ...counter, id: 'shared-1' }, { zone: 'UTC', minute: 0 }, 2026, 11, 0);
+        shown = useCounterHistory({ ...counter, id: 'shared-1' }, { zone: 'UTC', minute: 0 }, 2026, 11, 0, true);
         return null;
     }
     const root = createRoot(document.createElement('div'));
@@ -63,7 +63,7 @@ it('keeps a month locked after a failed save until a load from after the failure
     const locked = { ...counter, id: 'counter-locked' };
     const shown: Record<string, ReturnType<typeof useCounterHistory>> = {};
     function Page({ name, version }: { name: string; version: number }) {
-        shown[name] = useCounterHistory(locked, { zone: 'UTC', minute: 0 }, 2026, 11, version);
+        shown[name] = useCounterHistory(locked, { zone: 'UTC', minute: 0 }, 2026, 11, version, true);
         return null;
     }
     // The page asks for the month before the save. The answer comes late, and it does not have the save.
@@ -89,7 +89,7 @@ it('keeps an answer from before a failed save out of the cached month', async ()
     const edited = { ...counter, id: 'counter-cached' };
     const shown: Record<string, ReturnType<typeof useCounterHistory>> = {};
     function Page({ name, version }: { name: string; version: number }) {
-        shown[name] = useCounterHistory(edited, { zone: 'UTC', minute: 0 }, 2026, 11, version);
+        shown[name] = useCounterHistory(edited, { zone: 'UTC', minute: 0 }, 2026, 11, version, true);
         return null;
     }
     const answer = (id: string) => ({
@@ -122,4 +122,26 @@ it('loads a month again only when the counter changed', async () => {
     expect(changes).toHaveBeenCalledOnce();
     await show({ ...counter, count: 3 });
     expect(changes).toHaveBeenCalledTimes(2);
+});
+
+it('loads a month without the current time again at most once in 30 s while the count changes', async () => {
+    vi.useFakeTimers();
+    try {
+        const tapped = { ...counter, id: 'counter-earlier' };
+        const root = createRoot(document.createElement('div'));
+        function Probe({ shown }: { shown: ClientCounter }) {
+            useCounterHistory(shown, { zone: 'UTC', minute: 0 }, 2026, 10, 0, false);
+            return null;
+        }
+        const show = (shown: ClientCounter) => act(async () => root.render(createElement(Probe, { shown })));
+        await show(tapped);
+        await show({ ...tapped, count: 3 });
+        await show({ ...tapped, count: 4 });
+        expect(changes).toHaveBeenCalledOnce();
+
+        await act(() => vi.advanceTimersByTimeAsync(30_000));
+        expect(changes).toHaveBeenCalledTimes(2);
+    } finally {
+        vi.useRealTimers();
+    }
 });

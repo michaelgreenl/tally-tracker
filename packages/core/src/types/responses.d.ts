@@ -38,4 +38,7 @@ export type CounterChangesResponse = ApiResponse<{
     // its count starts at zero in each period. For a counter whose reset rule went away,
     // it is the count at its period start when that start is in the range.
     countBefore: number | null;
+    // The range has more changes than one answer sends. The next request has the time of the last change as
+    // `from` and its ID as `after`.
+    more?: true;
 }>;
