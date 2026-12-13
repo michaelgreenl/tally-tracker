@@ -16,8 +16,11 @@ struct CounterQuery: EntityQuery {
     return state.counters.map { CounterEntity(id: "\(owner)/\($0.id)", title: $0.title) }
   }
 
+  // A widget keeps the ID of a counter that is gone or that another account owns. Without an entity for that ID,
+  // WidgetKit gives the widget no selection, and the widget then shows the first counter.
   func entities(for identifiers: [String]) async throws -> [CounterEntity] {
-    try await suggestedEntities().filter { identifiers.contains($0.id) }
+    let counters = try await suggestedEntities()
+    return identifiers.map { id in counters.first { $0.id == id } ?? CounterEntity(id: id, title: "Choose") }
   }
 
   func defaultResult() async -> CounterEntity? { try? await suggestedEntities().first }

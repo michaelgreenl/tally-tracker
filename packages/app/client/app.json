@@ -13,6 +13,9 @@
             "appleTeamId": "JS8H2Z53Y9",
             "appStoreUrl": "https://apps.apple.com/app/id6815841261",
             "usesAppleSignIn": true,
+            "config": {
+                "usesNonExemptEncryption": false
+            },
             "icon": "./assets/tally.icon"
         },
         "android": {

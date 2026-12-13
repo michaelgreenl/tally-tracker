@@ -41,14 +41,17 @@ cd packages/app/server && node -e 'const {Client}=require("pg");const c=new Clie
 `bun archive:ios` does these steps:
 
 1. It stops if the working tree has changes, if `origin/main` does not have the commit, or if a tag already uses the build number.
-2. It runs the widget checks of `bun test:widgets`. If a check fails, it stops.
-3. It regenerates `ios/` with `expo prebuild --clean`.
-4. It archives a Release build within the CPU limits in [AGENTS.md](../AGENTS.md).
-5. It saves `Tally <version> (<build>).xcarchive` in `~/Library/Developer/Xcode/Archives/<date>/`. Xcode's Organizer lists archives from that folder.
-6. It adds a local annotated tag, `ios/<version>-<build>`, to the archived commit.
+2. It stops if the Release build has Sign in with Apple off, or has no Google client IDs or no iOS RevenueCat key.
+3. It runs the widget checks of `bun test:widgets`. If a check fails, it stops.
+4. It regenerates `ios/` with `expo prebuild --clean` in production mode, so prebuild and the Release bundle read the same env files.
+5. It archives a Release build within the CPU limits in [AGENTS.md](../AGENTS.md).
+6. It saves `Tally <version> (<build>).xcarchive` in `~/Library/Developer/Xcode/Archives/<date>/`. Xcode's Organizer lists archives from that folder.
+7. It adds a local annotated tag, `ios/<version>-<build>`, to the archived commit.
 
 Reminders use `expo-notifications`. Its config plugin adds the Push Notifications entitlement, `aps-environment`, although Tally sends no push notifications. The signing profile must include that capability. The archive uses automatic signing with `-allowProvisioningUpdates`, which lets Xcode update the profile. If signing fails, enable Push Notifications for `com.tallytracker.app` in the Apple Developer account.
 
 The Release build reads the API URL from `.env.production`. It also needs the local `.env` and `.env.production.local` files, which git ignores. In `.env`, set `EXPO_PUBLIC_APPLE_SIGN_IN_ENABLED=true` and the public iOS RevenueCat key, which starts with `appl_`. When `.env.sentry-build-plugin` has a Sentry token, the build uploads source maps and debug symbols to Sentry.
+
+Tally uses only HTTPS and the system Keychain, which are exempt encryption. `app.json` declares this with `usesNonExemptEncryption: false`, so App Store Connect does not ask the export compliance question for each build.
 
 Keep each archive that you upload. Its debug symbols match crash reports from that build. Do not add archives to git.
