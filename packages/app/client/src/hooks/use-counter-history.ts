@@ -18,8 +18,11 @@ const NO_CHANGES: HistoryChange[] = [];
 const failedSaves = new Set<string>();
 // The requests that have no answer at this time. A month and the sheet of one of its days share a request.
 const requests = new Map<string, Promise<CounterChangesResponse['data']>>();
+// The number of failed saves of each counter.
+const failures = new Map<string, number>();
 export const markFailedSave = (counterId: string, year: number, month: number) => {
     failedSaves.add(`${counterId}:${year}-${month}`);
+    failures.set(counterId, (failures.get(counterId) ?? 0) + 1);
     // A request of this counter from before the failure can miss the save. A new load does not share it.
     for (const request of requests.keys()) if (request.startsWith(`${counterId},`)) requests.delete(request);
 };
@@ -68,6 +71,7 @@ export function useCounterHistory(counter: ClientCounter, rule: DayRule, year: n
         let current = true;
         const { from, to } = monthRange(counter, rule, year, month);
         void (async () => {
+            const failed = failures.get(counter.id);
             const request = [counter.id, from, to, version, counter.count, counter.updatedAt].join();
             const answering =
                 requests.get(request) ??
@@ -78,7 +82,9 @@ export function useCounterHistory(counter: ClientCounter, rule: DayRule, year: n
                     )
                     .finally(() => requests.delete(request));
             requests.set(request, answering);
-            const answer = await answering;
+            const received = await answering;
+            // A save of this counter failed while the request ran. Its answer can miss that save.
+            const answer = failures.get(counter.id) === failed ? received : undefined;
             if (answer) {
                 answers.set(key, {
                     changes: answer.changes.map((change) => ({

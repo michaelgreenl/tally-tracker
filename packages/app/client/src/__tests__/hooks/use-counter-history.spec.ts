@@ -85,6 +85,35 @@ it('keeps a month locked after a failed save until a load from after the failure
     expect(shown.second.stale).toBe(true);
 });
 
+it('keeps an answer from before a failed save out of the cached month', async () => {
+    const edited = { ...counter, id: 'counter-cached' };
+    const shown: Record<string, ReturnType<typeof useCounterHistory>> = {};
+    function Page({ name, version }: { name: string; version: number }) {
+        shown[name] = useCounterHistory(edited, { zone: 'UTC', minute: 0 }, 2026, 11, version);
+        return null;
+    }
+    const answer = (id: string) => ({
+        data: { changes: [{ id, amount: 1, at: '2026-11-18T09:00:00.000Z' }], countBefore: 0 },
+    });
+    let answerEarly!: () => void;
+    changes.mockImplementationOnce(
+        () => new Promise((resolve) => (answerEarly = () => resolve(answer('before-save')))),
+    );
+    const page = createRoot(document.createElement('div'));
+    await act(async () => page.render(createElement(Page, { name: 'page', version: 0 })));
+    // The server has the save, but its answer is lost. The page loads again, and that load answers first.
+    markFailedSave(edited.id, 2026, 11);
+    changes.mockResolvedValueOnce(answer('after-save'));
+    await act(async () => page.render(createElement(Page, { name: 'page', version: 1 })));
+    await act(async () => answerEarly());
+    // A day sheet of this month that opens later shows the cached changes while it loads.
+    changes.mockImplementation(() => new Promise(() => {}));
+    const sheet = createRoot(document.createElement('div'));
+    await act(async () => sheet.render(createElement(Page, { name: 'sheet', version: 1 })));
+
+    expect(shown.sheet.changes.map((change) => change.id)).toEqual(['after-save']);
+});
+
 it('loads a month again only when the counter changed', async () => {
     const show = mount();
     await show(counter);
