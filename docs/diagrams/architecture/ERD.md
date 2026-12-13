@@ -1,3 +1,5 @@
+Update this diagram by hand after a schema change. No tool generates it.
+
 ```mermaid
 erDiagram
 

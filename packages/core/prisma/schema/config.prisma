@@ -2,12 +2,6 @@ generator client {
     provider = "prisma-client-js"
 }
 
-generator erd {
-    provider     = "prisma-erd-generator"
-    output       = "../../../../docs/diagrams/architecture/ERD.md"
-    disableEmoji = true
-}
-
 datasource db {
     provider = "postgresql"
 }

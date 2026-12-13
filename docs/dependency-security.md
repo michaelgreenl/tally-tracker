@@ -21,24 +21,19 @@ These overrides also cross the range that a parent package declares. Check them 
 - `uuid` (`^13.0.2`): `xcode` asks for 7.x, and `@bacons/xcode` asks for 8.x. Version 13 is ESM only, and `xcode` loads it with `require` during `expo prebuild`. This works only in a Node version that can `require` an ES module, for example 22.12 or later.
 - `esbuild` (`^0.28.1`): `tsup` asks for 0.27.
 - `@xmldom/xmldom` (`^0.8.15`): `@expo/plist` asks for 0.7.
-- `basic-ftp` (`^6.2.1`): `get-uri` in the Puppeteer tree of the ERD generator asks for 5.x.
 - `mysql2` (`^3.24.4`), `@hono/node-server` (`^1.19.17`), and `valibot` (`^1.5.0`): the Prisma CLI pins 3.15.3, 1.19.11, and 1.2.0.
 
 ## Open tool advisories
 
-`extract-zip@2.0.1` remains through the Puppeteer browser installer of the ERD generator. That installer extracts vendor browser archives. No app or API path uses it to extract user files. This limits exposure; it does not remove the build-machine risk.
+On 2026-12-13, `bun audit` reports 12 advisories in 6 packages. Each package is a build or development tool, or a parser that gets no input from a user. No advisory has a fix inside the range that its parent declares:
 
-The two `extract-zip` high-severity advisories have no published patch:
+- `effect@3.20.0`, high severity. `@prisma/config` pins this version, and the fix is in 3.22.1. [GHSA-7589-6fvf-x4pw](https://github.com/advisories/GHSA-7589-6fvf-x4pw).
+- `zod` 3.x, high severity, through Expo's CLI. The fix is in `zod` 4.6.6, a new major version for the CLI. The app, the API, and core use 4.6.6. [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5).
+- `@hono/node-server@1.19.17`, moderate severity, through the local dev server of the Prisma CLI. The fix is in 2.1.3, and the Prisma CLI pins 1.19.11. [GHSA-rmxm-3fg6-px4f](https://github.com/advisories/GHSA-rmxm-3fg6-px4f), [GHSA-jpvv-r467-5p4w](https://github.com/advisories/GHSA-jpvv-r467-5p4w).
+- `css-what@6.2.2`, moderate severity, through `react-native-svg` and `css-select`, which accepts only 6.x. The fix is in 8.1.0. Tally gives it no selector from a user. [GHSA-4x64-245j-54h4](https://github.com/advisories/GHSA-4x64-245j-54h4), [GHSA-2xp8-p559-r942](https://github.com/advisories/GHSA-2xp8-p559-r942), [GHSA-9j36-46c5-8qff](https://github.com/advisories/GHSA-9j36-46c5-8qff).
+- `glob` 10.x and 13.x, moderate severity, through `@bacons/apple-targets` and Expo's tools. The fix is after 14.0.5. [GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4), [GHSA-qxr8-q827-836c](https://github.com/advisories/GHSA-qxr8-q827-836c), [GHSA-c6wh-w8c3-cv3g](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g).
+- `minimatch@9.0.9`, moderate severity. The override above holds 9.x, and the fix is in 11.0.8. [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249), [GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4).
 
-- [GHSA-jmr9-qjv8-65gv](https://github.com/advisories/GHSA-jmr9-qjv8-65gv).
-- [GHSA-7pqw-9j4j-h8q3](https://github.com/advisories/GHSA-7pqw-9j4j-h8q3).
-
-Three more advisories have no fix inside the ranges that their parent tools declare:
-
-- `zod` 3.x through Expo's CLI and Puppeteer's `chromium-bidi`. The fix is in `zod` 4.6.6, a new major version for both tools. [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5).
-- `deepmerge@4.3.1`, low severity, through Expo's config loader. No fixed release exists. [GHSA-gcqx-w48m-w2h4](https://github.com/advisories/GHSA-gcqx-w48m-w2h4).
-- `katex@0.16.47`, low severity, through Mermaid in the ERD generator. The fix is in 0.18.2, and Mermaid accepts only 0.16. [GHSA-238p-pmpm-9mq7](https://github.com/advisories/GHSA-238p-pmpm-9mq7).
-
-Use official download sources. Do not point this installer at untrusted archives or mirrors. Use isolated CI runners without production secrets. Update the parent tools when they remove or fix this dependency.
+Use isolated CI runners without production secrets. Update a parent tool when it accepts a fixed version.
 
 The weekly dependency workflow keeps the full audit visible. No advisory is suppressed. A passing application test suite does not make the dependency audit clean.
