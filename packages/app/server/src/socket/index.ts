@@ -19,7 +19,8 @@ const ACCESS_TOKEN_COOKIE = 'access_token';
 const REFRESH_TOKEN_COOKIE = 'refresh_token';
 const AUTH_ERROR = 'Not authenticated';
 const INVALID_TOKEN_ERROR = 'Invalid token';
-// After these two answers, the app checks its session and connects again. It does not try again after other refusals.
+// The app connects again after these two answers: at once after a session check for an expired token, and after
+// growing delays for a database failure. It does not try again after other refusals.
 const EXPIRED_TOKEN_ERROR = 'Expired token';
 const RETRY_ERROR = 'Try again';
 

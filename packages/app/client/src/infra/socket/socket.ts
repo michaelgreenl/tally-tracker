@@ -68,16 +68,30 @@ socket.on('disconnect', (reason) => {
     if (reason === 'io server disconnect') reconnect();
 });
 
-// After a refusal, the socket stops. The server answers 'Expired token' for an expired token, and 'Try again' when
-// it cannot check the session. A session check refreshes the token, then the app connects again. It tries one time
-// until a connection works. Other refusals end there.
-const RETRIED_REFUSALS = ['Expired token', 'Try again'];
+// After a refusal, the socket stops. After 'Expired token', a session check refreshes the token, then the app connects
+// again. It tries one time until a connection works. After 'Try again', the server could not check the session, so the
+// app connects again after growing delays. Other refusals end there.
+const RETRY_DELAYS = [5_000, 15_000, 60_000];
 let retried = false;
+let retries = 0;
+let retryTimer: ReturnType<typeof setTimeout> | undefined;
 socket.on('connect', () => {
     retried = false;
+    retries = 0;
 });
 socket.on('connect_error', (error) => {
-    if (!RETRIED_REFUSALS.includes(error.message) || retried) return;
+    if (error.message === 'Try again') {
+        const scope = getSessionScope();
+        clearTimeout(retryTimer);
+        retryTimer = setTimeout(
+            () => {
+                if (scope === getSessionScope()) connectSocket();
+            },
+            RETRY_DELAYS[Math.min(retries++, RETRY_DELAYS.length - 1)],
+        );
+        return;
+    }
+    if (error.message !== 'Expired token' || retried) return;
     retried = true;
     reconnect();
 });
