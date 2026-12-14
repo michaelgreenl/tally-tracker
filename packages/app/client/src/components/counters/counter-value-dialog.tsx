@@ -1,9 +1,11 @@
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { addCounterAmount, counterIncrementSchema, counterValueSchema } from '@tally/core/client';
-import { InputAccessoryView, Keyboard, Platform, StyleSheet, View } from 'react-native';
+import { Keyboard, Platform, Pressable, StyleSheet } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 
 import { Text, TextInput } from '../shared/text';
 import { colors } from '../../theme/colors';
+import { hapticFeedback } from '../../infra/feedback/haptics';
 import { useCounters } from '../../contexts/counter-context';
 import { Dialog } from '../shared/dialog';
 import { CounterStepper, counterNumberStyle } from './counter-stepper';
@@ -21,12 +23,12 @@ export function CounterValueDialog({
     onClose: () => void;
 }) {
     const { counters, updateCounter, incrementCounter } = useCounters();
-    const keyboardToolbarID = useId();
     const isIncrement = field === 'increment';
     const [draft, setDraft] = useState(String(counter[field] ?? 1));
     const [editing, setEditing] = useState(false);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
+    const [signChanges, setSignChanges] = useState(0);
     const value = Number(draft.trim().replace(',', '.'));
     const valid =
         /^-?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(draft.trim()) &&
@@ -71,17 +73,26 @@ export function CounterValueDialog({
         else setError(result.message);
     }
 
+    // The keypad of iOS has no minus key.
     const signButton = !isIncrement && (
-        <ToolbarButton
-            label={draft.trim().startsWith('-') ? 'Make positive' : 'Make negative'}
+        <Pressable
+            accessibilityRole='button'
+            accessibilityLabel={draft.trim().startsWith('-') ? 'Make positive' : 'Make negative'}
             disabled={saving}
             onPress={() => {
+                hapticFeedback();
                 const text = draft.trim();
                 setDraft(text.startsWith('-') ? text.slice(1) : `-${text}`);
+                setSignChanges((count) => count + 1);
                 setError('');
             }}
+            style={({ pressed }) => [styles.sign, pressed && styles.signPressed]}
             testID='counter-count-toggle-sign'
-        />
+        >
+            <Svg aria-hidden width={22} height={22} viewBox='0 0 24 24' fill='none'>
+                <Path d='M12 4v10M7 9h10M7 19h10' stroke={colors.muted} strokeWidth={2} strokeLinecap='round' />
+            </Svg>
+        </Pressable>
     );
 
     return (
@@ -132,13 +143,15 @@ export function CounterValueDialog({
             >
                 {editing && (
                     <TextInput
+                        // iOS gives a field the width of its text from before a change that the app made.
+                        // A new field after a sign change has the width of its text.
+                        key={signChanges}
                         accessibilityLabel={isIncrement ? 'Increment value' : 'Counter value'}
                         autoFocus
-                        selectTextOnFocus
+                        selectTextOnFocus={signChanges === 0}
                         inputMode={isIncrement || Platform.OS === 'web' ? 'decimal' : undefined}
                         keyboardType={isIncrement ? 'decimal-pad' : 'numeric'}
                         returnKeyType='done'
-                        inputAccessoryViewID={Platform.OS === 'ios' ? keyboardToolbarID : undefined}
                         value={draft}
                         onChangeText={(text) => {
                             setDraft(text);
@@ -151,15 +164,6 @@ export function CounterValueDialog({
                     />
                 )}
             </CounterStepper>
-            {Platform.OS === 'web' && editing && signButton && <View style={styles.signControl}>{signButton}</View>}
-            {Platform.OS === 'ios' && (
-                <InputAccessoryView nativeID={keyboardToolbarID}>
-                    <View style={styles.keyboardToolbar}>
-                        {signButton}
-                        <ToolbarButton label='Done' onPress={finishEditing} testID={`counter-${field}-keyboard-done`} />
-                    </View>
-                </InputAccessoryView>
-            )}
             {Boolean(error) && (
                 <Text
                     accessibilityRole='alert'
@@ -170,19 +174,22 @@ export function CounterValueDialog({
                     {error}
                 </Text>
             )}
+            {signButton}
         </Dialog>
     );
 }
 
 const styles = StyleSheet.create({
-    signControl: { alignItems: 'center' },
-    keyboardToolbar: {
-        flexDirection: 'row',
-        justifyContent: 'flex-end',
-        gap: 12,
-        paddingHorizontal: 16,
-        paddingVertical: 12,
+    // In the bottom left corner of the panel, in line with the Cancel button above it.
+    sign: {
+        width: 48,
+        height: 44,
+        marginTop: -8,
+        marginBottom: -24,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
+    signPressed: { opacity: 0.6 },
     input: {
         minHeight: 52,
         padding: 4,
