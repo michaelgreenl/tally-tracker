@@ -570,7 +570,9 @@ describe('PostgreSQL integration', () => {
                 .send(tap)
                 .expect(200);
         }
-        const [today, old] = await prisma.counterChange.findMany({ where: { counterId }, orderBy: { id: 'asc' } });
+        // Without the row of the reset that ended the old period.
+        const taps = { counterId, reset: false };
+        const [today, old] = await prisma.counterChange.findMany({ where: taps, orderBy: { id: 'asc' } });
         const edit = (body: object) =>
             request(app)
                 .put(`/counters/${counterId}/changes`)
@@ -591,7 +593,7 @@ describe('PostgreSQL integration', () => {
         });
         expect(added.body.data.counter.count).toBe(4);
 
-        const changes = await prisma.counterChange.findMany({ where: { counterId }, orderBy: { amount: 'asc' } });
+        const changes = await prisma.counterChange.findMany({ where: taps, orderBy: { amount: 'asc' } });
         expect(changes.map((change) => [change.amount.toNumber(), change.at.toISOString() === before])).toEqual([
             [2, true],
             [4, false],
@@ -1024,10 +1026,109 @@ describe('PostgreSQL integration', () => {
         // Two taps arrive together after the reset. A tap made before the reset syncs late.
         await Promise.all([tap({ amount: 1 }), tap({ amount: 1 }), tap({ amount: 5, at: yesterday.toISOString() })]);
         expect((await read()).count).toBe(2);
-        const recorded = await prisma.counterChange.aggregate({ where: { counterId }, _sum: { amount: true } });
+        const recorded = await prisma.counterChange.aggregate({
+            where: { counterId, reset: false },
+            _sum: { amount: true },
+        });
         expect(recorded._sum.amount?.toNumber()).toBe(10);
 
         expect((await setRule(null, null)).body.data.counter).toMatchObject({ count: 2, resetInterval: null });
+    });
+
+    it('records a manual reset, which also clears the changes that come before it later', async () => {
+        const account = await sharingAccount('BASIC');
+        const created = await request(app)
+            .post('/counters')
+            .set('Authorization', account.authorization)
+            .send({ title: 'Water' })
+            .expect(201);
+        const counterId = created.body.data.counter.id;
+        const at = (time: string) => `2026-01-05T${time}.000Z`;
+        const send = async (path: string, body: object) =>
+            (
+                await request(app)
+                    .put(`/counters/${path}`)
+                    .set('Authorization', account.authorization)
+                    .send(body)
+                    .expect(200)
+            ).body.data.counter.count;
+        const tap = (amount: number, time: string) => send(`increment/${counterId}`, { amount, at: at(time) });
+        const read = async () =>
+            (
+                await request(app)
+                    .get(`/counters/${counterId}/changes`)
+                    .set('Authorization', account.authorization)
+                    .query({ from: at('00:00:00'), to: at('23:00:00') })
+                    .expect(200)
+            ).body.data;
+
+        await prisma.user.update({ where: { id: account.id }, data: { tier: 'PREMIUM' } });
+        await tap(4, '08:30:00');
+        await tap(2, '08:40:00');
+        // The device that resets did not get the second tap.
+        expect(await send(`increment/${counterId}`, { amount: -4, at: at('09:00:10'), reset: true })).toBe(0);
+        // A tap in the minute of the reset, and a tap from before the reset that syncs late.
+        expect(await tap(1, '09:00:30')).toBe(1);
+        expect(await tap(3, '08:45:00')).toBe(1);
+        expect(await send(`${counterId}/changes`, { add: [{ amount: 5, at: at('08:50:00') }] })).toBe(1);
+
+        const { changes, countBefore } = await read();
+        expect(changes.map(({ amount, reset }: { amount: number; reset?: string }) => [amount, reset])).toEqual([
+            [4, undefined],
+            [2, undefined],
+            [3, undefined],
+            [5, undefined],
+            [-14, 'MANUAL'],
+            [1, undefined],
+        ]);
+        expect(countBefore).toBe(0);
+
+        // Without the reset, the count has all changes again.
+        expect(await send(`${counterId}/changes`, { remove: [changes[4].id] })).toBe(15);
+    });
+
+    it('records the reset of each period that ended with a count', async () => {
+        const { authorization } = await sharingAccount('BASIC');
+        const created = await request(app)
+            .post('/counters')
+            .set('Authorization', authorization)
+            .send({ title: 'Water', resetInterval: 'DAILY', resetZone: 'UTC' })
+            .expect(201);
+        const counterId = created.body.data.counter.id;
+        const today = new Date(new Date().setUTCHours(0, 0, 0, 0)).getTime();
+        const day = (days: number, hours = 0) => new Date(today + days * 86_400_000 + hours * 3_600_000).toISOString();
+        const tap = async (amount: number, at: string) =>
+            (
+                await request(app)
+                    .put(`/counters/increment/${counterId}`)
+                    .set('Authorization', authorization)
+                    .send({ amount, at })
+                    .expect(200)
+            ).body.data.counter.count;
+        const resets = async () =>
+            (
+                await request(app)
+                    .get(`/counters/${counterId}/changes`)
+                    .set('Authorization', authorization)
+                    .query({ from: day(-4), to: day(1) })
+                    .expect(200)
+            ).body.data.changes
+                .filter(({ reset }: { reset?: string }) => reset === 'SCHEDULED')
+                .map(({ amount, at }: { amount: number; at: string }) => [amount, at]);
+        // The count is from three days ago, and nothing changed it since.
+        await prisma.counter.update({ where: { id: counterId }, data: { count: 6, periodStart: day(-3) } });
+
+        expect(await resets()).toEqual([[-6, day(-2)]]);
+
+        // Taps of a device that was offline. The day between them had no taps.
+        await tap(1, day(-3, 10));
+        await tap(2, day(-1, 10));
+        expect(await tap(5, day(0))).toBe(5);
+
+        expect(await resets()).toEqual([
+            [-7, day(-2)],
+            [-2, day(0)],
+        ]);
     });
 
     it('stops a decrease from an older app at zero on a counter that resets', async () => {

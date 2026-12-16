@@ -67,4 +67,6 @@ export type ClientCounterChange = {
     at: string;
     // In a shared counter: the member who made the change. The id is null after the account was deleted.
     userId?: string | null;
+    // The change set the count to zero: a member did it, or the reset rule of the counter.
+    reset?: 'MANUAL' | 'SCHEDULED';
 };

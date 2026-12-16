@@ -138,13 +138,13 @@ export const CounterService = {
         return command({ type: 'UPDATE', entityId: counterId, payload }, scope);
     },
 
-    increment(counter: ClientCounter, amount: number, scope = getSessionScope(), at = new Date()) {
+    increment(counter: ClientCounter, amount: number, scope = getSessionScope(), at = new Date(), reset?: true) {
         return command(
             {
                 type: 'INCREMENT',
                 entityId: counter.id,
                 // The queue can hold a tap for days. The server records it at the tap time.
-                payload: { amount, at: at.toISOString() },
+                payload: { amount, at: at.toISOString(), reset },
             },
             scope,
         );

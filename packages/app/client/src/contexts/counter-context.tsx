@@ -96,7 +96,7 @@ type CounterContextValue = {
     shareCounter: (
         counterId: string,
     ) => Promise<{ success: true; inviteCode: string } | { success: false; message: string }>;
-    incrementCounter: (counterId: string, amount: number) => Promise<ActionResult>;
+    incrementCounter: (counterId: string, amount: number, reset?: true) => Promise<ActionResult>;
     updateCounter: (counterId: string, updates: UpdateCounterRequest) => Promise<ActionResult>;
     deleteCounter: (counter: ClientCounter) => Promise<ActionResult>;
     joinCounter: (inviteCode: string) => Promise<ActionResult>;
@@ -473,7 +473,7 @@ function AccountCounters({ children }: PropsWithChildren) {
         }
     }
 
-    async function incrementCounter(counterId: string, amount: number): Promise<ActionResult> {
+    async function incrementCounter(counterId: string, amount: number, reset?: true): Promise<ActionResult> {
         const counter = countersRef.current.find((item) => item.id === counterId);
         if (!counter) return fail(REQUEST_FAILED_MESSAGE);
 
@@ -487,7 +487,9 @@ function AccountCounters({ children }: PropsWithChildren) {
                         if (!counterValueSchema.safeParse(count).success) throw new MessageError('Count limit reached');
                         return { ...item, count };
                     }),
-                session.isAuthenticated ? () => CounterService.increment(counter, amount, scope) : undefined,
+                session.isAuthenticated
+                    ? () => CounterService.increment(counter, amount, scope, undefined, reset)
+                    : undefined,
             );
             return ok();
         } catch (error: unknown) {

@@ -135,8 +135,8 @@ export function HistoryDaySheet({
 
     const byTime = (list: HistoryAction[]) => [...list].sort((a, b) => a.at - b.at);
     // A shared counter shows who made each action. A personal counter shows no names.
-    const nameOf = ({ userId, username }: HistoryAction) =>
-        userId === undefined
+    const nameOf = ({ userId, username, reset }: HistoryAction) =>
+        userId === undefined || reset === 'SCHEDULED'
             ? null
             : userId === viewerId
               ? 'You'
@@ -144,9 +144,11 @@ export function HistoryDaySheet({
                 ? 'Former member'
                 : (username ?? 'Member');
     // A tap that waits to sync has no place on the server to change. In a shared counter, a member
-    // changes only their own actions, and the owner changes each action.
+    // changes only their own actions, and the owner changes each action. A reset of the rule does not change.
     const fixed = (action: HistoryAction) =>
-        action.pending || (action.userId !== undefined && action.userId !== viewerId && counter.userId !== viewerId);
+        action.pending ||
+        action.reset === 'SCHEDULED' ||
+        (action.userId !== undefined && action.userId !== viewerId && counter.userId !== viewerId);
     // The page makes a new date object for each day that it opens, so the parts of the dates compare.
     const unconfirmed =
         savedDraft?.date.year === date.year && savedDraft.date.month === date.month && savedDraft.date.day === date.day
@@ -163,7 +165,7 @@ export function HistoryDaySheet({
     // After a failed save, a day that does not load again shows the failure, not its old actions.
     const unknown = !complete || (stale && !edit && status === 'failed');
     // The sheet opens at the first action, or at the current hour of today.
-    const firstHour = actions.length ? actions[0].at : isToday ? now : null;
+    const firstHour = actions.find((action) => action.reset !== 'SCHEDULED')?.at ?? (isToday ? now : null);
 
     // New changes from the server replace the actions of the last save. A request with no answer
     // gives the changes from before the save, so the actions of the save stay.
@@ -427,7 +429,37 @@ export function HistoryDaySheet({
                                                 {inHour.map((action) => {
                                                     const index = actions.indexOf(action);
                                                     const name = nameOf(action);
-                                                    const label = `${name ? `${name}, ` : ''}${amountText(action.amount)} at ${timeText(action.at)}`;
+                                                    const value = action.reset ? 'Reset' : amountText(action.amount);
+                                                    const label = `${name ? `${name}, ` : ''}${value} at ${timeText(action.at)}`;
+                                                    const remove = {
+                                                        accessibilityActions:
+                                                            locked || fixed(action)
+                                                                ? []
+                                                                : [{ name: 'remove', label: 'Remove' }],
+                                                        onAccessibilityAction: () => removeAction(action),
+                                                    };
+                                                    const content = (
+                                                        <>
+                                                            <Text
+                                                                style={[
+                                                                    styles.amount,
+                                                                    action.reset && styles.resetText,
+                                                                ]}
+                                                            >
+                                                                {value}
+                                                            </Text>
+                                                            {name && (
+                                                                <Text
+                                                                    numberOfLines={1}
+                                                                    style={styles.name}
+                                                                    testID={`history-action-${index}-name`}
+                                                                >
+                                                                    {name}
+                                                                </Text>
+                                                            )}
+                                                            <Text style={styles.time}>{timeText(action.at)}</Text>
+                                                        </>
+                                                    );
                                                     return (
                                                         <Animated.View
                                                             key={action.key}
@@ -460,48 +492,47 @@ export function HistoryDaySheet({
                                                                 buttonStyle={styles.remove}
                                                                 testID={`history-action-${index}-remove`}
                                                             >
-                                                                <View style={styles.action}>
-                                                                    {/* A swipe on this button does not press it. */}
-                                                                    <SwipePressable
-                                                                        accessibilityRole='button'
-                                                                        accessibilityLabel={`Change ${label}`}
-                                                                        accessibilityActions={
-                                                                            locked || fixed(action)
-                                                                                ? []
-                                                                                : [{ name: 'remove', label: 'Remove' }]
-                                                                        }
-                                                                        onAccessibilityAction={() =>
-                                                                            removeAction(action)
-                                                                        }
-                                                                        disabled={locked || fixed(action)}
-                                                                        // A screen reader says that the action does not change.
-                                                                        aria-disabled={locked || fixed(action)}
-                                                                        onPress={() => {
-                                                                            hapticFeedback();
-                                                                            setEdited(action);
-                                                                        }}
-                                                                        style={({ pressed }) => [
-                                                                            styles.actionBody,
-                                                                            pressed && styles.pressed,
-                                                                        ]}
-                                                                        testID={`history-action-${index}-time`}
-                                                                    >
-                                                                        <Text style={styles.amount}>
-                                                                            {amountText(action.amount)}
-                                                                        </Text>
-                                                                        {name && (
-                                                                            <Text
-                                                                                numberOfLines={1}
-                                                                                style={styles.name}
-                                                                                testID={`history-action-${index}-name`}
-                                                                            >
-                                                                                {name}
-                                                                            </Text>
-                                                                        )}
-                                                                        <Text style={styles.time}>
-                                                                            {timeText(action.at)}
-                                                                        </Text>
-                                                                    </SwipePressable>
+                                                                <View
+                                                                    style={[
+                                                                        styles.action,
+                                                                        action.reset && styles.reset,
+                                                                    ]}
+                                                                >
+                                                                    {action.reset ? (
+                                                                        // A reset has nothing to change, so it is no button.
+                                                                        <View
+                                                                            accessible
+                                                                            accessibilityLabel={label}
+                                                                            {...remove}
+                                                                            style={[
+                                                                                styles.actionBody,
+                                                                                styles.resetBody,
+                                                                            ]}
+                                                                        >
+                                                                            {content}
+                                                                        </View>
+                                                                    ) : (
+                                                                        // A swipe on this button does not press it.
+                                                                        <SwipePressable
+                                                                            accessibilityRole='button'
+                                                                            accessibilityLabel={`Change ${label}`}
+                                                                            {...remove}
+                                                                            disabled={locked || fixed(action)}
+                                                                            // A screen reader says that the action does not change.
+                                                                            aria-disabled={locked || fixed(action)}
+                                                                            onPress={() => {
+                                                                                hapticFeedback();
+                                                                                setEdited(action);
+                                                                            }}
+                                                                            style={({ pressed }) => [
+                                                                                styles.actionBody,
+                                                                                pressed && styles.pressed,
+                                                                            ]}
+                                                                            testID={`history-action-${index}-time`}
+                                                                        >
+                                                                            {content}
+                                                                        </SwipePressable>
+                                                                    )}
                                                                 </View>
                                                             </SwipeToRemove>
                                                         </Animated.View>
@@ -719,6 +750,10 @@ const styles = StyleSheet.create({
         gap: 12,
         paddingRight: 12,
     },
+    // A reset is a lower, gray row.
+    reset: { minHeight: 32, backgroundColor: colors.systemFill, borderLeftColor: colors.border },
+    resetBody: { minHeight: 32 },
+    resetText: { color: colors.muted, fontSize: 14, fontWeight: '600' },
     amount: { color: colors.text, fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
     // The name takes the space between the amount and the time.
     name: { flex: 1, color: colors.muted, fontSize: 14 },

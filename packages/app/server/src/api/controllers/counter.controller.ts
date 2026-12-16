@@ -181,13 +181,14 @@ export const increment = async (
     const result = await runIdempotentMutation<CounterResponse>(req, async (tx) => {
         const userId = req.user!.id;
         const counterId = req.params.counterId as string;
-        const { amount, at } = req.body;
+        const { amount, at, reset } = req.body;
 
         const counter = await counterRepository.increment(
             {
                 counterId,
                 userId,
                 amount,
+                reset,
                 at: at ? new Date(at) : undefined,
                 // A tap with no tap time is from 1.1.0, also when 1.2.0 sends it from its queue after the update.
                 knowsResets: knowsResets(req) && at !== undefined,

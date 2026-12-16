@@ -35,8 +35,15 @@ async function pendingChanges(counter: ClientCounter): Promise<HistoryChange[]> 
     return (await SyncQueue.get())
         .filter((item) => item.type === 'INCREMENT' && item.entityId === counter.id && item.queuedByUserId === userId)
         .map((item) => {
-            const { amount, at } = item.payload as IncrementCounterRequest;
-            return { id: item.id, amount, at: at ? Date.parse(at) : Date.now(), pending: true, ...member };
+            const { amount, at, reset } = item.payload as IncrementCounterRequest;
+            return {
+                id: item.id,
+                amount,
+                at: at ? Date.parse(at) : Date.now(),
+                pending: true,
+                ...(reset && { reset: 'MANUAL' as const }),
+                ...member,
+            };
         });
 }
 

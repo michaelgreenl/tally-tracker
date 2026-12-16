@@ -73,6 +73,7 @@ BASIC BASIC
     String user_id "nullable"
     Decimal amount 
     DateTime at 
+    Boolean reset 
     }
   
 

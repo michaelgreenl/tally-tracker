@@ -58,6 +58,9 @@ model CounterChange {
     amount    Decimal  @db.Decimal(15, 6)
     // The time of the tap on the device, not the time the server received it.
     at        DateTime
+    // A reset clears the count, so its amount is the opposite of the count at its time. A reset of the rule
+    // of the counter has no user.
+    reset     Boolean  @default(false)
 
     @@index([counterId, at])
     // Account deletion clears the user of each change of the account.

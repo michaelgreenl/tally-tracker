@@ -95,6 +95,8 @@ export interface IncrementCounterRequest {
     amount: number;
     // The time of the tap on the device. An offline tap keeps this time when it syncs later.
     at?: string;
+    // The user reset the counter. The server clears the count that the counter had at that time.
+    reset?: true;
 }
 
 // The changes that one save of a history day makes. The server makes all of them, or none.

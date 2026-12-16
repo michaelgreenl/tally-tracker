@@ -385,6 +385,30 @@ describe('Counter history', () => {
             .should('deep.equal', [{ amount: 2, at: time(18, 15) }]);
     });
 
+    it('lets the user remove a manual reset, but not a reset of the rule', () => {
+        cy.intercept('GET', `**/counters/${counter.id}/changes*`, {
+            body: {
+                success: true,
+                data: {
+                    changes: [
+                        { id: '2', amount: -3, at: time(18, 0), reset: 'SCHEDULED' },
+                        { id: '3', amount: 1, at: time(18, 9) },
+                        { id: '4', amount: -1, at: time(18, 10), reset: 'MANUAL' },
+                    ],
+                    countBefore: 0,
+                },
+            },
+        });
+        open();
+        cy.get('[data-testid="history-day-2026-11-18"]').click();
+        cy.get('[data-testid="history-action-0-remove"]').should('have.attr', 'aria-disabled', 'true');
+        cy.get('[data-testid="history-action-2-remove"]').focus().click();
+
+        cy.wait('@edit')
+            .its('request.body')
+            .should('deep.equal', { remove: ['4'], move: [], add: [] });
+    });
+
     it('changes the time of an action in an edit, and saves it with the check mark', () => {
         cy.get('[data-testid="history-day-2026-11-18"]').click();
         cy.get('[data-testid="history-edit"]').click();

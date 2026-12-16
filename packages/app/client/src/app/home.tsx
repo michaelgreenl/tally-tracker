@@ -83,8 +83,8 @@ export default function HomeScreen() {
         else setNotice(result.message);
     }
 
-    async function incrementCounter(id: string, amount: number) {
-        const result = await counterState.incrementCounter(id, amount);
+    async function incrementCounter(id: string, amount: number, reset?: true) {
+        const result = await counterState.incrementCounter(id, amount, reset);
         if (!result.success) setNotice(result.message);
     }
 
@@ -196,7 +196,7 @@ export default function HomeScreen() {
                                     setRemoveOpen(true);
                                 } else void removeCounter(item);
                             }}
-                            onReset={(item) => void incrementCounter(item.id, -item.count)}
+                            onReset={(item) => void incrementCounter(item.id, -item.count, true)}
                             onEdit={(item) => {
                                 setCounterToEdit(item);
                                 setFormOpen(true);

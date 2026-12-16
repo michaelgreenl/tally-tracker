@@ -8,6 +8,7 @@ import {
     counterValueSchema,
     countsInPeriod,
     hasResetRule,
+    nextResetAt,
     periodStartAt,
     rollCounter,
     withResetRule,
@@ -132,17 +133,71 @@ export const getAllByUser = async (userId: string) =>
         .then((counters) => counters.map((counter) => serializeCounter(counter)));
 
 // Authorization check: user must be the owner OR have an accepted share.
+const findSaved = ({ counterId, userId }: { counterId: string; userId: string }, db: DbClient) =>
+    db.counter.findFirst({ where: { id: counterId, ...memberOf(userId) } });
+
 // `now` is the time at which a due reset applies.
 export const getByIdOrShare = async (
-    { counterId, userId }: { counterId: string; userId: string },
+    input: { counterId: string; userId: string },
     db: DbClient = prisma,
     now = Date.now(),
-) =>
-    await db.counter
-        .findFirst({
-            where: { id: counterId, ...memberOf(userId) },
-        })
-        .then((counter) => counter && serializeCounter(counter, now));
+) => {
+    const counter = await findSaved(input, db);
+    return counter && serializeCounter(counter, now);
+};
+
+// The scheduled reset that ended the saved period, as a row of History. Null when no reset is due. A reset that
+// had nothing to clear gets no row.
+const dueReset = (saved: ResetRule & { count: Prisma.Decimal; periodStart: Date | null }, now: number) => {
+    if (!saved.periodStart || saved.count.isZero() || !hasResetRule(saved)) return null;
+    const at = nextResetAt(saved, saved.periodStart.getTime());
+    return at <= now ? { amount: saved.count.negated(), at: new Date(at), reset: true } : null;
+};
+
+// Reads a counter to change its count. A reset that is due is saved first, with its row. Needs the lock.
+const getForChange = async (input: { counterId: string; userId: string }, db: DbClient, now: number) => {
+    const saved = await findSaved(input, db);
+    if (!saved) return null;
+    const counter = serializeCounter(saved, now);
+    const reset = dueReset(saved, now);
+    if (reset) {
+        await db.counterChange.create({ data: { counterId: saved.id, ...reset } });
+        await db.counter.update({ where: { id: saved.id }, data: { count: 0, periodStart: counter.periodStart } });
+    }
+    return counter;
+};
+
+const withinLimit = (amount: number) => Math.min(Math.max(amount, -COUNTER_MAX), COUNTER_MAX);
+
+// Puts an amount at its time, and returns the part that the count now gets. A reset after that time cleared this
+// amount too, so the amount of the reset changes and the count stays. A new change can be the first one of a period
+// that ended. Its reset had nothing to clear until now, so it gets its row.
+const settle = async (
+    counter: ResetRule & { id: string; count: number; periodStart: string | null },
+    amount: number,
+    at: Date,
+    isNew: boolean,
+    db: DbClient,
+) => {
+    const end = hasResetRule(counter) ? nextResetAt(counter, at.getTime()) : null;
+    const reset = await db.counterChange.findFirst({
+        where: { counterId: counter.id, reset: true, at: { gt: at, ...(end && { lte: new Date(end) }) } },
+        orderBy: [{ at: 'asc' }, { id: 'asc' }],
+    });
+    if (reset) {
+        const cleared = withinLimit(addCounterAmount(Number(reset.amount), -amount));
+        if (cleared === 0 && !reset.userId) await db.counterChange.delete({ where: { id: reset.id } });
+        else await db.counterChange.update({ where: { id: reset.id }, data: { amount: cleared } });
+        return 0;
+    }
+    if (countsInPeriod(counter, at.getTime())) return amount;
+    if (isNew && end && end <= Date.now()) {
+        await db.counterChange.create({
+            data: { counterId: counter.id, amount: -amount, at: new Date(end), reset: true },
+        });
+    }
+    return 0;
+};
 
 export const share = async (input: { counterId: string; userId: string }, db: DbClient = prisma) => {
     const counter = await getByIdOrShare(input, db);
@@ -260,7 +315,7 @@ export const put = async (
     const changesRule = resetInterval !== undefined && resetZone !== undefined;
     if (changesRule) await lockCounter(counterId, db);
     const changedAt = changesRule ? await ruleTime(counterId, at, db) : Date.now();
-    const counter = await getByIdOrShare({ counterId, userId }, db, changedAt);
+    const counter = await (changesRule ? getForChange : getByIdOrShare)({ counterId, userId }, db, changedAt);
 
     if (!counter) return null;
 
@@ -275,7 +330,8 @@ export const put = async (
         const ruleStart = new Date(periodStartAt(rule, changedAt));
         if (rule.periodStart && Date.parse(rule.periodStart) > ruleStart.getTime()) {
             const { _sum } = await db.counterChange.aggregate({
-                where: { counterId, at: { gte: ruleStart } },
+                // The reset at the start cleared the period before it.
+                where: { counterId, at: { gte: ruleStart }, NOT: { reset: true, at: ruleStart } },
                 _sum: { amount: true },
             });
             if (new Prisma.Decimal(_sum.amount ?? 0).equals(rule.count)) rule.periodStart = ruleStart.toISOString();
@@ -305,12 +361,15 @@ export const increment = async (
         userId,
         amount: sent,
         at,
+        reset = false,
         knowsResets = true,
     }: {
         counterId: string;
         userId: string;
         amount: number;
         at?: Date;
+        // The user reset the counter.
+        reset?: boolean;
         // False for an app that does not apply resets.
         knowsResets?: boolean;
     },
@@ -319,17 +378,25 @@ export const increment = async (
     await lockCounter(counterId, db);
     // One time for the reset and for the tap, so a tap at the reset time counts in the new period.
     const now = new Date();
-    const counter = await getByIdOrShare({ counterId, userId }, db, now.getTime());
+    const counter = await getForChange({ counterId, userId }, db, now.getTime());
 
     if (!counter) return null;
 
     // An app that does not apply resets can show the count from before a reset. Its Reset sends
     // that count as a decrease, so a decrease from such an app stops at zero.
     const stale = !knowsResets && counter.resetInterval && sent < 0 && counter.count >= 0;
-    const applied = stale ? Math.max(sent, 0 - counter.count) : sent;
+    let applied = stale ? Math.max(sent, 0 - counter.count) : sent;
     // A device clock can be ahead. Never record a change in the future.
     const changedAt = at && at < now ? at : now;
     const inPeriod = countsInPeriod(counter, changedAt.getTime());
+    if (reset && inPeriod) {
+        // The device can miss taps of other members. The reset clears the count that the counter had at that time.
+        const { _sum } = await db.counterChange.aggregate({
+            where: { counterId, at: { gte: changedAt } },
+            _sum: { amount: true },
+        });
+        applied = addCounterAmount(Number(_sum.amount ?? 0), -counter.count);
+    }
     // The count stops at its limit in the same way. The app already refuses a tap past the limit.
     const amount = inPeriod
         ? Math.min(
@@ -337,22 +404,33 @@ export const increment = async (
               addCounterAmount(COUNTER_MAX, -counter.count),
           )
         : applied;
+    let counted = 0;
     if (amount !== 0) {
+        counted = await settle(counter, amount, changedAt, true, db);
         // The taps of one member in one minute are one row, as History shows a minute as one action.
         const minute = Math.floor(changedAt.getTime() / 60_000) * 60_000;
         const rows = await db.counterChange.findMany({
-            where: { counterId, userId, at: { gte: new Date(minute), lt: new Date(minute + 60_000) } },
+            where: {
+                counterId,
+                at: { gte: new Date(minute), lt: new Date(minute + 60_000) },
+                OR: [{ userId }, { reset: true }],
+            },
             orderBy: { id: 'asc' },
         });
+        // A tap after a reset is a new row, so History shows the two in their order.
+        const resets = rows.filter((item) => item.reset);
         // A period can start in the middle of a minute. A row from before that start stays apart.
         // A sum past the count limit starts a new row. History adds the rows of one minute.
         const row = rows.find(
             (item) =>
+                !reset &&
+                !item.reset &&
+                resets.every(({ at }) => item.at < at === changedAt < at) &&
                 countsInPeriod(counter, item.at.getTime()) === inPeriod &&
                 counterValueSchema.safeParse(addCounterAmount(Number(item.amount), amount)).success,
         );
         const sum = row ? addCounterAmount(Number(row.amount), amount) : amount;
-        if (!row) await db.counterChange.create({ data: { counterId, userId, amount, at: changedAt } });
+        if (!row) await db.counterChange.create({ data: { counterId, userId, amount, at: changedAt, reset } });
         // A sum of zero is no action.
         else if (sum === 0) await db.counterChange.delete({ where: { id: row.id } });
         else await db.counterChange.update({ where: { id: row.id }, data: { amount: sum } });
@@ -363,7 +441,7 @@ export const increment = async (
             where: { id: counterId },
             // The counter read above has any due reset applied. A late tap stays out of the new period.
             data: {
-                count: inPeriod ? addCounterAmount(counter.count, amount) : counter.count,
+                count: addCounterAmount(counter.count, counted),
                 periodStart: counter.periodStart,
             },
         })
@@ -380,10 +458,12 @@ const readChanges = async (
     { counterId, userId, from, to, after }: { counterId: string; userId: string; from: Date; to: Date; after?: bigint },
     db: DbClient,
 ) => {
-    const counter = await getByIdOrShare({ counterId, userId }, db);
+    const now = Date.now();
+    const saved = await findSaved({ counterId, userId }, db);
 
-    if (!counter) return null;
+    if (!saved) return null;
 
+    const counter = serializeCounter(saved, now);
     const rows = await db.counterChange.findMany({
         where: {
             counterId,
@@ -391,10 +471,16 @@ const readChanges = async (
             ...(after !== undefined && { NOT: { at: from, id: { lte: after } } }),
         },
         orderBy: [{ at: 'asc' }, { id: 'asc' }],
-        select: { id: true, amount: true, at: true, userId: true },
+        select: { id: true, amount: true, at: true, userId: true, reset: true },
         take: MAX_HISTORY_CHANGES + 1,
     });
-    const changes = rows.slice(0, MAX_HISTORY_CHANGES);
+    const changes: (Omit<(typeof rows)[number], 'id'> & { id: bigint | string })[] = rows.slice(0, MAX_HISTORY_CHANGES);
+    // A reset that is due gets its row at the next count change. Until then, the answer adds it.
+    const due = dueReset(saved, now);
+    if (due && due.at >= from && due.at < to && rows.length <= MAX_HISTORY_CHANGES) {
+        const next = changes.findIndex(({ at }) => at >= due.at);
+        changes.splice(next < 0 ? changes.length : next, 0, { ...due, id: 'due', userId: null });
+    }
     // The members of a shared counter see who made each change. The answer has each name once.
     const members =
         counter.type === 'SHARED'
@@ -408,7 +494,15 @@ const readChanges = async (
     const start = counter.periodStart && new Date(counter.periodStart) > from ? new Date(counter.periodStart) : from;
     const later = counter.resetInterval
         ? null
-        : await db.counterChange.aggregate({ where: { counterId, at: { gte: start } }, _sum: { amount: true } });
+        : await db.counterChange.aggregate({
+              where: {
+                  counterId,
+                  at: { gte: start },
+                  // The reset at the period start cleared the period before it.
+                  ...(counter.periodStart && { NOT: { reset: true, at: counter.periodStart } }),
+              },
+              _sum: { amount: true },
+          });
 
     return {
         changes: changes.map((change) => ({
@@ -416,6 +510,7 @@ const readChanges = async (
             amount: Number(change.amount),
             at: change.at.toISOString(),
             ...(members && { userId: change.userId }),
+            ...(change.reset && { reset: change.userId ? ('MANUAL' as const) : ('SCHEDULED' as const) }),
         })),
         ...(members && { usernames: Object.fromEntries(members.map(({ id, username }) => [id, username])) }),
         countBefore: later ? addCounterAmount(counter.count, -Number(later._sum.amount ?? 0)) : null,
@@ -450,41 +545,52 @@ export const editChanges = async (
     await lockCounter(counterId, db);
     // One time for the reset and for the changes, so a change at the reset time counts in the new period.
     const now = new Date();
-    const counter = await getByIdOrShare({ counterId, userId }, db, now.getTime());
+    const counter = await getForChange({ counterId, userId }, db, now.getTime());
 
     if (!counter) return null;
 
     // A device clock can be ahead. Never record a change in the future.
     const past = (at: Date) => (at < now ? at : now);
-    // The count has only the changes of the current period. The counter read above has any due reset applied.
-    const counted = (amount: number, at: Date) => (countsInPeriod(counter, at.getTime()) ? amount : 0);
 
     const rows = await db.counterChange.findMany({
-        where: { counterId, id: { in: [...remove, ...move.flatMap((item) => item.ids)] } },
+        where: {
+            counterId,
+            id: { in: [...remove, ...move.flatMap((item) => item.ids)] },
+            // A reset of the rule does not change.
+            NOT: { reset: true, userId: null },
+        },
     });
     if (counter.userId !== userId && rows.some((row) => row.userId !== userId)) return 'forbidden' as const;
-    const amounts = new Map(rows.map((row) => [row.id, { amount: Number(row.amount), at: row.at }]));
+    const amounts = new Map(rows.map((row) => [row.id, { amount: Number(row.amount), at: row.at, reset: row.reset }]));
     let count = counter.count;
+    const record = async (amount: number, at: Date, isNew: boolean) => {
+        count = addCounterAmount(count, await settle(counter, amount, at, isNew, db));
+    };
 
-    for (const id of remove) {
-        // Another member can delete a change first. Then it is not in the count.
+    // Another member can delete a change first. Then it is not in the count.
+    const removed = remove.filter((id) => amounts.has(id));
+    // A reset that goes away clears nothing more, so all rows go before the amounts change.
+    await db.counterChange.deleteMany({ where: { counterId, id: { in: removed } } });
+    for (const id of removed) {
         const row = amounts.get(id);
-        if (row) count = addCounterAmount(count, -counted(row.amount, row.at));
+        if (row) await record(-row.amount, row.at, false);
         amounts.delete(id);
     }
-    await db.counterChange.deleteMany({ where: { counterId, id: { in: remove } } });
 
     for (const { ids, at } of move) {
-        for (const id of ids) {
+        // A reset keeps its time.
+        const moved = ids.filter((id) => amounts.get(id)?.reset === false);
+        for (const id of moved) {
             const row = amounts.get(id);
             if (!row) continue;
-            count = addCounterAmount(count, counted(row.amount, past(at)) - counted(row.amount, row.at));
+            await record(-row.amount, row.at, false);
+            await record(row.amount, past(at), true);
             row.at = past(at);
         }
-        await db.counterChange.updateMany({ where: { counterId, id: { in: ids } }, data: { at: past(at) } });
+        await db.counterChange.updateMany({ where: { counterId, id: { in: moved } }, data: { at: past(at) } });
     }
 
-    for (const { amount, at } of add) count = addCounterAmount(count, counted(amount, past(at)));
+    for (const { amount, at } of add) await record(amount, past(at), true);
     await db.counterChange.createMany({
         data: add.map(({ amount, at }) => ({ counterId, userId, amount, at: past(at) })),
     });

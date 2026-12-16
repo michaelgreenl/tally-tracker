@@ -95,6 +95,7 @@ export const incrementCounterSchema = z.object({
     body: z.object({
         amount: counterValueSchema,
         at: z.iso.datetime().optional(),
+        reset: z.literal(true).optional(),
     }),
 });
 

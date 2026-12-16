@@ -121,6 +121,23 @@ describe('history actions', () => {
         ]);
     });
 
+    it('shows a reset apart from the changes of its minute, in their order', () => {
+        const actions = dayActions(
+            [
+                change('2026-11-18T09:41:05Z', 2, 'a'),
+                { ...change('2026-11-18T09:41:20Z', -2, 'b'), reset: 'MANUAL' },
+                change('2026-11-18T09:41:40Z', 1, 'c'),
+            ],
+            day,
+        );
+
+        expect(actions.map(({ ids, reset }) => [ids, reset])).toEqual([
+            [['a'], undefined],
+            [['b'], 'MANUAL'],
+            [['c'], undefined],
+        ]);
+    });
+
     it('sends only the differences between the saved actions and the draft', () => {
         const [kept, moved, removed, waiting] = dayActions(
             [
@@ -225,6 +242,22 @@ describe('history day summaries', () => {
             [19, 3],
             [20, 4],
         ]);
+    });
+
+    it('starts the count of a day at zero again after a reset', () => {
+        const daily: ClientCounter = { ...counter, resetInterval: 'DAILY', resetZone: 'UTC' };
+        const changes: HistoryChange[] = [
+            change('2026-11-18T08:00:00Z', 2),
+            // The count had 38 from before the reset rule started.
+            { ...change('2026-11-18T09:00:00Z', -40), reset: 'MANUAL' },
+            change('2026-11-18T10:00:00Z', 3),
+            { ...change('2026-11-19T00:00:00Z', -3), reset: 'SCHEDULED' },
+        ];
+
+        // On 19 November only the rule did something, so that day has no count.
+        expect(
+            [...monthSummaries(daily, utc, changes, null, 2026, 11)].map(([day, { count }]) => [day, count]),
+        ).toEqual([[18, 3]]);
     });
 
     it('gives a day with actions of a counter with no goal its count at the end of the day', () => {
