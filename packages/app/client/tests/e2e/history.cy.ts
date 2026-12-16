@@ -145,6 +145,7 @@ describe('Counter history', () => {
         cy.get('[data-testid="history-edit"]').click();
         removeFirstAction();
         cy.get('[data-testid="history-add"]').click();
+        cy.get('[data-testid="history-time-save"]').click();
         cy.get('[data-testid="counter-form-backdrop"]').click(5, 5, { force: true });
 
         cy.wait('@edit')
@@ -230,6 +231,7 @@ describe('Counter history', () => {
         cy.get('[data-testid="history-day-2026-11-18"]').click();
         cy.get('[data-testid="history-edit"]').click();
         cy.get('[data-testid="history-add"]').click();
+        cy.get('[data-testid="history-time-save"]').click();
         cy.get('[data-testid="history-edit-done"]').click();
         cy.wait('@save').then(({ request: first }) => {
             // A tap on Add changes nothing: the draft of a failed save stays as it is.
@@ -358,11 +360,29 @@ describe('Counter history', () => {
         // The sheet stays open until 01:00 of the next day.
         cy.tick(10 * 3_600_000);
         cy.get('[data-testid="history-add"]').click();
+        cy.get('[data-testid="history-time-save"]').click();
         cy.get('[data-testid="history-edit-done"]').click();
 
         cy.wait('@edit')
             .its('request.body.add')
             .should('deep.equal', [{ amount: 1, at: time(18, 12) }]);
+    });
+
+    it('adds an action with the amount from its form, and adds nothing when the form closes', () => {
+        cy.get('[data-testid="history-day-2026-11-18"]').click();
+        cy.get('[data-testid="history-edit"]').click();
+        cy.get('[data-testid="history-add"]').click();
+        cy.get('[data-testid="history-time-cancel"]').click();
+        cy.get('[data-testid="history-action-1"]').should('not.exist');
+
+        cy.get('[data-testid="history-add"]').click();
+        cy.get('[data-testid="history-amount-increase"]').click();
+        cy.get('[data-testid="history-time-save"]').click();
+        cy.get('[data-testid="history-edit-done"]').click();
+
+        cy.wait('@edit')
+            .its('request.body.add')
+            .should('deep.equal', [{ amount: 2, at: time(18, 15) }]);
     });
 
     it('changes the time of an action in an edit, and saves it with the check mark', () => {

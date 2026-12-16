@@ -44,7 +44,7 @@ import { SwipeToRemove } from '../shared/swipe-to-remove';
 import { TimePicker } from '../shared/time-picker';
 import { ToolbarButton } from '../shared/toolbar-button';
 import { CounterSheet } from '../counters/counter-sheet';
-import { CounterStepper } from '../counters/counter-stepper';
+import { CounterStepper, counterNumberStyle } from '../counters/counter-stepper';
 
 import type { ClientCounter, EditCounterChangesRequest } from '@tally/core/client';
 import type { DayRule, HistoryAction, HistoryChange, HistoryDate } from '../../utils/counter-history';
@@ -205,22 +205,21 @@ export function HistoryDaySheet({
         if (edit) void save(edit).then((done) => setEdit(done ? null : { ...edit, failed: true }));
     }
 
+    // Opens the editor with a new action. The draft gets the action when the user saves the editor.
     // A new action of today has the time of the tap. On an earlier day it starts at noon.
     // The day of the sheet can end while the sheet is open. Then it is an earlier day.
     function addAction(tappedAt: number) {
-        if (!edit) return;
         const inDay = tappedAt >= window.start && tappedAt < window.end;
         const at = inDay ? Math.floor(tappedAt / MINUTE) * MINUTE : instantInDay(window, 12 * 60);
         newKey.current += 1;
-        const action = {
+        setEdited({
             key: `new-${newKey.current}`,
             ids: [],
             amount: counter.increment ?? 1,
             at,
             pending: false,
             ...(counter.type === 'SHARED' && { userId: viewerId }),
-        };
-        setEdit({ ...edit, draft: [...edit.draft, action] });
+        });
     }
 
     // Without edit mode, a change saves at once.
@@ -231,6 +230,10 @@ export function HistoryDaySheet({
 
     function setAction(action: HistoryAction, values: { amount: number; at: number }) {
         setEdited(null);
+        if (!actions.some((item) => item.key === action.key)) {
+            change((list) => [...list, { ...action, ...values }]);
+            return;
+        }
         if (values.amount === action.amount && values.at === action.at) return;
         change((list) => list.map((item) => (item.key === action.key ? { ...item, ...values } : item)));
     }
@@ -636,7 +639,14 @@ function ActionEditor({ action, increment, window, bottomSpace, onCancel, onSave
                     }}
                     onEditValue={() => {}}
                 >
-                    <Text accessibilityLiveRegion='polite' style={styles.editorAmount} testID='history-amount-value'>
+                    <Text
+                        accessibilityLiveRegion='polite'
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.3}
+                        style={counterNumberStyle}
+                        testID='history-amount-value'
+                    >
                         {amountText(amount)}
                     </Text>
                 </CounterStepper>
@@ -759,13 +769,5 @@ const styles = StyleSheet.create({
         borderRadius: 16,
     },
     editorHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    editorAmount: {
-        minWidth: 96,
-        color: colors.text,
-        fontFamily: fonts.display,
-        fontSize: 24,
-        fontWeight: '600',
-        textAlign: 'center',
-    },
     editorPicker: { alignItems: 'center', paddingVertical: 8 },
 });
