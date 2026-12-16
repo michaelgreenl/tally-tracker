@@ -20,7 +20,7 @@ import { REQUEST_FAILED_MESSAGE } from '@tally/core/client';
 const plans = [
     { id: 'monthly', name: 'Monthly', price: '$1', period: '/ month', detail: 'Billed monthly' },
     { id: 'yearly', name: 'Yearly', price: '$10', period: '/ year', detail: 'Billed yearly' },
-    { id: 'lifetime', name: 'Lifetime', price: '$30', period: 'once', detail: 'One-time payment' },
+    { id: 'lifetime', name: 'Lifetime', price: '$30', period: 'once', detail: 'One payment' },
 ] as const;
 
 export default function UpgradeScreen() {
@@ -135,7 +135,7 @@ function UpgradeContent({ session }: { session: ReturnType<typeof useSession> })
                             {[
                                 'Share your counters with others',
                                 'Join unlimited shared counters',
-                                'See your full history',
+                                'Access your full history',
                             ].map((benefit) => (
                                 <View key={benefit} style={styles.benefit}>
                                     <Svg aria-hidden width={20} height={20} viewBox='0 0 24 24'>
