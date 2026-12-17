@@ -8,7 +8,7 @@ import { hapticFeedback } from '../../infra/feedback/haptics';
 
 export type ToolbarButtonProps = {
     label: string;
-    icon?: 'close' | 'check' | 'edit';
+    icon?: 'close' | 'check' | 'edit' | 'sign';
     role?: 'cancel' | 'destructive';
     disabled?: boolean;
     onPress: () => void;
@@ -19,6 +19,7 @@ const ICONS = {
     close: 'M6 6l12 12M6 18L18 6',
     check: 'M5 12l4 4L19 6',
     edit: 'M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4',
+    sign: 'M12 4v10M7 9h10M7 19h10',
 };
 
 export function ToolbarButton({ label, icon, role, disabled, onPress, testID }: ToolbarButtonProps) {

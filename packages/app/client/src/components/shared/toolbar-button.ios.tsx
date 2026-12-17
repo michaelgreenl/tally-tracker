@@ -16,11 +16,13 @@ import { hapticFeedback } from '../../infra/feedback/haptics';
 
 import type { ToolbarButtonProps } from './toolbar-button';
 
+const SYMBOLS = { close: 'xmark', check: 'checkmark', edit: 'pencil', sign: 'plusminus' } as const;
+
 export function ToolbarButton({ label, icon, role, disabled: unavailable, onPress, testID }: ToolbarButtonProps) {
     const glass = Number.parseInt(String(Platform.Version), 10) >= 26;
     const cancel = role === 'cancel' || icon === 'close';
     // Only the button that confirms has the color of the app.
-    const plain = cancel || icon === 'edit';
+    const plain = cancel || icon === 'edit' || icon === 'sign';
     return (
         <Host matchContents colorScheme='dark' ignoreSafeArea='all' modifiers={[dynamicTypeSize('xxxLarge')]}>
             <Button
@@ -43,13 +45,7 @@ export function ToolbarButton({ label, icon, role, disabled: unavailable, onPres
                     frame(icon ? { width: 48, height: 48 } : { minWidth: 48, minHeight: 48 }),
                 ]}
             >
-                {icon && (
-                    <Image
-                        systemName={icon === 'close' ? 'xmark' : icon === 'edit' ? 'pencil' : 'checkmark'}
-                        size={22}
-                        modifiers={[frame({ width: 32, height: 32 })]}
-                    />
-                )}
+                {icon && <Image systemName={SYMBOLS[icon]} size={22} modifiers={[frame({ width: 32, height: 32 })]} />}
             </Button>
         </Host>
     );

@@ -1,11 +1,9 @@
 import { useState } from 'react';
 import { addCounterAmount, counterIncrementSchema, counterValueSchema } from '@tally/core/client';
-import { Keyboard, Platform, Pressable, StyleSheet } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import { Keyboard, Platform, StyleSheet, View } from 'react-native';
 
 import { Text, TextInput } from '../shared/text';
 import { colors } from '../../theme/colors';
-import { hapticFeedback } from '../../infra/feedback/haptics';
 import { useCounters } from '../../contexts/counter-context';
 import { Dialog } from '../shared/dialog';
 import { CounterStepper, counterNumberStyle } from './counter-stepper';
@@ -75,24 +73,20 @@ export function CounterValueDialog({
 
     // The keypad of iOS has no minus key.
     const signButton = !isIncrement && (
-        <Pressable
-            accessibilityRole='button'
-            accessibilityLabel={draft.trim().startsWith('-') ? 'Make positive' : 'Make negative'}
-            disabled={saving}
-            onPress={() => {
-                hapticFeedback();
-                const text = draft.trim();
-                setDraft(text.startsWith('-') ? text.slice(1) : `-${text}`);
-                setSignChanges((count) => count + 1);
-                setError('');
-            }}
-            style={({ pressed }) => [styles.sign, pressed && styles.signPressed]}
-            testID='counter-count-toggle-sign'
-        >
-            <Svg aria-hidden width={22} height={22} viewBox='0 0 24 24' fill='none'>
-                <Path d='M12 4v10M7 9h10M7 19h10' stroke={colors.muted} strokeWidth={2} strokeLinecap='round' />
-            </Svg>
-        </Pressable>
+        <View style={styles.sign}>
+            <ToolbarButton
+                label={draft.trim().startsWith('-') ? 'Make positive' : 'Make negative'}
+                icon='sign'
+                disabled={saving}
+                onPress={() => {
+                    const text = draft.trim();
+                    setDraft(text.startsWith('-') ? text.slice(1) : `-${text}`);
+                    setSignChanges((count) => count + 1);
+                    setError('');
+                }}
+                testID='counter-count-toggle-sign'
+            />
+        </View>
     );
 
     return (
@@ -180,16 +174,8 @@ export function CounterValueDialog({
 }
 
 const styles = StyleSheet.create({
-    // In the bottom left corner of the panel, in line with the Cancel button above it.
-    sign: {
-        width: 48,
-        height: 44,
-        marginTop: -8,
-        marginBottom: -24,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    signPressed: { opacity: 0.6 },
+    // In the bottom left corner of the panel, as far from its edges as the Cancel button above it.
+    sign: { alignSelf: 'flex-start', marginBottom: -16 },
     input: {
         minHeight: 52,
         padding: 4,
