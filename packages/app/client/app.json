@@ -9,7 +9,7 @@
         "userInterfaceStyle": "automatic",
         "ios": {
             "bundleIdentifier": "com.tallytracker.app",
-            "buildNumber": "5",
+            "buildNumber": "6",
             "appleTeamId": "JS8H2Z53Y9",
             "appStoreUrl": "https://apps.apple.com/app/id6815841261",
             "usesAppleSignIn": true,
